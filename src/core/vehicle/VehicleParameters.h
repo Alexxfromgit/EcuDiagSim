@@ -51,6 +51,9 @@ struct VehicleParameters
     double startFuelL;
     double lowFuelL;               ///< cluster low fuel warning threshold
 
+    int gearCount = 6;             ///< number of usable forward ratios
+    double lengthM = 4.6;          ///< exterior length for model normalization
+
     static const VehicleParameters &of(VehicleKind kind);
 };
 
@@ -80,7 +83,7 @@ inline constexpr VehicleParameters kMotorcycleParameters{
     .displacementL = 0.649, .idleRpm = 1300.0, .idleHoldRpm = 1600.0, .idleHoldTorqueNm = 8.0,
     .engineBrakeNm = 7.0, .redlineRpm = 12000.0, .crankRpm = 300.0, .peakTorqueNm = 64.0,
     .peakTorqueRpm = 8500.0, .torqueSpanRpm = 11000.0, .ckpMaxRpm = 15000.0,
-    .tankL = 15.0, .startFuelL = 12.0, .lowFuelL = 3.0};
+    .tankL = 15.0, .startFuelL = 12.0, .lowFuelL = 3.0, .gearCount = 6, .lengthM = 2.1};
 
 inline const VehicleParameters &VehicleParameters::of(VehicleKind kind)
 {

@@ -4,7 +4,7 @@ import { isMotorcycle, locationsFor } from "./vehicle-state.js";
 
 // An add-on vehicle: a procedural placeholder of its simulation's class until its GLB is loaded.
 // These assemblies annotate the training simulation; they are not OEM CAD or service locations.
-export function createProfileVehicle(simulation) {
+export function createProfileVehicle(simulation, profile = null, lengthM = null) {
     const bike = isMotorcycle(simulation);
     const root = new THREE.Group(), shell = new THREE.Group(), components = new THREE.Group();
     root.name = simulation; root.add(shell, components);
@@ -30,7 +30,9 @@ export function createProfileVehicle(simulation) {
             tyre.rotation.z = Math.PI / 2; tyre.position.set(x, .32, z); shell.add(tyre);
         }
     }
-    const positions = locationsFor(simulation);
+    const positions = profile?.profileVersion
+        ? Object.fromEntries(Object.entries(profile.markers ?? {}).map(([id, record]) => [id, record.value]))
+        : locationsFor(simulation);
     const parts = new Map();
     for (const id of ["ecm", "abs", "bcm", "ipc", "ckp", "ect", "tps", "eop", "fls", "side_stand", "clutch_switch", "engine_stop", "tilt"]) {
         if (!positions[id]) continue;
@@ -85,14 +87,17 @@ export function createProfileVehicle(simulation) {
         const license = extras?.license?.split(" (")[0]?.replaceAll("-", " ");
         credit = { text: author ? `${author} · ${license || "see source license"}` : "Local model · see source license",
             detail: [extras?.title, extras?.author, extras?.license, extras?.source].filter(Boolean).join(" · ") };
-        const imported = gltf.scene;
+        const imported = new THREE.Group();
+        imported.add(gltf.scene);
+        const rotation = profile?.modelRotationDeg?.value;
+        if (rotation) imported.rotation.set(...rotation.map(THREE.MathUtils.degToRad));
         // Preserve authored transforms and materials; normalize units, ground and heading only.
         let bounds = new THREE.Box3().setFromObject(imported), size = bounds.getSize(new THREE.Vector3());
-        if (size.x > size.z) imported.rotation.y += Math.PI / 2;
+        if (!rotation && size.x > size.z) imported.rotation.y += Math.PI / 2;
         imported.updateMatrixWorld(true);
         bounds.setFromObject(imported); size = bounds.getSize(new THREE.Vector3());
         if (!Number.isFinite(size.z) || size.z <= 0) { disposeObject(imported); throw new Error("Model has no visible geometry"); }
-        imported.scale.multiplyScalar((bike ? 2.1 : 4.6) / size.z);
+        imported.scale.multiplyScalar((lengthM ?? (bike ? 2.1 : 4.6)) / size.z);
         imported.updateMatrixWorld(true); bounds.setFromObject(imported);
         const center = bounds.getCenter(new THREE.Vector3());
         imported.position.add(new THREE.Vector3(-center.x, -bounds.min.y, -center.z));

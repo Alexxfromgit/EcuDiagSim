@@ -262,13 +262,14 @@ class VehicleViewer {
         const identity = snapshot.model?.id ?? "sedan";
         const bike = isMotorcycle(simulation);
         const profileChanged = identity !== (this.snapshot.model?.id ?? "sedan")
-            || simulation !== (this.snapshot.vehicle?.simulation ?? "automatic-car");
+            || simulation !== (this.snapshot.vehicle?.simulation ?? "automatic-car")
+            || snapshot.model?.revision !== this.snapshot.model?.revision;
         this.snapshot = snapshot;
         if (profileChanged) {
             this.modelGeneration = (this.modelGeneration ?? 0) + 1;
             this.modelKey = "";
             this.scene.remove(this.vehicle.root); disposeObject(this.vehicle.root);
-            this.vehicle = identity === "sedan" ? createVehicle() : createProfileVehicle(simulation);
+            this.vehicle = identity === "sedan" ? createVehicle() : createProfileVehicle(simulation, snapshot.vehicle?.profile, snapshot.vehicle?.lengthM);
             this.scene.add(this.vehicle.root); this.vehicle.diagnostic(this.diagnosticMode);
             this.selectedId = "";
             this.contact.scale.set(bike ? .35 : 1, bike ? .42 : 1, 1);
@@ -285,6 +286,8 @@ class VehicleViewer {
             byId("model-loading").hidden = true;
         }
         byId("vehicle-name").textContent = snapshot.model?.name ?? "EXECUTIVE SEDAN";
+        byId("profile-status").textContent = snapshot.vehicle?.profile?.summary ?? "";
+        byId("profile-status").hidden = !snapshot.vehicle?.profile?.summary;
         const credit = this.vehicle.credit ?? { text: "Sedan: Fishboe · adapted · CC BY 4.0", detail: "Gourami - Luxury Saloon by Fishboe/ministephen, via sevnworks. CC BY 4.0. See licenses/sedan." };
         byId("asset-credit").textContent = credit.text; byId("asset-credit").title = credit.detail;
         if (profileChanged) byId("scene-caption").textContent = this.diagnosticMode ? "Sensor circuits · live CAN activity" : snapshot.model?.name ?? "Modern executive sedan";
@@ -329,8 +332,9 @@ class VehicleViewer {
                 target.id === this.selectedId ? "selected" : ""].join(" ");
         }
         const currentIds = new Set(this.targets.map(target => target.id));
+        const positionedIds = new Set(this.targets.filter(target => target.position).map(target => target.id));
         for (const [id, marker] of this.markers) {
-            if (currentIds.has(id)) continue;
+            if (positionedIds.has(id)) continue;
             this.scene.remove(marker.mesh, marker.proxy);
             marker.mesh.geometry.dispose(); marker.mesh.material.dispose();
             marker.proxy.geometry.dispose(); marker.proxy.material.dispose();
@@ -361,7 +365,7 @@ class VehicleViewer {
             const buffer = await response.arrayBuffer();
             if (generation !== this.modelGeneration) return;
             loading.textContent = `Preparing ${model.name ?? "vehicle model"} materials and textures…`;
-            candidate = createProfileVehicle(this.snapshot.vehicle?.simulation);
+            candidate = createProfileVehicle(this.snapshot.vehicle?.simulation, this.snapshot.vehicle?.profile, this.snapshot.vehicle?.lengthM);
             await candidate.load(buffer);
             if (generation !== this.modelGeneration) { disposeObject(candidate.root); return; }
             this.scene.remove(this.vehicle.root); disposeObject(this.vehicle.root);
@@ -446,11 +450,16 @@ class VehicleViewer {
         if (!target) return;
         byId("selected-kind").textContent = target.kind;
         byId("selected-name").textContent = target.name;
-        byId("selected-description").textContent = target.controller?.description ??
+        byId("selected-description").textContent = target.locationInfo?.note ?? target.controller?.description ??
             (target.kind === "Network" ? "Logical network target" : target.position ? "Illustrative position on the concept vehicle" : "Available through the component list");
         byId("selected-status").textContent = target.faulted ? "Fault active" : target.controller?.state ?? "Healthy";
         byId("selected-status").classList.toggle("faulted", target.faulted);
         const rows = [["Controller", target.ecu || "Vehicle network"]];
+        if (target.locationInfo) {
+            const source = this.snapshot.vehicle?.profile?.sources?.[target.locationInfo.source];
+            rows.push(["Location accuracy", target.locationInfo.status],
+                ["Location source", `${source?.title ?? target.locationInfo.source}: ${target.locationInfo.locator}`]);
+        }
         const connection = [...this.network.records.values()].find(record => record.edge.targetId === target.id);
         if (connection) rows.push(["Connection", connection.edge.kind === "radio" ? "TPMS radio" :
             connection.edge.kind === "can" ? "CAN bus" : "Wired circuit"]);
@@ -576,6 +585,7 @@ try {
         getRenderState: () => ({ frames: viewer.renderer.info.render.frame, pulses: viewer.network.pulses.count,
             vehicle: viewer.snapshot.model?.id ?? "sedan", simulation: viewer.snapshot.vehicle?.simulation ?? "automatic-car",
             modelLoaded: viewer.vehicle.loaded ?? false,
+            modelSize: new THREE.Box3().setFromObject(viewer.vehicle.shell).getSize(new THREE.Vector3()).toArray(),
             drawCalls: viewer.renderer.info.render.calls, geometries: viewer.renderer.info.memory.geometries,
             textures: viewer.renderer.info.memory.textures,
             firstPulse: Array.from(viewer.network.pulses.instanceMatrix.array.slice(0, 16)),
@@ -591,7 +601,8 @@ try {
     // never exposes this: in the app, models only arrive through ecusim-model:.
     if (location.protocol !== "qrc:")
         window.vehicleViewer.loadModelForTest = async buffer => {
-            await viewer.vehicle.load(buffer); viewer.setState(viewer.snapshot); viewer.cameraPreset("perspective"); viewer.invalidate();
+            await viewer.vehicle.load(buffer); viewer.setState(viewer.snapshot); viewer.cameraPreset("perspective");
+            byId("asset-status").textContent = "Local model loaded"; viewer.invalidate();
         };
     connectHost();
     document.body.dataset.viewerReady = "true";

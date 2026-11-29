@@ -283,6 +283,16 @@ void SensorSet::fitKind(VehicleKind kind)
         refit(*s, [&](Sensor::Config &c) { c.fitted = bike; });
 }
 
+void SensorSet::fitParameters(const VehicleParameters &parameters)
+{
+    auto fuel = fls.config();
+    fuel.physMax = parameters.tankL;
+    fls = Sensor(fuel);
+    auto crank = ckp.config();
+    crank.physMax = parameters.ckpMaxRpm;
+    ckp = Sensor(crank);
+}
+
 void SensorSet::fitEngineObd(bool fitted)
 {
     for (Sensor *s : {&maf, &o2}) {

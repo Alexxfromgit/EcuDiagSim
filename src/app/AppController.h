@@ -57,6 +57,7 @@ class AppController : public QObject
     Q_PROPERTY(QString addonsDirectory READ addonsDirectory CONSTANT)
     Q_PROPERTY(QString modelAssetName READ modelAssetName NOTIFY vehicleChanged)
     Q_PROPERTY(qint64 modelAssetSize READ modelAssetSize NOTIFY vehicleChanged)
+    Q_PROPERTY(int gearCount READ gearCount NOTIFY vehicleChanged)
     /// Changes whenever the selected vehicle's model file may have changed (vehicle or package update).
     Q_PROPERTY(int modelRevision READ modelRevision NOTIFY vehicleChanged)
     /// What the user has chosen in Settings.
@@ -155,6 +156,7 @@ public:
     QString simulation() const { return m_userConfig.kindId(); }
     bool manualTransmission() const { return m_userConfig.manual(); }
     bool motorcycle() const { return m_userConfig.motorcycle(); }
+    int gearCount() const { return m_userConfig.parameters().gearCount; }
     bool reverseGear() const { return m_sim->vehicle().params().reverseRatio > 0.0; }
     double steeringLock() const { return m_sim->vehicle().params().steeringLockDeg; }
     double redlineRpm() const { return m_sim->vehicle().redlineRpm(); }

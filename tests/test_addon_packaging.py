@@ -110,6 +110,51 @@ class AddonPackaging(unittest.TestCase):
                 elif case.get("schemaRejects"):
                     self.assertTrue(list(validator.iter_errors(manifest)), "the schema accepts this mistake")
 
+    def test_vehicle_profiles(self):
+        profile = json.loads((ROOT / "addons/honda-accord-cu2/profile.json").read_text(encoding="utf-8"))
+        manifest = copy.deepcopy(self.manifest)
+        manifest["schemaVersion"] = 2
+        manifest["vehicles"][0]["profile"] = "profile.json"
+        # The base fixture is a motorcycle; use a matching Honda automatic vehicle.
+        manifest["vehicles"][0]["simulation"] = "automatic-car"
+        manifest["vehicles"][0]["lessons"] = []
+        (self.source / "addon.json").write_text(json.dumps(manifest), encoding="utf-8")
+        profile_path = self.source / "profile.json"
+        profile_path.write_text(json.dumps(profile), encoding="utf-8")
+        pack.validate(self.source)
+        for field, value in [("tankL", -1), ("displacementL", True), ("firmware", 1),
+                             ("tankL", 20), ("redlineRpm", 4000),
+                             ("ratios", [7, 6, 5, 4, 3, 2, 1]), ("ratios", [3, 3, 1]), ("ratios", [3, 0])]:
+            with self.subTest(field=field, value=value):
+                invalid = copy.deepcopy(profile)
+                record = dict(invalid["parameters"]["tankL"], value=value)
+                invalid["parameters"][field] = record
+                profile_path.write_text(json.dumps(invalid), encoding="utf-8")
+                with self.assertRaises(pack.PackageError):
+                    pack.validate(self.source)
+        profile_path.write_text(json.dumps(profile), encoding="utf-8")
+        manifest["schemaVersion"] = 1
+        (self.source / "addon.json").write_text(json.dumps(manifest), encoding="utf-8")
+        with self.assertRaises(pack.PackageError):
+            pack.validate(self.source)
+
+    def test_profile_schema_matches_shared_bounds(self):
+        try:
+            import jsonschema
+        except ImportError:
+            self.skipTest("jsonschema is not installed")
+        schema = json.loads((ROOT / "docs/vehicle-profile.schema.json").read_text(encoding="utf-8"))
+        jsonschema.Draft202012Validator.check_schema(schema)
+        profile = json.loads((ROOT / "addons/honda-accord-cu2/profile.json").read_text(encoding="utf-8"))
+        jsonschema.validate(profile, schema)
+        for name, (minimum, maximum) in pack._profile_module.RULES.items():
+            value_schema = schema["properties"]["parameters"]["properties"][name]["properties"]["value"]
+            self.assertEqual((value_schema["minimum"], value_schema["maximum"]), (minimum, maximum))
+        for change in ({"sources": None}, {"modelRotationDeg": {"value": [0, 0, 361]}}):
+            invalid = merge_patch(profile, change)
+            with self.assertRaises(ValueError):
+                pack._profile_module.validate_profile(invalid, "automatic-car")
+
     def test_inventory_and_data_only_policy(self):
         payload, manifest = pack.stage(self.source, self.root / "stage")
         for file in manifest["files"]:

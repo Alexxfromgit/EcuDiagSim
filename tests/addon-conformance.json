@@ -105,10 +105,10 @@
       }
     },
     {
-      "name": "schema version 2",
+      "name": "unsupported schema version 3",
       "valid": false,
       "manifest": {
-        "schemaVersion": 2
+        "schemaVersion": 3
       },
       "schemaRejects": true
     },

@@ -1,4 +1,5 @@
 #include "addons/AddonRegistry.h"
+#include "vehicle/VehicleProfile.h"
 
 #include <QCoreApplication>
 #include <QCryptographicHash>
@@ -223,7 +224,8 @@ InstalledAddon AddonRegistry::readAddon(const QString &directory, const QVersion
         return fail(QStringLiteral("Invalid add-on JSON."));
     const auto o = document.object();
     addon.revision = QString::fromLatin1(QCryptographicHash::hash(bytes, QCryptographicHash::Sha256).toHex());
-    if (o.value(QLatin1String("schemaVersion")).toInt() != 1)
+    const auto schema = o.value(QLatin1String("schemaVersion"));
+    if (schema != QJsonValue(1) && schema != QJsonValue(2))
         return fail(QStringLiteral("Unsupported add-on format. Update the application."));
     addon.name = o.value(QLatin1String("name")).toString(addon.id);
     addon.version = o.value(QLatin1String("version")).toString();
@@ -334,6 +336,15 @@ InstalledAddon AddonRegistry::readAddon(const QString &directory, const QVersion
         if (!simulation)
             return fail(QStringLiteral("Unsupported simulation \"%1\". Update the application.").arg(kind));
         vehicle.simulation = *simulation;
+        if (v.contains(QLatin1String("profile"))) {
+            const QString path = v.value(QLatin1String("profile")).toString();
+            if (schema != QJsonValue(2) || !paths.contains(path) || !path.endsWith(QLatin1String(".json")))
+                return fail(QStringLiteral("Vehicle profiles require schema 2 and a declared JSON file."));
+            QString problem;
+            const auto profile = readJsonObject(dir.filePath(path), &problem);
+            if (problem.isEmpty()) vehicle.profile = VehicleProfile::parse(profile, *simulation, &problem);
+            if (!vehicle.profile) return fail(QStringLiteral("Profile %1: %2").arg(path, problem));
+        }
         const QString model = v.value(QLatin1String("model")).toString();
         if (!paths.contains(model) || !model.endsWith(QLatin1String(".glb")))
             return fail(QStringLiteral("A declared GLB model is required."));

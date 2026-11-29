@@ -200,7 +200,7 @@ void ScenarioRunner::execute(const QJsonObject &step)
     } else if (action == QLatin1String("manualGear")) {
         const int gear = value.toInt();
         const bool reverse = m_sim.vehicle().params().reverseRatio > 0.0;
-        if (!m_sim.config().manual() || driver.clutch < DriverInputs::kClutchDisengaged || gear < (reverse ? -1 : 0) || gear > 6
+        if (!m_sim.config().manual() || driver.clutch < DriverInputs::kClutchDisengaged || gear < (reverse ? -1 : 0) || gear > m_sim.vehicle().params().gearCount
             || ((gear < 0 || driver.manualGear < 0) && m_sim.vehicle().speedKph() > 1)) {
             fail(QStringLiteral("Manual shift requires a valid gear, clutch pulled, and standstill for reverse"));
         } else {

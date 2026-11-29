@@ -204,8 +204,9 @@ Panel {
                 Layout.fillWidth: true
                 spacing: 4
                 Repeater {
-                    // Gear numbers: -1 R (if fitted), 0 N, 1..6.
-                    model: App.reverseGear ? [-1, 0, 1, 2, 3, 4, 5, 6] : [0, 1, 2, 3, 4, 5, 6]
+                    // Gear numbers: -1 R (if fitted), 0 N, then the profile's forward gears.
+                    model: (App.reverseGear ? [-1, 0] : [0]).concat(
+                        Array.from({length: App.gearCount}, (_, i) => i + 1))
                     Button {
                         required property int modelData
                         text: modelData < 0 ? "R" : modelData === 0 ? "N" : modelData

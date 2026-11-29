@@ -1,6 +1,7 @@
 #include "AppController.h"
 
 #include "sim/ScenarioRunner.h"
+#include "vehicle/VehicleProfile.h"
 
 #include <QDateTime>
 #include <QDir>
@@ -248,6 +249,7 @@ void AppController::setEquipment(const QStringList &ids)
             accepted.append(id);
     VehicleConfig config = VehicleConfig::fromIds(accepted);
     config.setKind(m_userConfig.kind());
+    config.setProfile(m_userConfig.profile());
     QSettings().setValue(equipmentSettingsKey(), config.ids());
     const bool choiceChanged = config != m_userConfig;
     m_userConfig = config;
@@ -544,6 +546,9 @@ QVariantMap AppController::vehicle() const
         {QStringLiteral("bulb_low_left"), v.bulbLowLeftOpen ? QStringLiteral("open") : QStringLiteral("ok")}};
     return {{QStringLiteral("id"), m_vehicleId}, {QStringLiteral("simulation"), simulation()},
         {QStringLiteral("name"), vehicleName()},
+        {QStringLiteral("profile"), m_sim->config().profile() ? m_sim->config().profile()->document.toVariantMap() : QVariantMap()},
+        {QStringLiteral("lengthM"), v.params().lengthM},
+        {QStringLiteral("gearCount"), v.params().gearCount},
         {QStringLiteral("manual"), manualTransmission()}, {QStringLiteral("motorcycle"), motorcycle()},
         {QStringLiteral("manualGear"), manualGear()}, {QStringLiteral("clutch"), clutch()},
         {QStringLiteral("sideStand"), sideStand()}, {QStringLiteral("engineStop"), engineStop()},
@@ -920,6 +925,7 @@ VehicleConfig AppController::configurationFor(const QString &id) const
         equipment.removeIf([&](const auto &item) { return !vehicle->equipmentOptions.contains(item); });
     auto config = VehicleConfig::fromIds(equipment);
     config.setKind(vehicle ? vehicle->simulation : VehicleKind::AutomaticCar);
+    if (vehicle) config.setProfile(vehicle->profile);
     return config;
 }
 
@@ -1056,7 +1062,7 @@ void AppController::setManualGear(int gear)
 {
     if (!manualTransmission())
         return;
-    gear = std::clamp(gear, reverseGear() ? -1 : 0, 6);
+    gear = std::clamp(gear, reverseGear() ? -1 : 0, m_sim->vehicle().params().gearCount);
     auto &d = m_sim->driver();
     if (gear == d.manualGear)
         return;

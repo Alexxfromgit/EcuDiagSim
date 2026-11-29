@@ -308,3 +308,31 @@ test("motorcycle topology uses its two wheel positions and rider wiring, then re
     network.applyState({ ...snapshot, vehicle: { simulation: "automatic-car" } });
     assert.deepEqual(network.records.get("signal:wss_fl").edge.from, locations.wss_fl);
 });
+
+
+test("profile markers use sourced positions and leave unmapped components in the list", () => {
+    const snapshot = { vehicle: { simulation: "automatic-car", profile: { profileVersion: 1,
+        markers: { ecm: { value: [-.6, .75, -1.62], status: "estimated", source: "repair", locator: "397", note: "PCM area" } } } },
+        targets: [{ id: "ecm", ecu: "ECM" }, { id: "ect", ecu: "ECM" }], ecus: [{ name: "ECM" }] };
+    const targets = targetsFromSnapshot(snapshot);
+    assert.deepEqual(targets[0].position, [-.6, .75, -1.62]);
+    assert.equal(targets[0].locationInfo.status, "estimated");
+    assert.equal(targets[1].position, undefined);
+    assert.equal(targets.length, 2);
+    assert.equal(connectionsFromSnapshot(snapshot).some(c => c.targetId === "ect"), false);
+});
+
+test("network geometry refreshes when a profile changes a component location", () => {
+    const network = createVehicleNetwork();
+    const snapshot = { vehicle: { simulation: "automatic-car", profile: { profileVersion: 1,
+        markers: { ecm: { value: [-.6, .75, -1.62] } } } },
+        targets: [{ id: "ecm", ecu: "ECM" }], ecus: [{ name: "ECM", state: "ok" }] };
+    network.applyState(snapshot);
+    const before = network.records.get("can:ecm");
+    const moved = structuredClone(snapshot);
+    moved.vehicle.profile.markers.ecm.value = [.4, .8, -1.1];
+    network.applyState(moved);
+    const after = network.records.get("can:ecm");
+    assert.notEqual(before, after);
+    assert.deepEqual(after.edge.from, [.4, .8, -1.1]);
+});

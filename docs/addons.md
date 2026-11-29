@@ -39,10 +39,12 @@ Velopack installation folder (`%LOCALAPPDATA%\EcuDiagSim`), which the main insta
 `ECUSIM_ADDONS_DIR` selects another absolute folder for development and testing; installers and
 the app must use the same value.
 
-## Package format, schema 1
+## Package formats, schemas 1 and 2
 
 One folder per package, named exactly as its ID, holds `addon.json` and data files. The manifest
-is described by [addon.schema.json](addon.schema.json), which editors can use for completion:
+is described by [addon.schema.json](addon.schema.json), which editors can use for completion.
+Schema 1 keeps the original generic simulation behavior. Schema 2 additionally allows a vehicle
+to reference a `profile` JSON file with physical parameters, evidence and marker locations:
 
 ```json
 {
@@ -122,3 +124,36 @@ is likewise a separate release step. No signing credential is part of this repos
 Asset licenses continue to apply to every copy of a package, including copies shared with
 collaborators through a private repository: repository access does not grant any rights the
 asset license does not.
+
+
+## Vehicle profiles (schema 2)
+
+A schema-2 manifest can add `"profile": "profile.json"` to a vehicle. The profile must be a declared,
+hashed JSON file. Older schema-1-only applications reject the package. Existing schema-1 packages
+remain supported; using a profile with schema 1 is an error. The profile's `simulation` must match
+its vehicle. See [vehicle-profile.schema.json](vehicle-profile.schema.json) for editor validation
+and [the Honda implementation record](vehicles/honda-accord-cu2.md) for the first package.
+
+Profiles have `profileVersion: 1`, `simulation`, a user-facing `summary`, `sources`, `parameters`
+and `markers`. Each parameter or marker has a `value`, `status` (`documented`, `derived`,
+`estimated`), `source` referencing a source ID, `locator` and `note`. Every source has a `title`
+and `reference`. These are text references; loading a profile never fetches a URL or local file.
+
+The numeric bounds in `resources/vehicle-profiles/parameter-rules.json` are shared by the C++
+loader and Python builder. `ratios` is an array of 1-6 strictly decreasing positive forward
+ratios; it determines the gear count, with no zero placeholder. Unspecified parameters retain
+training defaults. Cross-field checks reject invalid fuel capacities and engine speed limits.
+The current plant still uses a torque parabola and generic control logic; numeric overrides do
+not establish OEM calibration or diagnostic compatibility.
+
+`markers` maps simulation target IDs to evidence records whose values are `[x, y, z]` in metres:
++Y up, front at -Z, vehicle left at -X, body centred horizontally and tyres on the ground. The
+GLB is scaled to `lengthM`. An optional `modelRotationDeg` evidence record supplies Euler XYZ
+rotation in degrees before scaling, for assets whose authored up axis or heading needs correction. Profile vehicles have no invented marker fallback: unmapped targets
+stay available in the component list. The inspector shows mapped location notes and evidence.
+The existing harness remains schematic. Do not label estimated coordinates as measured mounting
+positions merely because a manual identifies the assembly location.
+
+The personal Honda template contains no model. `scripts/prepare-honda-addon.py --model <local.glb>`
+assembles a verified package under `build/honda-addons`, leaving the asset outside Git. The generic
+packager also supports schema-2 packages for the existing platform installers.

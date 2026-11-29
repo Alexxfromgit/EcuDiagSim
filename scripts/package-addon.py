@@ -6,6 +6,7 @@ fetched, bundled with the public application, or uploaded by this tool. The rule
 the application's AddonRegistry; tests/addon-conformance.json holds cases both must agree on.
 """
 import argparse
+import importlib.util
 import hashlib
 import io
 import json
@@ -20,7 +21,11 @@ import sys
 import tarfile
 import tempfile
 
-# --- schema 1 limits: keep equal to addonlimits in src/core/addons/AddonRegistry.h -----------
+_profile_spec = importlib.util.spec_from_file_location("vehicle_profile", Path(__file__).with_name("vehicle_profile.py"))
+_profile_module = importlib.util.module_from_spec(_profile_spec)
+_profile_spec.loader.exec_module(_profile_module)
+
+# --- schema 1/2 limits: keep equal to addonlimits in src/core/addons/AddonRegistry.h -----------
 MAX_FILE_BYTES = 150 * 1024 * 1024
 MAX_PACKAGE_BYTES = 512 * 1024 * 1024
 MAX_JSON_BYTES = 1024 * 1024
@@ -44,7 +49,7 @@ SIMULATIONS = {
 
 
 class PackageError(ValueError):
-    """The source folder is not a valid schema 1 package."""
+    """The source folder is not a valid schema 1 or 2 package."""
 
 
 def valid_id(value):
@@ -95,8 +100,8 @@ def validate(source):
     """Validates a source folder; returns (manifest, inventory). Raises PackageError."""
     source = Path(source).resolve()
     manifest = read_json(source / "addon.json", "addon.json")
-    if manifest.get("schemaVersion") != 1:
-        raise PackageError("Expected schemaVersion 1")
+    if type(manifest.get("schemaVersion")) is not int or manifest["schemaVersion"] not in (1, 2):
+        raise PackageError("Expected schemaVersion 1 or 2")
     if not valid_id(manifest.get("id")):
         raise PackageError("The add-on ID must be lowercase letters, digits and hyphens (at most 64)")
     if not isinstance(manifest.get("version"), str) or not VERSION.fullmatch(manifest["version"]):
@@ -164,6 +169,14 @@ def validate(source):
             raise PackageError("A packaged .glb model is required")
         if not valid_glb(source / model):
             raise PackageError(f"Not a complete binary glTF 2.0 model: {model}")
+        if "profile" in vehicle:
+            profile = vehicle["profile"]
+            if manifest["schemaVersion"] != 2 or not isinstance(profile, str) or profile not in paths or not profile.endswith(".json"):
+                raise PackageError("Vehicle profiles require schema 2 and a declared JSON file")
+            try:
+                _profile_module.validate_profile(read_json(source / profile, profile), simulation)
+            except ValueError as error:
+                raise PackageError(f"{profile}: {error}") from None
         options = string_list(vehicle.get("equipmentOptions"), "equipmentOptions")
         defaults = string_list(vehicle.get("defaultEquipment"), "defaultEquipment")
         lessons = string_list(vehicle.get("lessons"), "lessons")

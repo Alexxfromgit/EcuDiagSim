@@ -30,6 +30,7 @@ struct AddonVehicle
     VehicleKind simulation = VehicleKind::AutomaticCar;
     QStringList equipmentOptions, defaultEquipment;
     QList<AddonLesson> lessons;
+    std::shared_ptr<const VehicleProfile> profile;
 };
 
 struct InstalledAddon
@@ -48,7 +49,7 @@ struct FileDigest
 };
 using DigestCache = QHash<QString, FileDigest>;
 
-/// Package format limits (schema 1). scripts/package-addon.py enforces the same values and
+/// Package format limits (schemas 1 and 2). scripts/package-addon.py enforces the same values and
 /// tests/addon-conformance holds the cases both implementations must agree on.
 namespace addonlimits {
 constexpr qint64 kMaxFileBytes = 150 * 1024 * 1024;

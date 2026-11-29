@@ -56,6 +56,7 @@ class tst_App : public QObject
 private slots:
     void initTestCase();
     void opensPaused();
+    void vehicleDataSurvivesRebuilds();
     void vehicleSelectionAndPersistence();
     void savedVehicleIsRestoredAfterTheScan();
     void lessonListsFollowTheSimulation();
@@ -96,6 +97,52 @@ void tst_App::initTestCase()
     const QString addons = dir.filePath(QStringLiteral("addons"));
     qputenv("ECUSIM_ADDONS_DIR", addons.toUtf8());
     writeProfileAddonFixtures(addons);
+}
+
+void tst_App::vehicleDataSurvivesRebuilds()
+{
+    QTemporaryDir root;
+    const auto previous = qgetenv("ECUSIM_ADDONS_DIR");
+    const auto restore = qScopeGuard([&] {
+        qputenv("ECUSIM_ADDONS_DIR", previous);
+        QSettings().setValue(QLatin1String(AppController::kVehicleKey), QStringLiteral("sedan"));
+    });
+    qputenv("ECUSIM_ADDONS_DIR", root.path().toUtf8());
+    const auto directory = writeAddonFixture(root.path(), "profile-test", "profile-car", "automatic-car");
+    QFile source(QStringLiteral(ECUSIM_SOURCE_DIR "/addons/honda-accord-cu2/profile.json"));
+    QVERIFY(source.open(QIODevice::ReadOnly));
+    writeAddonFile(directory, QStringLiteral("profile.json"), source.readAll());
+    QFile input(QDir(directory).filePath(QStringLiteral("addon.json")));
+    QVERIFY(input.open(QIODevice::ReadOnly));
+    auto manifest = QJsonDocument::fromJson(input.readAll()).object();
+    input.close();
+    manifest[QStringLiteral("schemaVersion")] = 2;
+    auto vehicles = manifest.value(QStringLiteral("vehicles")).toArray();
+    auto vehicle = vehicles.at(0).toObject();
+    vehicle[QStringLiteral("profile")] = QStringLiteral("profile.json");
+    vehicles[0] = vehicle;
+    manifest[QStringLiteral("vehicles")] = vehicles;
+    writeAddonManifest(directory, manifest);
+    AppController app;
+    QVERIFY(app.waitForAddons());
+    app.setVehicleId(QStringLiteral("profile-car"));
+    const auto check = [&] {
+        QCOMPARE(app.sim().vehicle().tankLitres(), 65.0);
+        QCOMPARE(app.sim().vehicle().params().gearCount, 5);
+        QCOMPARE(app.sim().sensors().fls.config().physMax, 65.0);
+        QCOMPARE(app.vehicle().value(QStringLiteral("lengthM")).toDouble(), 4.725);
+        QVERIFY(!app.vehicle().value(QStringLiteral("profile")).toMap().isEmpty());
+    };
+    check();
+    app.reset();
+    check();
+    app.setEquipment({QStringLiteral("srs")});
+    check();
+    app.runScenario(app.scenarios().first().toMap().value(QStringLiteral("path")).toString());
+    check();
+    app.setVehicleId(QStringLiteral("sedan"));
+    QCOMPARE(app.sim().vehicle().tankLitres(), 55.0);
+    QVERIFY(app.vehicle().value(QStringLiteral("profile")).toMap().isEmpty());
 }
 
 void tst_App::vehicleSelectionAndPersistence()

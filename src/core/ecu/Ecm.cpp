@@ -88,7 +88,7 @@ Ecm::Ecm(SimContext &ctx)
         a.append(2, '\0');
         return a;
     });
-    s.addObdPid(0x04, [this] { return encU8(m_ctx.vehicle.engineTorque() / 260.0 * 255.0); });
+    s.addObdPid(0x04, [this] { return encU8(m_ctx.vehicle.engineTorque() / m_ctx.vehicle.params().peakTorqueNm * 255.0); });
     s.addObdPid(0x05, [this] { return encU8(m_coolant + 40.0); });
     s.addObdPid(0x0C, [this] { return encU16(m_rpm * 4.0); });
     s.addObdPid(0x0D, [this] { return encU8(rx(msg::AbsStatus, QStringLiteral("VehicleSpeed"))); });
@@ -600,6 +600,7 @@ void Ecm::task100ms()
                                   {QStringLiteral("ClosedLoop"), m_closedLoop ? 1 : 0},
                                   {QStringLiteral("MisfireCyl"), m_misfireBits}});
     send(msg::EcmFuel, {{QStringLiteral("FuelLevel"), fuelLevel()},
+                           {QStringLiteral("FuelLevelExtended"), m_ctx.vehicle.tankLitres() > 63.75 ? fuelLevel() : 0.0},
                            {QStringLiteral("FuelLevelValid"), m_fuelValid ? 1 : 0},
                            {QStringLiteral("OilPressureWarn"), m_oilWarn ? 1 : 0},
                            {QStringLiteral("FuelRate"), m_ctx.vehicle.fuelRateLph()},

@@ -17,7 +17,7 @@ double approach(double value, double target, double dt, double tau)
 } // namespace
 
 VehicleModel::VehicleModel(const VehicleConfig &config)
-    : m_config(config), m_params(&VehicleParameters::of(config.kind())), m_fuel(m_params->startFuelL)
+    : m_config(config), m_params(&m_config.parameters()), m_fuel(m_params->startFuelL)
 {
     m_tyreCold.fill(m_params->placardBar);
 }
@@ -32,7 +32,7 @@ double VehicleModel::gearRatio(int gear) const
 {
     if (gear < 0)
         return m_params->reverseRatio;
-    if (gear >= 1 && gear <= kGearCount)
+    if (gear >= 1 && gear <= m_params->gearCount)
         return m_params->ratios[static_cast<size_t>(gear)];
     return 0.0;
 }
@@ -120,7 +120,7 @@ void VehicleModel::step(double dt, const DriverInputs &driver)
     // The manual valve selects P/R/N/D hydraulically; the TCM only picks the forward gear.
     switch (driver.selector) {
     case Selector::D:
-        m_gear = std::clamp(gearCmd, 1, kGearCount);
+        m_gear = std::clamp(gearCmd, 1, p.gearCount);
         break;
     case Selector::R:
         m_gear = -1;
@@ -131,7 +131,7 @@ void VehicleModel::step(double dt, const DriverInputs &driver)
     }
 
     if (manual())
-        m_gear = std::clamp(driver.manualGear, p.reverseRatio > 0.0 ? -1 : 0, kGearCount);
+        m_gear = std::clamp(driver.manualGear, p.reverseRatio > 0.0 ? -1 : 0, p.gearCount);
 
     // --- engine ---------------------------------------------------------
     m_starter = driver.ignition == Ignition::Start && !m_running

@@ -61,6 +61,7 @@ BO_ 784 ECM_Fuel: 8 ECM
  SG_ OilPressureWarn : 9|1@1+ (1,0) [0|1] "" IPC
  SG_ FuelRate : 16|16@1+ (0.01,0) [0|655.35] "l/h" IPC
  SG_ OilPressure : 32|8@1+ (0.05,0) [0|12.75] "bar" IPC
+ SG_ FuelLevelExtended : 40|16@1+ (0.25,0) [0|16383.75] "l" IPC
 
 BO_ 416 TCM_Status: 8 TCM
  SG_ CurrentGear : 0|4@1+ (1,0) [0|7] "" ECM,IPC
