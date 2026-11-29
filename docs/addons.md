@@ -134,7 +134,7 @@ remain supported; using a profile with schema 1 is an error. The profile's `simu
 its vehicle. See [vehicle-profile.schema.json](vehicle-profile.schema.json) for editor validation
 and [the Honda implementation record](vehicles/honda-accord-cu2.md) for the first package.
 
-Profiles have `profileVersion: 1`, `simulation`, a user-facing `summary`, `sources`, `parameters`
+Profiles have `profileVersion: 1` or `2`, `simulation`, a user-facing `summary`, `sources`, `parameters`
 and `markers`. Each parameter or marker has a `value`, `status` (`documented`, `derived`,
 `estimated`), `source` referencing a source ID, `locator` and `note`. Every source has a `title`
 and `reference`. These are text references; loading a profile never fetches a URL or local file.
@@ -157,3 +157,13 @@ positions merely because a manual identifies the assembly location.
 The personal Honda template contains no model. `scripts/prepare-honda-addon.py --model <local.glb>`
 assembles a verified package under `build/honda-addons`, leaving the asset outside Git. The generic
 packager also supports schema-2 packages for the existing platform installers.
+
+
+Profile version 2 optionally adds `electrical` for automatic cars: 2–48 named nodes including
+`battery` and `ground`, 1–96 branches (`wire`, `switch`, `fuse`, `relay`, `load`), consumer bindings
+and pump `primeMs`. Branches require source evidence and bounded resistance. Relay coils refer
+to load branches. Consumers bind both terminals, a matching load branch and minimum voltage/current;
+unbound consumers retain the original training behavior. See the published schema and Honda
+profile for the contract. Application/package validation additionally checks node references,
+unique branch IDs, relay/load references and consumer terminal consistency. These are local DC
+training circuits; profiles contain no executable control code or original ECU calibration.

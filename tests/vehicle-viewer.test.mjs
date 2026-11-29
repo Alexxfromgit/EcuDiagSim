@@ -336,3 +336,15 @@ test("network geometry refreshes when a profile changes a component location", (
     assert.notEqual(before, after);
     assert.deepEqual(after.edge.from, [.4, .8, -1.1]);
 });
+
+test("electrical branches expose measurements and automatic fuse faults without invented harness leads", () => {
+    const branch = { id: "el_pump_f9", dropV: 12, currentA: 0, known: true, blown: true, faulted: true };
+    const snapshot = { vehicle: { simulation: "automatic-car", electrical: { branches: [branch] },
+        profile: { profileVersion: 2, markers: { el_pump_f9: { value: [-.6, .5, -.7] } } } },
+        targets: [{ id: "el_pump_f9", ecu: "ECM" }], ecus: [{ name: "ECM", state: "ok" }] };
+    const target = targetsFromSnapshot(snapshot)[0];
+    assert.equal(target.electrical, branch);
+    assert.equal(target.faulted, true);
+    assert.deepEqual(target.position, [-.6, .5, -.7]);
+    assert.deepEqual(connectionsFromSnapshot(snapshot), []);
+});

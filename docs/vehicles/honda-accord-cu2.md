@@ -47,18 +47,52 @@ original sedan payload fields and values are preserved.
 Parameter bounds are shared between C++ and Python. Unknown profile fields and missing source
 references fail validation. Profiles survive resets, equipment changes and lesson rebuilds.
 
-The Honda template, baseline lesson and local assembly tool form a usable personal package. This milestone
-does not implement the remaining vehicle systems listed below or validate Honda protocol fidelity.
+The Honda template, lessons and local assembly tool form a usable personal package. The
+starting/fuel electrical chapter below extends this foundation. Remaining systems are listed
+separately; Honda diagnostic protocol fidelity is not established.
+
+## Starting and PGM-FI electrical chapter (0.2.0)
+
+The version-2 profile defines 23 named nodes and 29 resistor branches. A bounded nodal solver
+resolves switches, separate relay coils/contacts, shared grounds, load voltage/current and
+latched fuse clearing. Islands without a voltage reference remain unknown. Version-1 profiles
+and vehicles without a circuit preserve their existing behavior; an older loader rejects v2.
+C++ and Python reject the same malformed definitions using shared conformance mutations.
+
+| Extracted circuit | Visually checked source |
+| --- | --- |
+| Main 100 A / IG MAIN 50 A, ST, starter relay, P/N return G501, direct starter B feed | Repair PDF 467, printed 464, K24Z starting sheet 4 |
+| FI MAIN 17 (15 A), PGM-FI relay 1 / main supply | Repair PDF 494, sheet 8-11 |
+| Cabin ACG 7 (15 A), pump fuse 9 (20 A), relay 2, inertia cutoff, pump pins 2/4 and G603 | Repair PDF 495, printed 479, sheet 8-12 |
+| PCM C44/C48 logic returns to G101 | Repair PDF 486, sheet 8-3 |
+| PCM A16 low-side drive: key-on first 2 seconds, then high; low while running | Repair PDF 229, printed 228, terminal table |
+
+The pump control also respects the existing training SRS fuel cutoff. The physical PCM feed
+powers both logical ECM/TCM training nodes. Plant cranking and running depend on circuit supply
+and load current, so an open motor winding cannot run merely because its connector has voltage.
+
+The Faults panel exposes branch faults, current, voltage drop and a two-probe virtual meter.
+Blown fuses appear in the active fault list, including when a lesson or single-step operation
+triggers clearing. Repairing a short leaves the fuse open until it is replaced. The viewer
+shows circuit readings and evidence beside estimated assembly locations; it invents no wire
+routing for these branches. Additional lessons verify prime/ground drop, starter return versus
+PCM ground loss, and pump short/fuse replacement.
+
+Known limits: all resistances, load thresholds, relay pickup and instantaneous selective fuse
+clearing are estimates. The graph uses the plant battery voltage without feeding load current
+back into battery/charging physics. Main-relay wake logic is functional, not firmware. Motor
+inrush/back EMF, fuel-pressure decay, inertia-switch crash mechanics, sensor reference rails,
+charging circuits and physical module diagnostic identity remain future work.
 
 ## Remaining work and acceptance criteria
 
-1. **Electrical graph and instruments.** Extract K24Z battery/ignition supplies, fuses, main
-   relays, PCM feeds and grounds. Implement open, short and resistance faults and virtual
-   meter readings. Verify every connection against a sheet and terminal table. One shared
-   supply/ground failure must affect all downstream loads, not just a named ECU toggle.
-2. **PCM and engine management.** Model combined PCM power/diagnostic identity, fuel-pump
-   prime, starter authorization, immobilizer, documented sensor architecture, throttle and
-   idle learning. Verify crank/no-start/stall and repair sequences. No invented Honda CAN IDs.
+1. **Extend electrical coverage.** Starting and PGM-FI supplies/grounds, branch faults and
+   voltage measurements are implemented. Add charging, sensor-reference rails and remaining
+   loads, then replace estimated electrical properties with applicable specifications. Expand
+   shared-supply regression scenarios for every newly extracted circuit.
+2. **PCM and engine management.** Model combined PCM diagnostic
+   identity, immobilizer, documented sensor architecture, throttle and idle learning. Fuel-pump
+   prime and the P/N starting circuit are implemented. Verify crank/no-start/stall and repair sequences. No invented Honda CAN IDs.
 3. **Automatic transmission.** Confirm MM7A ratios and final drive, then implement D/S/paddles,
    gear indication and selector locks. Owner-manual recommended shift speeds are advisory,
    not firmware protection thresholds. Separate documented transitions from estimated timing.
@@ -96,7 +130,7 @@ It verifies upright proportions, exact normalized length, sourced inspector note
 of old generic markers when a component has no profile location.
 
 
-Verification of this milestone:
+Foundation verification (0.1.0):
 
 - Native 3D application compiled successfully. 14/14 CTest suites passed, including the Honda
   profile, full 65-litre bus/cluster/OBD reading, baseline lesson, application rebuilds and original
@@ -110,3 +144,20 @@ Verification of this milestone:
   4.725 m. Verified through the page's local debugging protocol, without browser-only model hooks.
   Hidden-window screenshot capture is not supported by this environment; browser PNGs are the
   visual review artifacts. Remote debugging was enabled only for the owned verification process.
+
+
+Electrical chapter verification (0.2.0):
+
+- Release application and tests compiled with the existing warning-as-error configuration.
+  All 15 CTest suites passed. Expanded Honda coverage then passed for all main/PCM feed failures,
+  including cases where a healthy starter still cranks while the PCM has lost power.
+- All four packaged lessons pass. Shared C++/Python invalid-circuit cases cover bounds, node and
+  coil references, source evidence, consumer bindings and refusal of circuits in version 1.
+- Python packaging/schema suite: 13 tests, 5 platform/opt-in skips. Node viewer suite: 18 passed.
+- Native QML meter test passed: correct initial probes, live differential readings, selection
+  preserved across steps and a floating reading with both pump feed and ground disconnected.
+- Offline browser checks passed with the supplied GLB and electrical inspector. Visual review
+  artifacts are in build/honda-electrical-review. Native Qt loaded the staged 0.2.0 package through
+  the real model bridge, rendered WebGL frames and reported the correct 4.725 m normalized length.
+- Complete personal payload, including the uncommitted local GLB and integrity inventory, is staged
+  in build/honda-electrical-addons/honda-accord-cu2. The source PDFs remain in D:/HONDA.

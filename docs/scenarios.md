@@ -106,6 +106,8 @@ completed); `clearFault` instead puts the old, configured part back.
 
 | Form | Meaning |
 |---|---|
+| `{ "action": "expect", "voltage": "pump_pin2", "reference": "g603", "op": ">", "value": 11 }` | direct circuit voltage, positive minus reference (default `ground`); unknown/floating nodes fail the expectation |
+| `{ "action": "expect", "ecuOnline": "ECM", "value": false }` | direct controller awake state; useful after loss of power when its last CAN value may be stale |
 | `{ "action": "expect", "signal": "AbsLampReq", "op": "==", "value": 1 }` | CAN signal, received within the last `maxAgeMs` (default 1000) |
 | `{ "action": "expect", "dtc": "C0035-13", "ecu": "ABS", "status": "confirmed" }` | fault memory, read directly from the ECU. Without the failure type byte any `C0035-xx` matches. `status`: `confirmed`, `pending`, `testFailed`, `warning`, `stored` (pending or confirmed), `notConfirmed`, `absent` |
 | `{ "action": "expect", "lamp": "abs", "value": true }` | cluster lamp: `mil`, `abs`, `tcs`, `battery`, `coolant`, `trans`, `lampFault`, `door`, `lowBeam`, `highBeam`, `oil`, `lowFuel`, `parkBrake` (also while flashing); `mil` counts a flashing MIL as on, `milFlashing` checks the flashing alone; `tpms` and `tpmsFlashing` the same way; `airbag`, `seatBelt` (also while flashing); `esc` (on or flashing), `escFlashing` |

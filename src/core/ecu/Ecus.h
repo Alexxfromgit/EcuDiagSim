@@ -28,6 +28,7 @@ public:
     void setThrottleAdapted(bool adapted) { m_throttleAdapted = adapted; }
     bool adaptationRunning() const { return m_learn == Learn::Running; }
     /// Damped tank level from the fuel sender, litres (0 while the sender is faulty).
+    bool fuelPumpPermitted() const { return !m_crashCut; }
     double fuelLevel() const { return m_fuelValid ? m_fuelL : 0.0; }
     bool fuelLevelValid() const { return m_fuelValid; }
     double oilPressure() const { return m_oilBar; }

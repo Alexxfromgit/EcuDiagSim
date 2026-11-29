@@ -137,13 +137,13 @@ void VehicleModel::step(double dt, const DriverInputs &driver)
     m_starter = driver.ignition == Ignition::Start && !m_running
         && (manual() ? (m_gear == 0 || driver.clutch > DriverInputs::kClutchDisengaged)
                      : (driver.selector == Selector::P || driver.selector == Selector::N))
-        && starterAllowed && runAllowed && m_voltage > 9.0;
+        && starterAllowed && starterSupplyAvailable && runAllowed && m_voltage > 9.0;
     // An empty tank starves the engine like a closed injector: it stops, and cranks without starting.
-    if (m_running && (!fuelEnable || !runAllowed || !ignitionOn || m_fuel <= 0.0))
+    if (m_running && (!fuelEnable || !fuelPumpAvailable || !runAllowed || !ignitionOn || m_fuel <= 0.0))
         m_running = false;
     if (m_starter) {
         m_crankTime += dt;
-        if (fuelEnable && m_fuel > 0.0 && m_crankTime > 0.6) {
+        if (fuelEnable && fuelPumpAvailable && m_fuel > 0.0 && m_crankTime > 0.6) {
             m_running = true;
             m_rpm = std::max(m_rpm, 500.0);
         }

@@ -7,6 +7,9 @@
 #include <QFile>
 #include <QGuiApplication>
 #include <QJSValue>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QQmlComponent>
 #include <QQmlEngine>
 #include <QQuickItem>
@@ -36,6 +39,17 @@ void tst_VehicleWorkspace::diagramAndLifecycle()
     QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, settings.path());
     qputenv("ECUSIM_ADDONS_DIR", settings.filePath(QStringLiteral("addons")).toUtf8());
     writeProfileAddonFixtures(settings.filePath(QStringLiteral("addons")));
+    const auto honda = writeAddonFixture(settings.filePath(QStringLiteral("addons")), "honda-test", "honda-test-car", "automatic-car");
+    QFile profile(QStringLiteral(ECUSIM_SOURCE_DIR "/addons/honda-accord-cu2/profile.json"));
+    QVERIFY(profile.open(QIODevice::ReadOnly));
+    writeAddonFile(honda, QStringLiteral("profile.json"), profile.readAll());
+    QFile manifestFile(QDir(honda).filePath(QStringLiteral("addon.json")));
+    QVERIFY(manifestFile.open(QIODevice::ReadOnly));
+    auto manifest = QJsonDocument::fromJson(manifestFile.readAll()).object(); manifestFile.close();
+    auto vehicles = manifest.value(QStringLiteral("vehicles")).toArray();
+    auto vehicle = vehicles.at(0).toObject(); vehicle[QStringLiteral("profile")] = QStringLiteral("profile.json");
+    vehicles[0] = vehicle; manifest[QStringLiteral("vehicles")] = vehicles; manifest[QStringLiteral("schemaVersion")] = 2;
+    writeAddonManifest(honda, manifest);
     QQuickStyle::setStyle(QStringLiteral("Fusion"));
     AppController app;
     QVERIFY(app.waitForAddons());
@@ -150,6 +164,35 @@ void tst_VehicleWorkspace::diagramAndLifecycle()
     QTRY_VERIFY(view() && view()->property("title").toString() == QLatin1String("Motorcycle"));
     app.setVehicleId(QStringLiteral("test-manual-car"));
     QTRY_VERIFY(view() && view()->property("title").toString() == QLatin1String("Vehicle"));
+    app.setVehicleId(QStringLiteral("sedan"));
+
+    app.setVehicleId(QStringLiteral("honda-test-car"));
+    QQmlComponent faultsComponent(&engine, QUrl::fromLocalFile(qml.filePath(QStringLiteral("FaultsPanel.qml"))));
+    std::unique_ptr<QObject> faults(faultsComponent.create());
+    QVERIFY2(faults, qPrintable(faultsComponent.errorString()));
+    auto *positive = faults->findChild<QObject *>(QStringLiteral("electricalPositiveProbe"));
+    auto *negative = faults->findChild<QObject *>(QStringLiteral("electricalNegativeProbe"));
+    auto *meter = faults->findChild<QObject *>(QStringLiteral("electricalVoltageReading"));
+    QVERIFY(positive && negative && meter);
+    QTRY_COMPARE(positive->property("currentValue").toString(), QStringLiteral("battery"));
+    QTRY_COMPARE(negative->property("currentValue").toString(), QStringLiteral("ground"));
+    const auto probeIndex = [&](const QString &id) {
+        const auto nodes = app.electricalNodes();
+        for (int i = 0; i < nodes.size(); ++i) if (nodes.at(i).toMap().value(QStringLiteral("id")) == id) return i;
+        return -1;
+    };
+    positive->setProperty("currentIndex", probeIndex(QStringLiteral("pump_pin2")));
+    negative->setProperty("currentIndex", probeIndex(QStringLiteral("g603")));
+    app.setIgnition(1); app.step(100);
+    QTRY_VERIFY(meter->property("text").toString().endsWith(QStringLiteral(" V")));
+    QVERIFY(app.injectFault(QStringLiteral("el_g603"), QStringLiteral("resistance"), QStringLiteral("2"), {}));
+    app.step(100);
+    QCOMPARE(positive->property("currentValue").toString(), QStringLiteral("pump_pin2"));
+    QCOMPARE(negative->property("currentValue").toString(), QStringLiteral("g603"));
+    QTRY_VERIFY(meter->property("text").toString().section(u' ', 0, 0).toDouble() < 9);
+    QVERIFY(app.injectFault(QStringLiteral("el_g603"), QStringLiteral("open"), {}, {}));
+    QVERIFY(app.injectFault(QStringLiteral("el_inertia_switch"), QStringLiteral("open"), {}, {})); app.step(20);
+    QTRY_COMPARE(meter->property("text").toString(), QStringLiteral("Floating / no voltage reference"));
     app.setVehicleId(QStringLiteral("sedan"));
 }
 

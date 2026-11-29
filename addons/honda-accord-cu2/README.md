@@ -1,4 +1,4 @@
-# Honda Accord CU2, personal package 0.1.0
+# Honda Accord CU2, personal package 0.2.0
 
 Target: 2009 European saloon, Type S, K24Z3 2.4 petrol, five-speed automatic,
 left-hand drive. The owner accepts the supplied 2011 exterior as the visual model.
@@ -19,19 +19,39 @@ This is an initial simulation profile, not a complete reproduction of Honda cont
   and the generic MAF/zirconia engine-OBD pack are excluded pending verification of the Honda
   equipment and sensor architecture. Exclusion is not a claim that the real car lacks any system.
 
-- A packaged baseline lesson verifies capacity, the Drive starting interlock and recovery after
-  refuelling an empty tank. The tests exercise the same lesson.
+- A 29-branch DC circuit represents the battery/body/engine returns, starting interlock and
+  relay, starter solenoid/motor, main 100 A and ignition 50 A fuses, cabin ACG 7 and fuel-pump
+  9 fuses, FI MAIN 17, PGM-FI relays, PCM A16 driver, inertia cutoff and G101/G501/G603 returns.
+  Both logical ECM/TCM nodes share the physical PCM supply and ground.
+- Open circuits, added series resistance and output-to-ground shorts affect downstream loads.
+  Fuses latch open after a short; repair the root fault and replace the fuse separately. A
+  virtual voltmeter in Faults can measure between any two listed nodes. Each branch shows its
+  current, voltage drop and source assumptions; isolated nodes display a floating reading.
+- Four packaged lessons check capacity/starting, the two-second fuel-pump prime, loaded ground
+  tests, no-crank faults, shared PCM power loss and short-circuit/fuse repair. They run in tests.
 
 ## Remaining approximations
 
-The plant still uses the generic torque parabola, shift schedule, converter, electrical,
+The plant still uses the generic torque parabola, shift schedule, converter, charging/battery,
 thermal, fuel-consumption, ABS/VSA and SRS models. Parameters omitted from profile.json inherit
 the automatic-car training defaults. Full throttle performance is not calibrated to the car.
 ECM and TCM remain separate logical training nodes; the real automatic uses a PCM. The TCM
 does not receive a separate physical marker. BCM is a logical representation, not a complete
 MICU/Multiplex network. DTCs, UDS services, CAN IDs and wiring paths remain the simulator's
-training definitions. D/S paddle logic, EPS, immobilizer, HVAC and detailed power circuits are
-not yet implemented. The viewer's harness is schematic, not an extracted Honda netlist.
+training definitions. D/S paddle logic, EPS, immobilizer, HVAC, charging and sensor reference
+circuits are not yet implemented. The viewer's animated harness is schematic; electrical branches
+use the separate extracted functional circuit and do not acquire invented 3D wire routes.
+
+Circuit resistances, pickup currents and consumer voltage/current thresholds are estimates.
+Motors use constant resistance; this omits inrush, back EMF and speed-dependent current. Fuse
+clearing selects the largest overload above twice the rating, without a time/current curve.
+The generic battery voltage is the external source; circuit current does not feed back into its
+state of charge or alternator loading. PCM main-relay wake/control is simplified. Pump prime
+occurs on an ignition cycle, not on every possible PCM restart. Loss of pump supply stops the
+engine without calibrated residual fuel pressure. The inertia cutoff is a normally closed branch;
+its open fault represents a trip/disconnection, without modelling its mechanical crash response.
+Locations added for circuits are assembly areas with estimated coordinates; connectors and ground
+studs without location evidence remain available in the list and voltmeter without a 3D marker.
 
 Profile records contain source, locator, status and an explanatory note. A documented source
 does not establish applicability to every year, market, gearbox or equipment variant. The

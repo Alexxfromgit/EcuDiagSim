@@ -158,6 +158,7 @@ export function targetsFromSnapshot(snapshot) {
     const sensors = new Map((snapshot.sensors ?? []).map(sensor => [sensor.id, sensor]));
     const controllers = new Map((snapshot.ecus ?? []).map(ecu => [ecu.name.toLowerCase(), ecu]));
     const faults = new Set((snapshot.faults ?? []).map(fault => fault.targetId));
+    const electrical = new Map((snapshot.vehicle?.electrical?.branches ?? []).map(b => [b.id, b]));
     // Short diagram labels can repeat (both airbag squibs are "AB"); a shared one uses the full name.
     const labelCount = new Map();
     for (const target of snapshot.targets ?? []) if (target.label) labelCount.set(target.label, (labelCount.get(target.label) ?? 0) + 1);
@@ -167,13 +168,13 @@ export function targetsFromSnapshot(snapshot) {
         const componentCircuit = snapshot.vehicle?.componentCircuits?.[target.id];
         const circuitFault = componentCircuit && componentCircuit !== "ok";
         return {
-            ...target, controller, sensor, componentCircuit,
+            ...target, controller, sensor, componentCircuit, electrical: electrical.get(target.id),
             position: snapshot.vehicle?.profile?.profileVersion
                 ? snapshot.vehicle.profile.markers?.[target.id]?.value : locationsFor(snapshot.vehicle?.simulation)[target.id],
             locationInfo: snapshot.vehicle?.profile?.markers?.[target.id],
             label: controller?.name ?? sensor?.shortName ??
                 (labelCount.get(target.label) > 1 ? target.name : target.label) ?? target.id.toUpperCase(),
-            faulted: faults.has(target.id) || sensor?.faulted === true || Boolean(circuitFault) ||
+            faulted: electrical.get(target.id)?.faulted === true || faults.has(target.id) || sensor?.faulted === true || Boolean(circuitFault) ||
                 ["fault", "busoff", "nopower"].includes(controller?.state),
             state: controller?.state ?? (faults.has(target.id) || sensor?.faulted || circuitFault ? "fault" : "ok")
         };

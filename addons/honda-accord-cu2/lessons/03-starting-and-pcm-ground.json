@@ -1,0 +1,149 @@
+{
+  "name": "Accord CU2: no crank and shared PCM ground",
+  "description": "Separate the G501 starter relay return from the shared G101 PCM ground. ECM and TCM are training nodes representing one physical PCM supply.",
+  "simulations": [
+    "automatic-car"
+  ],
+  "level": "Intermediate",
+  "topics": [
+    "Honda CU2",
+    "Electrical",
+    "Diagnosis"
+  ],
+  "steps": [
+    {
+      "action": "ignition",
+      "value": "off"
+    },
+    {
+      "action": "wait",
+      "ms": 50
+    },
+    {
+      "action": "inject",
+      "target": "el_g501",
+      "fault": "open"
+    },
+    {
+      "action": "ignition",
+      "value": "on"
+    },
+    {
+      "action": "startEngine"
+    },
+    {
+      "action": "wait",
+      "ms": 200
+    },
+    {
+      "action": "expect",
+      "voltage": "st_coil_return",
+      "reference": "ground",
+      "op": ">",
+      "value": 11
+    },
+    {
+      "action": "expect",
+      "voltage": "starter_motor",
+      "reference": "engine_ground",
+      "op": "<",
+      "value": 0.1
+    },
+    {
+      "action": "wait",
+      "ms": 3300
+    },
+    {
+      "action": "expect",
+      "signal": "EngineRunning",
+      "value": 0
+    },
+    {
+      "action": "expect",
+      "ecuOnline": "ECM",
+      "value": true
+    },
+    {
+      "action": "clearFault",
+      "target": "el_g501"
+    },
+    {
+      "action": "startEngine"
+    },
+    {
+      "action": "wait",
+      "ms": 4000
+    },
+    {
+      "action": "expect",
+      "signal": "EngineRunning",
+      "value": 1
+    },
+    {
+      "action": "inject",
+      "target": "el_pcm_ground",
+      "fault": "open"
+    },
+    {
+      "action": "wait",
+      "ms": 1500
+    },
+    {
+      "action": "expect",
+      "ecuOnline": "ECM",
+      "value": false
+    },
+    {
+      "action": "expect",
+      "ecuOnline": "TCM",
+      "value": false
+    },
+    {
+      "action": "expect",
+      "ecuOnline": "BCM",
+      "value": true
+    },
+    {
+      "action": "clearFault",
+      "target": "el_pcm_ground"
+    },
+    {
+      "action": "ignition",
+      "value": "off"
+    },
+    {
+      "action": "wait",
+      "ms": 50
+    },
+    {
+      "action": "ignition",
+      "value": "on"
+    },
+    {
+      "action": "startEngine"
+    },
+    {
+      "action": "wait",
+      "ms": 4000
+    },
+    {
+      "action": "expect",
+      "ecuOnline": "ECM",
+      "value": true
+    },
+    {
+      "action": "expect",
+      "ecuOnline": "TCM",
+      "value": true
+    },
+    {
+      "action": "expect",
+      "signal": "EngineRunning",
+      "value": 1
+    },
+    {
+      "action": "ignition",
+      "value": "off"
+    }
+  ]
+}

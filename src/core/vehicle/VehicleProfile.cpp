@@ -1,4 +1,5 @@
 #include "vehicle/VehicleProfile.h"
+#include "vehicle/ElectricalCircuit.h"
 
 #include <QFile>
 #include <QHash>
@@ -34,7 +35,8 @@ bool evidence(const QJsonObject &record, const QJsonObject &sources)
     for (auto it = record.begin(); it != record.end(); ++it)
         if (!allowed.contains(it.key())) return false;
     const QString status = record.value(QStringLiteral("status")).toString();
-    return (status == QLatin1String("documented") || status == QLatin1String("derived") || status == QLatin1String("estimated"))
+    return record.contains(QStringLiteral("value"))
+        && (status == QLatin1String("documented") || status == QLatin1String("derived") || status == QLatin1String("estimated"))
         && sources.contains(record.value(QStringLiteral("source")).toString())
         && text(record.value(QStringLiteral("locator"))) && text(record.value(QStringLiteral("note")));
 }
@@ -52,13 +54,14 @@ std::shared_ptr<const VehicleProfile> VehicleProfile::parse(const QJsonObject &j
     QFile rulesFile(QStringLiteral(":/ecusim/vehicle-profiles/parameter-rules.json"));
     if (!rulesFile.open(QIODevice::ReadOnly)) return fail(QStringLiteral("Missing profile parameter rules."));
     const auto rules = QJsonDocument::fromJson(rulesFile.readAll()).object();
-    if (json.value(QStringLiteral("profileVersion")) != QJsonValue(1)
+    const auto profileVersion = json.value(QStringLiteral("profileVersion"));
+    if ((profileVersion != QJsonValue(1) && profileVersion != QJsonValue(2))
         || json.value(QStringLiteral("simulation")).toString() != VehicleConfig::kindId(kind)
         || !text(json.value(QStringLiteral("summary"))))
         return fail(QStringLiteral("Profile version, simulation or summary is invalid."));
     const QSet<QString> top{QStringLiteral("profileVersion"), QStringLiteral("simulation"),
         QStringLiteral("summary"), QStringLiteral("sources"), QStringLiteral("parameters"), QStringLiteral("markers"),
-        QStringLiteral("modelRotationDeg")};
+        QStringLiteral("modelRotationDeg"), QStringLiteral("electrical")};
     for (auto it = json.begin(); it != json.end(); ++it)
         if (!top.contains(it.key())) return fail(QStringLiteral("Unknown profile field: ") + it.key());
     if (!json.value(QStringLiteral("sources")).isObject() || !json.value(QStringLiteral("parameters")).isObject()
@@ -133,6 +136,12 @@ std::shared_ptr<const VehicleProfile> VehicleProfile::parse(const QJsonObject &j
         for (const auto &coordinate : value.toArray())
             if (!coordinate.isDouble() || !std::isfinite(coordinate.toDouble()) || std::abs(coordinate.toDouble()) > 20)
                 return fail(QStringLiteral("Profile marker coordinates must be finite metres within +/-20."));
+    }
+    if (json.contains(QStringLiteral("electrical"))) {
+        if (profileVersion != QJsonValue(2) || kind != VehicleKind::AutomaticCar || !json.value("electrical").isObject())
+            return fail(QStringLiteral("Electrical circuits require profile version 2 and an automatic car."));
+        if (!ElectricalCircuit::validate(json.value("electrical").toObject(),
+                [&](const QJsonObject &record) { return evidence(record, sources); }, error)) return {};
     }
     return result;
 }

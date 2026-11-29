@@ -81,7 +81,10 @@ try {
         const vehicle = manifest.vehicles[0];
         const profile = JSON.parse(await readFile(path.join(folder, vehicle.profile), "utf8"));
         const state = { model: { id: vehicle.id, name: vehicle.name, revision: 1 }, running: false,
-            vehicle: { simulation: vehicle.simulation, profile, lengthM: profile.parameters.lengthM.value },
+            vehicle: { simulation: vehicle.simulation, profile, lengthM: profile.parameters.lengthM.value,
+                electrical: { branches: (profile.electrical?.branches ?? []).map(b => ({ ...b,
+                    dropV: b.id === "el_g603" ? 5 : 0, currentA: 2.5, known: true, closed: true,
+                    faulted: b.id === "el_g603", blown: false })) } },
             targets: [...Object.keys(profile.markers), "ect", "tcm"].map(id => ({ id, name: id.toUpperCase(),
                 ecu: id.startsWith("wss") || id === "abs" ? "ABS" : "ECM" })),
             ecus: ["ECM", "TCM", "ABS", "BCM", "IPC", "SRS"].map(name => ({ name, state: "ok", dtcCount: 0, confirmed: 0 })),
@@ -100,7 +103,7 @@ try {
         const size = (await page.evaluate(() => window.vehicleViewer.getRenderState())).modelSize;
         assert.ok(Math.abs(size[2] - profile.parameters.lengthM.value) < .001);
         assert.ok(size[0] > 1.5 && size[0] < 2.5 && size[1] > 1 && size[1] < 2, "Honda model must be upright at car proportions");
-        assert.match(await page.locator("#profile-status").textContent(), /Partial Honda profile/);
+        assert.equal(await page.locator("#profile-status").textContent(), profile.summary);
         await page.locator("#exterior").click();
         if (process.env.ECUSIM_VIEWER_SCREENSHOT_DIR) {
             await page.screenshot({ path: path.join(process.env.ECUSIM_VIEWER_SCREENSHOT_DIR, "honda-exterior.png") });
@@ -113,6 +116,14 @@ try {
         assert.equal(await page.locator('[data-target="ect"]').count(), 0, "unmapped locations must not get generic markers");
         if (process.env.ECUSIM_VIEWER_SCREENSHOT_DIR) {
             await page.screenshot({ path: path.join(process.env.ECUSIM_VIEWER_SCREENSHOT_DIR, "honda-diagnostic.png") });
+        }
+        if (profile.electrical) {
+            await page.locator("#target-select").selectOption("el_g603");
+            assert.match(await page.locator("#selected-values").textContent(), /5.00 V/);
+            assert.match(await page.locator("#selected-values").textContent(), /8-12/);
+            assert.match(await page.locator("#selected-values").textContent(), /estimated/);
+            assert.equal(await page.locator("#selected-status").textContent(), "Fault active");
+            if (process.env.ECUSIM_VIEWER_SCREENSHOT_DIR) await page.screenshot({ path: path.join(process.env.ECUSIM_VIEWER_SCREENSHOT_DIR, "honda-ground-test.png") });
         }
         console.log("PASS: personal Honda GLB, profile markers, source inspector, unmapped components");
     }

@@ -179,7 +179,7 @@ void Ecu::tick(qint64 nowMs)
     const bool ignition = m_ctx.driver.ignition != Ignition::Off;
 
     // Operation cycle = ignition cycle (as long as the ECU has supply).
-    const bool cycle = !m_powerFault && ignition;
+    const bool cycle = !powerFault() && ignition;
     if (cycle != m_cycle) {
         m_cycle = cycle;
         if (cycle) {
@@ -195,7 +195,7 @@ void Ecu::tick(qint64 nowMs)
         m_resetUntilMs = nowMs + kResetDurationMs;
     }
 
-    const bool awake = !m_powerFault && (m_id.alwaysPowered || ignition) && nowMs >= m_resetUntilMs;
+    const bool awake = !powerFault() && (m_id.alwaysPowered || ignition) && nowMs >= m_resetUntilMs;
     if (awake != m_awake) {
         m_awake = awake;
         if (awake) {

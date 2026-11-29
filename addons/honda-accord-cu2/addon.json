@@ -2,16 +2,16 @@
   "schemaVersion": 2,
   "id": "honda-accord-cu2",
   "name": "Honda Accord CU2 - personal add-on",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "publisher": "Personal local package",
-  "description": "2009 Europe LHD Type S, K24Z3, five-speed automatic. Initial source-backed profile; see package README for remaining approximations.",
+  "description": "2009 Europe LHD Type S, K24Z3, five-speed automatic. Sourced starting and PGM-FI circuits, virtual voltage measurements and diagnostic lessons.",
   "license": "GLB: CC BY 4.0, Nieve5677; profile and lessons: MIT",
   "licenseFile": "LICENSE.txt",
   "vehicles": [
     {
       "id": "honda-accord-cu2-2009",
       "name": "Honda Accord VIII Type S (2009)",
-      "description": "Europe / LHD / K24Z3 2.4 petrol / 5AT - initial profile",
+      "description": "Europe / LHD / K24Z3 2.4 petrol / 5AT - starting and fuel circuits",
       "simulation": "automatic-car",
       "model": "models/accord.glb",
       "profile": "profile.json",
@@ -24,7 +24,10 @@
         "esc"
       ],
       "lessons": [
-        "lessons/01-profile-baseline.json"
+        "lessons/01-profile-baseline.json",
+        "lessons/02-prime-and-ground-drop.json",
+        "lessons/03-starting-and-pcm-ground.json",
+        "lessons/04-pump-short-and-fuse.json"
       ]
     }
   ]

@@ -1,7 +1,7 @@
 {
-  "profileVersion": 1,
+  "profileVersion": 2,
   "simulation": "automatic-car",
-  "summary": "Partial Honda profile: sourced dimensions and capacity; provisional powertrain. Generic diagnostics and schematic wiring; exact locations remain estimated.",
+  "summary": "Honda starting/PGM-FI circuits with a 2-second fuel prime. Connectivity is sourced; resistances, relay pickup and fuse clearing are estimates. Other diagnostics remain generic.",
   "sources": {
     "owners": {
       "title": "Honda Accord owner manual, Russian edition (2008 PDF)",
@@ -269,6 +269,182 @@
       "source": "owners",
       "locator": "Driver controls and occupant restraint illustrations",
       "note": "Mechanical parking-brake lever area. Exact 3D mounting position is estimated."
+    },
+    "el_main_100": {
+      "value": [
+        -0.68,
+        0.78,
+        -1.24
+      ],
+      "status": "estimated",
+      "source": "repair",
+      "locator": "Printed 397 / PDF 398",
+      "note": "Under-bonnet fuse/relay-box area; coordinates are estimated."
+    },
+    "el_ig_main_50": {
+      "value": [
+        -0.68,
+        0.78,
+        -1.24
+      ],
+      "status": "estimated",
+      "source": "repair",
+      "locator": "Printed 397 / PDF 398",
+      "note": "Under-bonnet fuse/relay-box area; coordinates are estimated."
+    },
+    "el_starter_coil": {
+      "value": [
+        -0.65,
+        0.48,
+        -0.69
+      ],
+      "status": "estimated",
+      "source": "repair",
+      "locator": "Printed 398 / PDF 399",
+      "note": "Driver-side under-dash fuse/relay-box area; coordinates are estimated."
+    },
+    "el_starter_relay": {
+      "value": [
+        -0.65,
+        0.48,
+        -0.69
+      ],
+      "status": "estimated",
+      "source": "repair",
+      "locator": "Printed 398 / PDF 399",
+      "note": "Driver-side under-dash fuse/relay-box area; coordinates are estimated."
+    },
+    "el_starter_solenoid": {
+      "value": [
+        -0.18,
+        0.34,
+        -1.42
+      ],
+      "status": "estimated",
+      "source": "repair",
+      "locator": "Printed 464 / PDF 467, K24Z sheet 4 (AT path)",
+      "note": "Starter assembly / engine area; mounting coordinates are estimated."
+    },
+    "el_starter_cable": {
+      "value": [
+        -0.18,
+        0.34,
+        -1.42
+      ],
+      "status": "estimated",
+      "source": "repair",
+      "locator": "Printed 464 / PDF 467, K24Z sheet 4 (AT path)",
+      "note": "Starter assembly / engine area; mounting coordinates are estimated."
+    },
+    "el_starter_contact": {
+      "value": [
+        -0.18,
+        0.34,
+        -1.42
+      ],
+      "status": "estimated",
+      "source": "repair",
+      "locator": "Printed 464 / PDF 467, K24Z sheet 4 (AT path)",
+      "note": "Starter assembly / engine area; mounting coordinates are estimated."
+    },
+    "el_starter_motor": {
+      "value": [
+        -0.18,
+        0.34,
+        -1.42
+      ],
+      "status": "estimated",
+      "source": "repair",
+      "locator": "Printed 464 / PDF 467, K24Z sheet 4 (AT path)",
+      "note": "Starter assembly / engine area; mounting coordinates are estimated."
+    },
+    "el_acg_f7": {
+      "value": [
+        -0.65,
+        0.48,
+        -0.69
+      ],
+      "status": "estimated",
+      "source": "repair",
+      "locator": "Printed 398 / PDF 399",
+      "note": "Driver-side under-dash fuse/relay-box area; coordinates are estimated."
+    },
+    "el_main_coil": {
+      "value": [
+        -0.68,
+        0.78,
+        -1.24
+      ],
+      "status": "estimated",
+      "source": "repair",
+      "locator": "Printed 397 / PDF 398",
+      "note": "Under-bonnet fuse/relay-box area; coordinates are estimated."
+    },
+    "el_fi_main_f17": {
+      "value": [
+        -0.68,
+        0.78,
+        -1.24
+      ],
+      "status": "estimated",
+      "source": "repair",
+      "locator": "Printed 397 / PDF 398",
+      "note": "Under-bonnet fuse/relay-box area; coordinates are estimated."
+    },
+    "el_main_relay": {
+      "value": [
+        -0.68,
+        0.78,
+        -1.24
+      ],
+      "status": "estimated",
+      "source": "repair",
+      "locator": "Printed 397 / PDF 398",
+      "note": "Under-bonnet fuse/relay-box area; coordinates are estimated."
+    },
+    "el_pump_f9": {
+      "value": [
+        -0.65,
+        0.48,
+        -0.69
+      ],
+      "status": "estimated",
+      "source": "repair",
+      "locator": "Printed 398 / PDF 399",
+      "note": "Driver-side under-dash fuse/relay-box area; coordinates are estimated."
+    },
+    "el_pump_relay": {
+      "value": [
+        -0.65,
+        0.48,
+        -0.69
+      ],
+      "status": "estimated",
+      "source": "repair",
+      "locator": "Printed 398 / PDF 399",
+      "note": "Driver-side under-dash fuse/relay-box area; coordinates are estimated."
+    },
+    "el_fuel_pump": {
+      "value": [
+        0,
+        0.32,
+        0.97
+      ],
+      "status": "estimated",
+      "source": "repair",
+      "locator": "Printed 479 / PDF 495, K24Z sheet 8-12",
+      "note": "Fuel pump / rear-seat harness area; coordinates are estimated."
+    },
+    "el_g603": {
+      "value": [
+        0,
+        0.32,
+        0.97
+      ],
+      "status": "estimated",
+      "source": "repair",
+      "locator": "Printed 479 / PDF 495, K24Z sheet 8-12",
+      "note": "Fuel pump / rear-seat harness area; coordinates are estimated."
     }
   },
   "modelRotationDeg": {
@@ -281,5 +457,525 @@
     "source": "engineering",
     "locator": "Supplied GLB root transform and local visual review",
     "note": "Correct the source GLB up axis and reversed heading before scaling. Euler XYZ degrees; visually checked with the model front aligned to -Z."
+  },
+  "electrical": {
+    "nodes": {
+      "battery": "Battery positive",
+      "ground": "Battery negative (reference)",
+      "body_ground": "Body ground",
+      "engine_ground": "Engine / starter case",
+      "main100": "Under-bonnet main feed after No.1 100 A",
+      "ig50": "Ignition feed after No.3-1 IG MAIN 50 A",
+      "ig1": "Ignition IG1 output",
+      "st": "Ignition ST / yellow wire",
+      "st_coil_return": "Starter relay coil return",
+      "g501": "P/N switch ground G501",
+      "starter_s": "Starter terminal S",
+      "starter_b": "Starter terminal B",
+      "starter_motor": "Starter motor after solenoid contact",
+      "acg": "Cabin No.7 ACG 15 A / PCM C10",
+      "main_coil_return": "PGM-FI main relay 1 coil return",
+      "fi17": "Under-bonnet No.17 FI MAIN 15 A",
+      "pgm_main": "PGM-FI main relay 1 output / PCM A9",
+      "g101": "PCM ground G101",
+      "pump_f9": "Cabin No.9 FUEL PUMP 20 A",
+      "a16": "PCM A16 pump relay low-side control",
+      "pump_relay_out": "PGM-FI relay 2 output / red wire",
+      "pump_pin2": "Fuel pump pin 2 / pink wire",
+      "g603": "Fuel pump pin 4 / ground G603"
+    },
+    "branches": [
+      {
+        "id": "el_battery_ground",
+        "name": "Battery negative cable",
+        "from": "body_ground",
+        "to": "ground",
+        "kind": "wire",
+        "ohms": 0.005,
+        "evidence": {
+          "value": "functional circuit extraction",
+          "status": "derived",
+          "source": "repair",
+          "locator": "Printed 399 / PDF 400",
+          "note": "Shared body return; battery post is the voltmeter reference. Connectivity follows the cited sheet; branch resistance and any relay pickup value are estimated, not measured Honda specifications."
+        }
+      },
+      {
+        "id": "el_engine_ground",
+        "name": "Engine ground cable",
+        "from": "engine_ground",
+        "to": "body_ground",
+        "kind": "wire",
+        "ohms": 0.005,
+        "evidence": {
+          "value": "functional circuit extraction",
+          "status": "derived",
+          "source": "repair",
+          "locator": "Printed 399 / PDF 400",
+          "note": "Starter case return through the engine ground cable. Connectivity follows the cited sheet; branch resistance and any relay pickup value are estimated, not measured Honda specifications."
+        }
+      },
+      {
+        "id": "el_main_100",
+        "name": "Under-bonnet No.1 main fuse (100 A)",
+        "from": "battery",
+        "to": "main100",
+        "kind": "fuse",
+        "ohms": 0.005,
+        "evidence": {
+          "value": "functional circuit extraction",
+          "status": "derived",
+          "source": "repair",
+          "locator": "Printed 464 / PDF 467, K24Z sheet 4 (AT path)",
+          "note": "Connectivity follows the cited sheet; branch resistance and any relay pickup value are estimated, not measured Honda specifications."
+        },
+        "ratingA": 100
+      },
+      {
+        "id": "el_ig_main_50",
+        "name": "No.3-1 IG MAIN fuse (50 A)",
+        "from": "main100",
+        "to": "ig50",
+        "kind": "fuse",
+        "ohms": 0.005,
+        "evidence": {
+          "value": "functional circuit extraction",
+          "status": "derived",
+          "source": "repair",
+          "locator": "Printed 464 / PDF 467, K24Z sheet 4 (AT path)",
+          "note": "Connectivity follows the cited sheet; branch resistance and any relay pickup value are estimated, not measured Honda specifications."
+        },
+        "ratingA": 50
+      },
+      {
+        "id": "el_ig1_switch",
+        "name": "Ignition switch IG1 contact",
+        "from": "ig50",
+        "to": "ig1",
+        "kind": "switch",
+        "ohms": 0.01,
+        "evidence": {
+          "value": "functional circuit extraction",
+          "status": "derived",
+          "source": "repair",
+          "locator": "Printed 479 / PDF 495, K24Z sheet 8-12",
+          "note": "Connectivity follows the cited sheet; branch resistance and any relay pickup value are estimated, not measured Honda specifications."
+        },
+        "control": "ignition"
+      },
+      {
+        "id": "el_st_switch",
+        "name": "Ignition switch ST contact",
+        "from": "ig50",
+        "to": "st",
+        "kind": "switch",
+        "ohms": 0.01,
+        "evidence": {
+          "value": "functional circuit extraction",
+          "status": "derived",
+          "source": "repair",
+          "locator": "Printed 464 / PDF 467, K24Z sheet 4 (AT path)",
+          "note": "Connectivity follows the cited sheet; branch resistance and any relay pickup value are estimated, not measured Honda specifications."
+        },
+        "control": "start"
+      },
+      {
+        "id": "el_starter_coil",
+        "name": "Starter relay coil",
+        "from": "st",
+        "to": "st_coil_return",
+        "kind": "load",
+        "ohms": 80,
+        "evidence": {
+          "value": "functional circuit extraction",
+          "status": "derived",
+          "source": "repair",
+          "locator": "Printed 464 / PDF 467, K24Z sheet 4 (AT path)",
+          "note": "Connectivity follows the cited sheet; branch resistance and any relay pickup value are estimated, not measured Honda specifications."
+        }
+      },
+      {
+        "id": "el_pn_switch",
+        "name": "P/N range switch starter contact",
+        "from": "st_coil_return",
+        "to": "g501",
+        "kind": "switch",
+        "ohms": 0.01,
+        "evidence": {
+          "value": "functional circuit extraction",
+          "status": "derived",
+          "source": "repair",
+          "locator": "Printed 464 / PDF 467, K24Z sheet 4 (AT path)",
+          "note": "Closed only in P or N; not a brake-pedal starter interlock. Connectivity follows the cited sheet; branch resistance and any relay pickup value are estimated, not measured Honda specifications."
+        },
+        "control": "park_neutral"
+      },
+      {
+        "id": "el_g501",
+        "name": "Starter range-switch ground G501",
+        "from": "g501",
+        "to": "body_ground",
+        "kind": "wire",
+        "ohms": 0.01,
+        "evidence": {
+          "value": "functional circuit extraction",
+          "status": "derived",
+          "source": "repair",
+          "locator": "Printed 464 / PDF 467, K24Z sheet 4 (AT path)",
+          "note": "Connectivity follows the cited sheet; branch resistance and any relay pickup value are estimated, not measured Honda specifications."
+        }
+      },
+      {
+        "id": "el_starter_relay",
+        "name": "Starter relay contact",
+        "from": "st",
+        "to": "starter_s",
+        "kind": "relay",
+        "ohms": 0.01,
+        "evidence": {
+          "value": "functional circuit extraction",
+          "status": "derived",
+          "source": "repair",
+          "locator": "Printed 464 / PDF 467, K24Z sheet 4 (AT path)",
+          "note": "Connectivity follows the cited sheet; branch resistance and any relay pickup value are estimated, not measured Honda specifications."
+        },
+        "coil": "el_starter_coil",
+        "pullInA": 0.07
+      },
+      {
+        "id": "el_starter_solenoid",
+        "name": "Starter solenoid winding",
+        "from": "starter_s",
+        "to": "engine_ground",
+        "kind": "load",
+        "ohms": 1.2,
+        "evidence": {
+          "value": "functional circuit extraction",
+          "status": "derived",
+          "source": "repair",
+          "locator": "Printed 464 / PDF 467, K24Z sheet 4 (AT path)",
+          "note": "Connectivity follows the cited sheet; branch resistance and any relay pickup value are estimated, not measured Honda specifications."
+        }
+      },
+      {
+        "id": "el_starter_cable",
+        "name": "Direct battery-to-starter B cable",
+        "from": "battery",
+        "to": "starter_b",
+        "kind": "wire",
+        "ohms": 0.008,
+        "evidence": {
+          "value": "functional circuit extraction",
+          "status": "derived",
+          "source": "repair",
+          "locator": "Printed 464 / PDF 467, K24Z sheet 4 (AT path)",
+          "note": "Motor feed bypasses the ignition/main fuses, as drawn. Connectivity follows the cited sheet; branch resistance and any relay pickup value are estimated, not measured Honda specifications."
+        }
+      },
+      {
+        "id": "el_starter_contact",
+        "name": "Starter solenoid main contact",
+        "from": "starter_b",
+        "to": "starter_motor",
+        "kind": "relay",
+        "ohms": 0.003,
+        "evidence": {
+          "value": "functional circuit extraction",
+          "status": "derived",
+          "source": "repair",
+          "locator": "Printed 464 / PDF 467, K24Z sheet 4 (AT path)",
+          "note": "Connectivity follows the cited sheet; branch resistance and any relay pickup value are estimated, not measured Honda specifications."
+        },
+        "coil": "el_starter_solenoid",
+        "pullInA": 3
+      },
+      {
+        "id": "el_starter_motor",
+        "name": "Starter motor winding",
+        "from": "starter_motor",
+        "to": "engine_ground",
+        "kind": "load",
+        "ohms": 0.07,
+        "evidence": {
+          "value": "functional circuit extraction",
+          "status": "derived",
+          "source": "repair",
+          "locator": "Printed 464 / PDF 467, K24Z sheet 4 (AT path)",
+          "note": "Constant-resistance DC approximation; no inrush/back-EMF model. Connectivity follows the cited sheet; branch resistance and any relay pickup value are estimated, not measured Honda specifications."
+        }
+      },
+      {
+        "id": "el_acg_f7",
+        "name": "Cabin No.7 ACG fuse (15 A)",
+        "from": "ig1",
+        "to": "acg",
+        "kind": "fuse",
+        "ohms": 0.01,
+        "evidence": {
+          "value": "functional circuit extraction",
+          "status": "derived",
+          "source": "repair",
+          "locator": "Printed 479 / PDF 495, K24Z sheet 8-12",
+          "note": "Connectivity follows the cited sheet; branch resistance and any relay pickup value are estimated, not measured Honda specifications."
+        },
+        "ratingA": 15
+      },
+      {
+        "id": "el_pcm_standby",
+        "name": "PCM C10 ignition supply load",
+        "from": "acg",
+        "to": "g101",
+        "kind": "load",
+        "ohms": 50,
+        "evidence": {
+          "value": "functional circuit extraction",
+          "status": "derived",
+          "source": "repair",
+          "locator": "Printed 479 / PDF 495, K24Z sheet 8-12",
+          "note": "Standby/wake load approximates the C10 IG1 input. Connectivity follows the cited sheet; branch resistance and any relay pickup value are estimated, not measured Honda specifications."
+        }
+      },
+      {
+        "id": "el_pcm_ground",
+        "name": "PCM shared ground G101",
+        "from": "g101",
+        "to": "body_ground",
+        "kind": "wire",
+        "ohms": 0.01,
+        "evidence": {
+          "value": "functional circuit extraction",
+          "status": "derived",
+          "source": "repair",
+          "locator": "Printed 474 / PDF 486, K24Z sheet 8-3",
+          "note": "Lumped PCM grounds. The drawing identifies C44/C48 LG1/LG2 at G101; internal paths are abstracted. Connectivity follows the cited sheet; branch resistance and any relay pickup value are estimated, not measured Honda specifications."
+        }
+      },
+      {
+        "id": "el_main_coil",
+        "name": "PGM-FI main relay 1 coil",
+        "from": "acg",
+        "to": "main_coil_return",
+        "kind": "load",
+        "ohms": 80,
+        "evidence": {
+          "value": "functional circuit extraction",
+          "status": "derived",
+          "source": "repair",
+          "locator": "Printed 478 / PDF 494, K24Z sheet 8-11",
+          "note": "C10/IG1-controlled relay actuation is represented functionally. Connectivity follows the cited sheet; branch resistance and any relay pickup value are estimated, not measured Honda specifications."
+        }
+      },
+      {
+        "id": "el_main_driver",
+        "name": "PCM A7 main-relay low-side driver",
+        "from": "main_coil_return",
+        "to": "g101",
+        "kind": "switch",
+        "ohms": 0.01,
+        "evidence": {
+          "value": "functional circuit extraction",
+          "status": "derived",
+          "source": "repair",
+          "locator": "Printed 478 / PDF 494, K24Z sheet 8-11",
+          "note": "Connectivity follows the cited sheet; branch resistance and any relay pickup value are estimated, not measured Honda specifications."
+        },
+        "control": "ignition"
+      },
+      {
+        "id": "el_fi_main_f17",
+        "name": "Under-bonnet No.17 FI MAIN fuse (15 A)",
+        "from": "main100",
+        "to": "fi17",
+        "kind": "fuse",
+        "ohms": 0.01,
+        "evidence": {
+          "value": "functional circuit extraction",
+          "status": "derived",
+          "source": "repair",
+          "locator": "Printed 478 / PDF 494, K24Z sheet 8-11",
+          "note": "Connectivity follows the cited sheet; branch resistance and any relay pickup value are estimated, not measured Honda specifications."
+        },
+        "ratingA": 15
+      },
+      {
+        "id": "el_main_relay",
+        "name": "PGM-FI main relay 1 contact",
+        "from": "fi17",
+        "to": "pgm_main",
+        "kind": "relay",
+        "ohms": 0.01,
+        "evidence": {
+          "value": "functional circuit extraction",
+          "status": "derived",
+          "source": "repair",
+          "locator": "Printed 478 / PDF 494, K24Z sheet 8-11",
+          "note": "Connectivity follows the cited sheet; branch resistance and any relay pickup value are estimated, not measured Honda specifications."
+        },
+        "coil": "el_main_coil",
+        "pullInA": 0.07
+      },
+      {
+        "id": "el_pcm_load",
+        "name": "PCM A9 main supply load",
+        "from": "pgm_main",
+        "to": "g101",
+        "kind": "load",
+        "ohms": 15,
+        "evidence": {
+          "value": "functional circuit extraction",
+          "status": "derived",
+          "source": "repair",
+          "locator": "Printed 228 / PDF 229, PCM A9 test",
+          "note": "Both training ECM and TCM share this circuit supply; PCM load current is estimated. Connectivity follows the cited sheet; branch resistance and any relay pickup value are estimated, not measured Honda specifications."
+        }
+      },
+      {
+        "id": "el_pump_f9",
+        "name": "Cabin No.9 FUEL PUMP fuse (20 A)",
+        "from": "ig1",
+        "to": "pump_f9",
+        "kind": "fuse",
+        "ohms": 0.01,
+        "evidence": {
+          "value": "functional circuit extraction",
+          "status": "derived",
+          "source": "repair",
+          "locator": "Printed 479 / PDF 495, K24Z sheet 8-12",
+          "note": "Connectivity follows the cited sheet; branch resistance and any relay pickup value are estimated, not measured Honda specifications."
+        },
+        "ratingA": 20
+      },
+      {
+        "id": "el_pump_coil",
+        "name": "PGM-FI main relay 2 coil",
+        "from": "pgm_main",
+        "to": "a16",
+        "kind": "load",
+        "ohms": 80,
+        "evidence": {
+          "value": "functional circuit extraction",
+          "status": "derived",
+          "source": "repair",
+          "locator": "Printed 479 / PDF 495, K24Z sheet 8-12",
+          "note": "Connectivity follows the cited sheet; branch resistance and any relay pickup value are estimated, not measured Honda specifications."
+        }
+      },
+      {
+        "id": "el_a16_driver",
+        "name": "PCM A16 fuel-pump relay driver",
+        "from": "a16",
+        "to": "g101",
+        "kind": "switch",
+        "ohms": 0.01,
+        "evidence": {
+          "value": "functional circuit extraction",
+          "status": "derived",
+          "source": "repair",
+          "locator": "Printed 228 / PDF 229, A16 test; PDF 495 sheet 8-12",
+          "note": "Low-side drive is active for 2 seconds at key-on and while cranking/running. Connectivity follows the cited sheet; branch resistance and any relay pickup value are estimated, not measured Honda specifications."
+        },
+        "control": "pump"
+      },
+      {
+        "id": "el_pump_relay",
+        "name": "PGM-FI main relay 2 contact",
+        "from": "pump_f9",
+        "to": "pump_relay_out",
+        "kind": "relay",
+        "ohms": 0.01,
+        "evidence": {
+          "value": "functional circuit extraction",
+          "status": "derived",
+          "source": "repair",
+          "locator": "Printed 479 / PDF 495, K24Z sheet 8-12",
+          "note": "Connectivity follows the cited sheet; branch resistance and any relay pickup value are estimated, not measured Honda specifications."
+        },
+        "coil": "el_pump_coil",
+        "pullInA": 0.07
+      },
+      {
+        "id": "el_inertia_switch",
+        "name": "Fuel inertia cutoff switch",
+        "from": "pump_relay_out",
+        "to": "pump_pin2",
+        "kind": "wire",
+        "ohms": 0.02,
+        "evidence": {
+          "value": "functional circuit extraction",
+          "status": "derived",
+          "source": "repair",
+          "locator": "Printed 479 / PDF 495, K24Z sheet 8-12",
+          "note": "Normally closed switch and connecting harness are lumped; an open represents a tripped/unplugged switch. Connectivity follows the cited sheet; branch resistance and any relay pickup value are estimated, not measured Honda specifications."
+        }
+      },
+      {
+        "id": "el_fuel_pump",
+        "name": "Fuel pump motor, pins 2-4",
+        "from": "pump_pin2",
+        "to": "g603",
+        "kind": "load",
+        "ohms": 2.4,
+        "evidence": {
+          "value": "functional circuit extraction",
+          "status": "derived",
+          "source": "repair",
+          "locator": "Printed 479 / PDF 495, K24Z sheet 8-12",
+          "note": "Constant-resistance pump model; residual fuel pressure and hydraulic decay are not calibrated. Connectivity follows the cited sheet; branch resistance and any relay pickup value are estimated, not measured Honda specifications."
+        }
+      },
+      {
+        "id": "el_g603",
+        "name": "Fuel pump ground G603",
+        "from": "g603",
+        "to": "body_ground",
+        "kind": "wire",
+        "ohms": 0.02,
+        "evidence": {
+          "value": "functional circuit extraction",
+          "status": "derived",
+          "source": "repair",
+          "locator": "Printed 479 / PDF 495, K24Z sheet 8-12",
+          "note": "Connectivity follows the cited sheet; branch resistance and any relay pickup value are estimated, not measured Honda specifications."
+        }
+      }
+    ],
+    "consumers": {
+      "ECM": {
+        "positive": "pgm_main",
+        "negative": "g101",
+        "minimumV": 9,
+        "load": "el_pcm_load",
+        "minimumA": 0.1
+      },
+      "TCM": {
+        "positive": "pgm_main",
+        "negative": "g101",
+        "minimumV": 9,
+        "load": "el_pcm_load",
+        "minimumA": 0.1
+      },
+      "starter": {
+        "positive": "starter_motor",
+        "negative": "engine_ground",
+        "minimumV": 7,
+        "load": "el_starter_motor",
+        "minimumA": 50
+      },
+      "fuel_pump": {
+        "positive": "pump_pin2",
+        "negative": "g603",
+        "minimumV": 9,
+        "load": "el_fuel_pump",
+        "minimumA": 2
+      }
+    },
+    "primeMs": 2000,
+    "evidence": {
+      "value": "functional circuit extraction",
+      "status": "derived",
+      "source": "repair",
+      "locator": "Printed 228 / PDF 229, A16 test; K24Z sheets 4, 8-3, 8-11, 8-12",
+      "note": "Two-second prime and wiring connectivity are documented. Consumer voltage thresholds, resistances, relay pickup currents and selective instantaneous fuse clearing (twice rating) are estimates. Charging, sensor reference rails and other loads are not included."
+    }
   }
 }

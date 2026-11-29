@@ -26,6 +26,7 @@ constexpr FaultName kFaultNames[] = {
     {FaultType::ShortToBattery, "short_bat", "Short to battery"},
     {FaultType::Intermittent, "intermittent", "Intermittent contact"},
     {FaultType::Erratic, "erratic", "Erratic signal"},
+    {FaultType::Resistance, "resistance", "Added resistance (ohms)"},
     {FaultType::Failure, "failure", "Component failure"},
     {FaultType::PowerLoss, "power_loss", "Power supply lost"},
     {FaultType::BusOff, "bus_off", "CAN bus-off"},

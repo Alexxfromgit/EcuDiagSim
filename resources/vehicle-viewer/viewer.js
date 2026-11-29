@@ -465,6 +465,12 @@ class VehicleViewer {
             connection.edge.kind === "can" ? "CAN bus" : "Wired circuit"]);
         const sensor = target.sensor;
         const number = (value, unit) => Number.isFinite(value) ? `${value.toFixed(2)} ${unit ?? ""}`.trim() : "—";
+        if (target.electrical) {
+            const e = target.electrical;
+            rows.push(["Voltage drop", e.known ? number(e.dropV, "V") : "Floating"], ["Branch current", number(e.currentA, "A")],
+                ["Circuit", e.blown ? "Fuse blown" : e.closed ? "Conducting" : "Open / not commanded"],
+                ["Circuit source", e.evidence.locator], ["Circuit assumptions", e.evidence.note]);
+        }
         if (sensor) rows.push(["True value", number(sensor.trueValue, sensor.unit)], ["ECU measures", number(sensor.value, sensor.unit)],
             ["Signal", sensor.digital ? "Digital" : number(sensor.voltage, "V")], ["Circuit", sensor.circuit]);
         const circuitLabel = { ok: "OK", open: "Open circuit", short_gnd: "Short to ground" }[target.componentCircuit];

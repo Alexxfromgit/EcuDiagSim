@@ -5,6 +5,7 @@ qt_add_library(ecusim_core STATIC
     vehicle/VehicleConfig.h vehicle/VehicleConfig.cpp vehicle/VehicleParameters.h
     vehicle/VehicleModel.h vehicle/VehicleModel.cpp
     vehicle/VehicleProfile.h vehicle/VehicleProfile.cpp
+    vehicle/ElectricalCircuit.h vehicle/ElectricalCircuit.cpp
     sensors/Sensor.h sensors/Sensor.cpp
     diag/DtcManager.h diag/DtcManager.cpp
     diag/DtcCatalog.h diag/DtcCatalog.cpp
