@@ -87,7 +87,7 @@ QString AddonRegistry::defaultDirectory()
 {
     const QString override = qEnvironmentVariable("ECUSIM_ADDONS_DIR");
     return override.isEmpty() ? QDir(QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation))
-        .filePath(QStringLiteral("EcuDiagSim/addons")) : override;
+        .filePath(QStringLiteral("EcuDiagSim-AddOns")) : override;
 }
 
 bool AddonRegistry::validId(const QString &id)

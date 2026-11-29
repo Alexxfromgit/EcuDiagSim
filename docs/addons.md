@@ -25,9 +25,12 @@ Data lives outside the application bundle and survives normal application update
 
 | Platform | Per-user add-on directory |
 | --- | --- |
-| Windows | `%LOCALAPPDATA%\EcuDiagSim\addons` |
-| macOS | `~/Library/Application Support/EcuDiagSim/addons` |
-| Linux | `${XDG_DATA_HOME:-~/.local/share}/EcuDiagSim/addons` |
+| Windows | `%LOCALAPPDATA%\EcuDiagSim-AddOns` |
+| macOS | `~/Library/Application Support/EcuDiagSim-AddOns` |
+| Linux | `${XDG_DATA_HOME:-~/.local/share}/EcuDiagSim-AddOns` |
+
+The separate `EcuDiagSim-AddOns` namespace also avoids the Windows main application's Velopack
+installation directory (`%LOCALAPPDATA%\EcuDiagSim`), so the main installer does not own add-on data.
 
 `ECUSIM_ADDONS_DIR` selects an absolute alternate directory for development/testing. An installer
 and the app must use the same override. This is not a GLB download or authentication setting.
@@ -90,7 +93,7 @@ python3 scripts/package-addon.py --source /private/repo/packages/example-motorcy
   --output /private/releases --format linux
 ```
 
-Formats are `linux` (self-extracting `.run`), `macos` (DMG with a native Cocoa installer
+The builder requires Python 3.11+. Formats are `linux` (self-extracting `.run`), `macos` (DMG with a native Cocoa installer
 application), `windows` (Inno Setup 6 executable) and `stage` (validated, hashed payload directory).
 Build macOS packages on macOS and Windows packages on Windows with Inno Setup 6. Data is architecture
 independent: the same Mac package supports Intel/Apple Silicon; Windows/Linux payloads contain no

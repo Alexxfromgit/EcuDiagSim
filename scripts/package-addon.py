@@ -80,15 +80,23 @@ def stage(source, output):
         if not valid_id(vehicle_id) or vehicle_id == 'sedan' or vehicle_id in vehicle_ids:
             raise ValueError("Invalid or repeated vehicle ID")
         vehicle_ids.add(vehicle_id)
+        if not isinstance(vehicle.get('name'), str) or not vehicle['name']:
+            raise ValueError('Every vehicle needs a display name')
         if vehicle.get('simulation') not in {'automatic-car', 'manual-car', 'motorcycle'}:
             raise ValueError("Unknown built-in simulation")
         if vehicle.get('model') not in paths or not vehicle['model'].endswith('.glb'):
             raise ValueError("A packaged GLB is required")
-        options = vehicle.get('equipmentOptions', [])
+        for field in ('equipmentOptions', 'defaultEquipment', 'lessons'):
+            values = vehicle.setdefault(field, [])
+            if not isinstance(values, list) or not all(isinstance(v, str) for v in values) or len(set(values)) != len(values):
+                raise ValueError(f'{field} must be an array of unique strings')
+        options = vehicle['equipmentOptions']
         allowed = {'engine_obd'} if vehicle['simulation'] == 'motorcycle' else {'engine_obd', 'tpms', 'srs', 'esc'}
         if len(set(options)) != len(options) or not set(options) <= allowed or not set(vehicle.get('defaultEquipment', [])) <= set(options):
             raise ValueError("Invalid equipment options")
-        for lesson in vehicle.get('lessons', []):
+        if len(vehicle['lessons']) > 128:
+            raise ValueError('A vehicle may declare at most 128 lessons')
+        for lesson in vehicle['lessons']:
             if lesson not in paths or not lesson.endswith('.json'):
                 raise ValueError("Undeclared lesson")
             data = json.loads((source / lesson).read_text(encoding='utf-8'))
@@ -121,10 +129,10 @@ addon_id='@ID@'
 if [ -n "${ECUSIM_ADDONS_DIR:-}" ]; then
     root=$ECUSIM_ADDONS_DIR
 elif [ "$(uname -s)" = Darwin ]; then
-    root="$HOME/Library/Application Support/EcuDiagSim/addons"
+    root="$HOME/Library/Application Support/EcuDiagSim-AddOns"
 else
     case "${XDG_DATA_HOME:-}" in /*) base=$XDG_DATA_HOME ;; *) base="$HOME/.local/share" ;; esac
-    root="$base/EcuDiagSim/addons"
+    root="$base/EcuDiagSim-AddOns"
 fi
 case "$root" in /*) ;; *) echo 'The add-on folder must be absolute.' >&2; exit 1 ;; esac
 target="$root/$addon_id"
@@ -178,7 +186,7 @@ def macos_installer(payload, manifest, output):
     with tempfile.TemporaryDirectory(prefix='ecusim-addon-mac-') as temp:
         temp = Path(temp)
         volume = temp / 'volume'; volume.mkdir()
-        app = volume / (manifest['name'] + ' Installer.app')
+        app = volume / (manifest['id'] + '-Installer.app')
         resources = app / 'Contents/Resources'; resources.mkdir(parents=True)
         executable = app / 'Contents/MacOS/EcuDiagSimAddonInstaller'; executable.parent.mkdir()
         source = Path(__file__).resolve().parent / 'addon-installers/macos.m'
@@ -235,10 +243,10 @@ end;
 function InitializeSetup(): Boolean;
 begin
   Root := GetEnv('ECUSIM_ADDONS_DIR');
-  if Root = '' then Root := ExpandConstant('{localappdata}\\EcuDiagSim\\addons');
+  if Root = '' then Root := ExpandConstant('{localappdata}\\EcuDiagSim-AddOns');
   Target := Root + '\\@ID@';
   Backup := Root + '\\.backup-@ID@';
-  Stage := Root + '\\.install-@ID@-' + IntToStr(GetTickCount);
+  Stage := Root + '\\.install-@ID@-' + GetDateTimeString('yyyymmddhhnnss', #0, #0);
   Result := not DirExists(Backup) and not DirExists(Stage);
   if not Result then MsgBox('A previous installation needs recovery. Its backup was preserved.', mbError, MB_OK);
 end;

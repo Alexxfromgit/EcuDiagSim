@@ -146,7 +146,7 @@ public:
     QVariantList installedAddons() const;
     int installedAddonCount() const { return static_cast<int>(m_addons.addons().size()); }
     QString addonsDirectory() const { return m_addons.directory(); }
-    Q_INVOKABLE void refreshAddons() { m_addons.rescan(); }
+    Q_INVOKABLE void refreshAddons() { m_addons.rescan(); emit vehicleProfileChanged(); }
     Q_INVOKABLE bool removeAddon(const QString &id);
     QString modelAssetName() const;
     qint64 modelAssetSize() const;
