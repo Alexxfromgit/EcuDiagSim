@@ -2,33 +2,40 @@
 
 namespace ecusim {
 
-bool VehicleConfig::supports(Equipment item) const
+bool VehicleConfig::supports(VehicleKind kind, Equipment item)
 {
-    return !motorcycle() || item == Equipment::EngineObd;
+    return kind != VehicleKind::Motorcycle || item == Equipment::EngineObd;
 }
 
-void VehicleConfig::setProfile(VehicleProfile profile)
+void VehicleConfig::setKind(VehicleKind kind)
 {
-    m_profile = profile;
+    m_kind = kind;
     for (const EquipmentInfo &e : catalog())
         if (!supports(e.item))
             fit(e.item, false);
 }
 
-QString VehicleConfig::profileId() const
+QString VehicleConfig::kindId(VehicleKind kind)
 {
-    switch (m_profile) {
-    case VehicleProfile::Civic: return QStringLiteral("civic");
-    case VehicleProfile::Motorcycle: return QStringLiteral("cbr650r");
-    default: return QStringLiteral("sedan");
+    switch (kind) {
+    case VehicleKind::AutomaticCar: return QStringLiteral("automatic-car");
+    case VehicleKind::ManualCar: return QStringLiteral("manual-car");
+    case VehicleKind::Motorcycle: return QStringLiteral("motorcycle");
     }
+    return {};
 }
 
-VehicleProfile VehicleConfig::profileFromId(const QString &id)
+std::optional<VehicleKind> VehicleConfig::kindFromId(const QString &id)
 {
-    if (id == QLatin1String("civic")) return VehicleProfile::Civic;
-    if (id == QLatin1String("cbr650r")) return VehicleProfile::Motorcycle;
-    return VehicleProfile::Sedan;
+    for (VehicleKind kind : {VehicleKind::AutomaticCar, VehicleKind::ManualCar, VehicleKind::Motorcycle})
+        if (kindId(kind) == id)
+            return kind;
+    return std::nullopt;
+}
+
+QStringList VehicleConfig::kindIds()
+{
+    return {kindId(VehicleKind::AutomaticCar), kindId(VehicleKind::ManualCar), kindId(VehicleKind::Motorcycle)};
 }
 
 void VehicleConfig::fit(Equipment item, bool fitted)
@@ -71,7 +78,7 @@ VehicleConfig VehicleConfig::united(const VehicleConfig &other) const
 {
     VehicleConfig config;
     config.m_bits = m_bits | other.m_bits;
-    config.setProfile(m_profile);
+    config.setKind(m_kind);
     return config;
 }
 

@@ -2,7 +2,7 @@ qt_add_library(ecusim_core STATIC
     addons/AddonRegistry.h addons/AddonRegistry.cpp
     can/VirtualCanBus.h can/VirtualCanBus.cpp
     dbc/DbcDatabase.h dbc/DbcDatabase.cpp
-    vehicle/VehicleConfig.h vehicle/VehicleConfig.cpp
+    vehicle/VehicleConfig.h vehicle/VehicleConfig.cpp vehicle/VehicleParameters.h
     vehicle/VehicleModel.h vehicle/VehicleModel.cpp
     sensors/Sensor.h sensors/Sensor.cpp
     diag/DtcManager.h diag/DtcManager.cpp
@@ -20,7 +20,7 @@ qt_add_library(ecusim_core STATIC
 )
 
 target_include_directories(ecusim_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
-target_link_libraries(ecusim_core PUBLIC Qt6::Core Qt6::SerialBus PRIVATE ecusim_options)
+target_link_libraries(ecusim_core PUBLIC Qt6::Core Qt6::SerialBus PRIVATE Qt6::Concurrent ecusim_options)
 
 # The CAN database and the bundled lesson scenarios travel inside the library.
 file(GLOB ECUSIM_SCENARIOS CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/resources/scenarios/*.json")

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "vehicle/VehicleConfig.h"
+#include "vehicle/VehicleParameters.h"
 
 #include <QtGlobal>
 
@@ -28,17 +29,22 @@ struct DriverInputs
     std::array<bool, 4> doorAjar{};
     bool parkBrake = false;     ///< mechanical hand brake on the rear axle
     bool seatBelt = false;      ///< driver's belt buckled
-    double steering = 0.0;      ///< steering wheel angle in degrees, + = left (lock to lock +-540)
+    double steering = 0.0;      ///< steering wheel / handlebar angle in degrees, + = left (see steeringLockDeg)
     int surface = 0;            ///< road: 0 dry, 1 wet, 2 snow, 3 ice
-    int manualGear = 0;         ///< -1 reverse (car only), 0 neutral, 1..6
-    double clutch = 1.0;        ///< 0 engaged, 1 lever/pedal fully pulled
-    double rearBrake = 0.0;     ///< motorcycle rear pedal 0..1; brakePedal is front lever
-    bool sideStand = true;      ///< motorcycle stand down
-    bool engineStop = false;    ///< motorcycle engine stop switch in STOP
-    bool tippedOver = false;    ///< motorcycle tilt sensor activated
+    // --- manual gearbox (manual car, motorcycle) ---
+    /// Pulled beyond this the clutch is open: gears can be changed, the clutch switch closes.
+    static constexpr double kClutchDisengaged = 0.8;
+    int manualGear = 0;         ///< -1 reverse (if fitted), 0 neutral, 1..6
+    double clutch = 1.0;        ///< 0 engaged, 1 pedal / lever fully pulled (disengaged)
+    // --- motorcycle rider controls ---
+    double rearBrake = 0.0;     ///< rear brake pedal 0..1; brakePedal is then the front lever
+    bool sideStand = true;      ///< side stand down
+    bool engineStop = false;    ///< engine stop switch in STOP
+    bool tippedOver = false;    ///< lying on its side (what the tip-over sensor sees)
 };
 
-/// The plant: a simple longitudinal model of a mid-size car with a 6-speed automatic.
+/// The plant: a simple longitudinal model of the vehicle (VehicleParameters): a mid-size car
+/// with a 6-speed automatic or manual gearbox, or a motorcycle with a sequential gearbox.
 ///
 /// ECUs are the controllers. They read the plant through sensors and act on it through
 /// the actuator members below (throttle, fuel, gear). Good enough to produce realistic
@@ -46,28 +52,27 @@ struct DriverInputs
 class VehicleModel
 {
 public:
-    explicit VehicleModel(const VehicleConfig &config = {}) : m_config(config) {
-        if (m_config.motorcycle()) m_fuel = 12.0;
-    }
+    explicit VehicleModel(const VehicleConfig &config = {});
     bool motorcycle() const { return m_config.motorcycle(); }
     bool manual() const { return m_config.manual(); }
-    double tankLitres() const { return motorcycle() ? 15.0 : kTankLitres; }
-    double idleRpm() const { return motorcycle() ? 1300.0 : kIdleRpm; }
-    double redlineRpm() const { return motorcycle() ? 12000.0 : kRedlineDefault; }
-    static constexpr double kRedlineDefault = 6200.0;
-    bool starterAllowed = true; ///< ECM starter interlock
-    bool runAllowed = true;     ///< ECM engine stop / stand / tilt interlock
+    const VehicleParameters &params() const { return *m_params; }
+    double tankLitres() const { return m_params->tankL; }
+    double idleRpm() const { return m_params->idleRpm; }
+    double redlineRpm() const { return m_params->redlineRpm; }
+    bool starterAllowed = true; ///< ECM: starter interlock (motorcycle neutral / stand / clutch logic)
+    bool runAllowed = true;     ///< ECM: run interlock (motorcycle engine stop / stand / tip-over)
     static constexpr double kAmbientTemp = 20.0;
-    static constexpr double kIdleRpm = 800.0;
+    // Reference values of the car (VehicleParameters::of() has those of every kind).
+    static constexpr double kIdleRpm = kCarParameters.idleRpm;
     static constexpr int kGearCount = 6;
-    static constexpr double kTankLitres = 55.0;
-    static constexpr double kPlacardBar = 2.4; ///< cold inflation pressure on the door sticker
-    static constexpr double kSteeringRatio = 15.0;
-    static constexpr double kWheelbase = 2.7; ///< m
-    static constexpr double kTrack = 1.55;    ///< m
+    static constexpr double kTankLitres = kCarParameters.tankL;
+    static constexpr double kPlacardBar = kCarParameters.placardBar; ///< cold inflation pressure on the door sticker
+    static constexpr double kSteeringRatio = kCarParameters.steeringRatio;
+    static constexpr double kWheelbase = kCarParameters.wheelbaseM; ///< m
+    static constexpr double kTrack = kCarParameters.trackM;         ///< m
     /// Tyre-road friction coefficient: dry 1.1, wet 0.7, snow 0.3, ice 0.12.
     static double surfaceMu(int surface);
-    static constexpr double kStartFuelLitres = 40.0;
+    static constexpr double kStartFuelLitres = kCarParameters.startFuelL;
     /// The injectors deliver 3 % less than the ECM's calculation (part tolerance): the closed
     /// loop corrects it, and the long-term trim learns it.
     static constexpr double kInjectorFlow = 0.97;
@@ -119,7 +124,7 @@ public:
     double wheelSpeedKph(int wheel) const;
     bool wheelLocked(int wheel) const { return m_locked[static_cast<size_t>(wheel)]; }
     double yawRate() const { return m_yawRate; }                    ///< deg/s, + = turning left
-    double roadWheelAngle() const { return m_steering / (motorcycle() ? 1.0 : kSteeringRatio); } ///< deg
+    double roadWheelAngle() const { return m_steering / m_params->steeringRatio; } ///< deg
     double steeringWheelAngle() const { return m_steering; }
     double mu() const { return m_mu; }
     /// Tyre pressure (gauge, bar) at the current tyre temperature; and the same at 20 degC.
@@ -151,8 +156,7 @@ public:
     quint64 firingEvents() const { return m_firings; }
     quint64 misfires(int cylinder) const;
     /// What the engine draws at this speed and throttle: displacement x volumetric efficiency.
-    static double expectedAirGps(double rpm, double throttle01);
-    double profileAirGps(double rpm, double throttle01) const { return expectedAirGps(rpm, throttle01) * (motorcycle() ? .325 : 1.0); }
+    double expectedAirGps(double rpm, double throttle01) const;
     /// Gear the transmission is mechanically in: 0 = no drive, 1..6, -1 = reverse.
     int engagedGear() const { return m_gear; }
 
@@ -160,12 +164,15 @@ public:
     void setTransTemp(double t) { m_transTemp = t; }
     void setFuelLevel(double litres);
 
-    static double gearRatio(int gear);
+    double gearRatio(int gear) const;
     /// Vehicle speed that corresponds to an engine speed in a given gear (locked converter).
-    static double speedKphFor(double rpm, int gear);
+    double speedKphFor(double rpm, int gear) const;
+    /// Engine torque at full throttle for this kind's engine, Nm.
+    double maxTorque(double rpm) const;
 
 private:
     VehicleConfig m_config;
+    const VehicleParameters *m_params;
     double m_speed = 0.0; ///< m/s, signed
     double m_rpm = 0.0;
     double m_torque = 0.0;
@@ -173,7 +180,7 @@ private:
     double m_brake = 0.0;
     double m_coolant = kAmbientTemp;
     double m_transTemp = kAmbientTemp;
-    double m_fuel = kStartFuelLitres;
+    double m_fuel;
     double m_fuelRate = 0.0;
     double m_oilPressure = 0.0;
     double m_air = 0.0;
@@ -192,7 +199,7 @@ private:
     double m_mu = 1.1;
     int m_crashCount = 0;
     double m_crashDeltaV = 0.0;
-    std::array<double, 4> m_tyreCold{kPlacardBar, kPlacardBar, kPlacardBar, kPlacardBar};
+    std::array<double, 4> m_tyreCold{};
     std::array<double, 4> m_tyreTemp{kAmbientTemp, kAmbientTemp, kAmbientTemp, kAmbientTemp};
     bool m_parkBrake = false;
     double m_voltage = 12.6;

@@ -9,7 +9,10 @@
 
 namespace ecusim {
 
-enum class VehicleProfile { Sedan, Civic, Motorcycle };
+/// The built-in simulation a vehicle uses. Vehicle identity (the original sedan, an add-on's
+/// model) is separate: several vehicles can share one kind. The identifiers are the add-on
+/// manifest's "simulation" values and a lesson's "simulations" list.
+enum class VehicleKind { AutomaticCar, ManualCar, Motorcycle };
 
 /// Optional systems that can be fitted to the virtual vehicle, like the equipment list of a
 /// real car. The base car (engine, transmission, ABS, body, cluster) is always fitted.
@@ -38,13 +41,19 @@ class VehicleConfig
 public:
     VehicleConfig() = default;
 
-    VehicleProfile profile() const { return m_profile; }
-    void setProfile(VehicleProfile profile);
-    bool motorcycle() const { return m_profile == VehicleProfile::Motorcycle; }
-    bool manual() const { return m_profile != VehicleProfile::Sedan; }
-    bool supports(Equipment item) const;
-    QString profileId() const;
-    static VehicleProfile profileFromId(const QString &id);
+    VehicleKind kind() const { return m_kind; }
+    /// Selects the simulation kind and removes equipment the kind cannot carry.
+    void setKind(VehicleKind kind);
+    bool motorcycle() const { return m_kind == VehicleKind::Motorcycle; }
+    /// Clutch and manual gearbox, no automatic transmission control unit.
+    bool manual() const { return m_kind == VehicleKind::ManualCar || m_kind == VehicleKind::Motorcycle; }
+    /// Whether this kind can carry the item (a motorcycle has no TPMS, airbags or ESC here).
+    bool supports(Equipment item) const { return supports(m_kind, item); }
+    static bool supports(VehicleKind kind, Equipment item);
+    QString kindId() const { return kindId(m_kind); }
+    static QString kindId(VehicleKind kind);      ///< "automatic-car", "manual-car", "motorcycle"
+    static std::optional<VehicleKind> kindFromId(const QString &id);
+    static QStringList kindIds();
 
     bool has(Equipment item) const { return (m_bits & bit(item)) != 0; }
     void fit(Equipment item, bool fitted = true);
@@ -63,13 +72,13 @@ public:
     static const EquipmentInfo *info(Equipment item);
     static std::optional<Equipment> fromId(const QString &id);
 
-    friend bool operator==(const VehicleConfig &a, const VehicleConfig &b) { return a.m_bits == b.m_bits && a.m_profile == b.m_profile; }
+    friend bool operator==(const VehicleConfig &a, const VehicleConfig &b) { return a.m_bits == b.m_bits && a.m_kind == b.m_kind; }
     friend bool operator!=(const VehicleConfig &a, const VehicleConfig &b) { return !(a == b); }
 
 private:
     static quint32 bit(Equipment item) { return 1u << static_cast<int>(item); }
     quint32 m_bits = 0;
-    VehicleProfile m_profile = VehicleProfile::Sedan;
+    VehicleKind m_kind = VehicleKind::AutomaticCar;
 };
 
 } // namespace ecusim

@@ -1,10 +1,10 @@
 {
   "name": "Motorcycle stand circuit diagnosis",
   "description": "Unplug the side-stand switch, observe a simulator-defined P1601 circuit DTC and engine inhibition in gear, repair and clear the memory.",
-  "profiles": [
-    "cbr650r"
+  "simulations": [
+    "motorcycle"
   ],
-  "lesson": "docs/lessons/vehicle-profiles.md",
+  "lesson": "docs/lessons/manual-and-motorcycle.md",
   "level": "Beginner",
   "topics": [
     "Motorcycle",

@@ -1,5 +1,4 @@
 #include "diag/DtcCatalog.h"
-#include "diag/DtcManager.h"
 
 namespace ecusim {
 
@@ -7,10 +6,14 @@ const QList<DtcCatalogEntry> &dtcCatalog()
 {
     using namespace dtc;
     static const QList<DtcCatalogEntry> catalog = {
-        {makeDtc("P1601"), "ECM", "Training: side stand switch circuit", "Motorcycle switch input outside 0.2..4.8 V for 0.2 s. Simulator-defined code, not an OEM Honda code."},
-        {makeDtc("P1602"), "ECM", "Training: clutch lever switch circuit", "Motorcycle switch input outside 0.2..4.8 V for 0.2 s. Simulator-defined code."},
-        {makeDtc("P1603"), "ECM", "Training: engine stop switch circuit", "Motorcycle switch input outside 0.2..4.8 V for 0.2 s. Simulator-defined code."},
-        {makeDtc("P1604"), "ECM", "Training: tip-over sensor circuit", "Motorcycle tilt input outside 0.2..4.8 V for 0.2 s. Simulator-defined code."},
+        {P1601, "ECM", "Side stand switch circuit (simulator code)",
+            "Motorcycle: switch input outside 0.2..4.8 V for 0.2 s. Simulator-defined code, not a manufacturer's."},
+        {P1602, "ECM", "Clutch lever switch circuit (simulator code)",
+            "Motorcycle: switch input outside 0.2..4.8 V for 0.2 s. Simulator-defined code, not a manufacturer's."},
+        {P1603, "ECM", "Engine stop switch circuit (simulator code)",
+            "Motorcycle: switch input outside 0.2..4.8 V for 0.2 s. Simulator-defined code, not a manufacturer's."},
+        {P1604, "ECM", "Tip-over sensor circuit (simulator code)",
+            "Motorcycle: sensor input outside 0.2..4.8 V for 0.2 s. Simulator-defined code, not a manufacturer's."},
         {P0116, "ECM", "Engine coolant temperature sensor range/performance",
             "Signal jumps more than 10 degC within 100 ms, or does not move during warm-up. Two trips."},
         {P0117, "ECM", "Engine coolant temperature sensor circuit low",
@@ -130,6 +133,18 @@ QString dtcDescription(quint32 code)
         if ((e.code >> 8) == (code >> 8))
             return QString::fromLatin1(e.text);
     return {};
+}
+
+QString dtcDescription(quint32 code, VehicleKind kind)
+{
+    if (kind == VehicleKind::Motorcycle) {
+        using namespace dtc;
+        for (int i : {0, 2})
+            for (quint8 ftb : {FtbShortGround, FtbShortBattery, FtbOpen, FtbSignalInvalid})
+                if ((code >> 8) == (wheel(i, ftb) >> 8))
+                    return i == 0 ? QStringLiteral("Front wheel speed sensor") : QStringLiteral("Rear wheel speed sensor");
+    }
+    return dtcDescription(code);
 }
 
 } // namespace ecusim

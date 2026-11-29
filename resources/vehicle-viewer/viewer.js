@@ -3,7 +3,7 @@ import { OrbitControls } from "./vendor/OrbitControls.js";
 import { createProfileVehicle, disposeObject } from "./profile-model.js";
 import { createVehicle } from "./vehicle-model.js";
 import { createVehicleNetwork } from "./vehicle-network.js";
-import { targetsFromSnapshot, visibleTargets, shouldAnimateFlow, systemColors, SelectionGesture } from "./vehicle-state.js";
+import { isMotorcycle, targetsFromSnapshot, visibleTargets, shouldAnimateFlow, systemColors, SelectionGesture } from "./vehicle-state.js";
 
 const byId = id => document.getElementById(id);
 let bridge;
@@ -257,22 +257,25 @@ class VehicleViewer {
     }
 
     setState(snapshot) {
-        const profile = snapshot.vehicle?.profile ?? "sedan";
-        const identity = snapshot.model?.id ?? profile;
-        const profileChanged = identity !== (this.snapshot.model?.id ?? this.snapshot.vehicle?.profile ?? "sedan");
+        // Identity (which model to show) and simulation (layout, markers) are separate.
+        const simulation = snapshot.vehicle?.simulation ?? "automatic-car";
+        const identity = snapshot.model?.id ?? "sedan";
+        const bike = isMotorcycle(simulation);
+        const profileChanged = identity !== (this.snapshot.model?.id ?? "sedan")
+            || simulation !== (this.snapshot.vehicle?.simulation ?? "automatic-car");
         this.snapshot = snapshot;
         if (profileChanged) {
             this.modelGeneration = (this.modelGeneration ?? 0) + 1;
             this.modelKey = "";
             this.scene.remove(this.vehicle.root); disposeObject(this.vehicle.root);
-            this.vehicle = identity === "sedan" ? createVehicle() : createProfileVehicle(profile);
+            this.vehicle = identity === "sedan" ? createVehicle() : createProfileVehicle(simulation);
             this.scene.add(this.vehicle.root); this.vehicle.diagnostic(this.diagnosticMode);
             this.selectedId = "";
-            this.contact.scale.set(profile === "cbr650r" ? .35 : 1, profile === "cbr650r" ? .42 : 1, 1);
-            this.profileFill.intensity = profile === "cbr650r" ? 1.4 : 0;
+            this.contact.scale.set(bike ? .35 : 1, bike ? .42 : 1, 1);
+            this.profileFill.intensity = bike ? 1.4 : 0;
             this.cameraPreset("perspective");
         }
-        const modelKey = [identity, profile, snapshot.model?.size ?? 0, snapshot.model?.revision ?? 0].join(":");
+        const modelKey = [identity, simulation, snapshot.model?.size ?? 0, snapshot.model?.revision ?? 0].join(":");
         if (identity !== "sedan" && modelKey !== this.modelKey) {
             this.modelKey = modelKey;
             this.loadLocalModel(snapshot.model);
@@ -342,7 +345,7 @@ class VehicleViewer {
         let candidate;
         const status = byId("asset-status");
         const loading = byId("model-loading");
-        if (!model?.size || (!model.url && !bridge)) {
+        if (!model?.size || !model.url) {
             loading.hidden = true;
             this.vehicle.root.visible = true;
             status.textContent = "Vehicle model unavailable · check the add-on in Settings";
@@ -352,37 +355,20 @@ class VehicleViewer {
         loading.hidden = false;
         loading.textContent = `Loading ${model.name ?? "vehicle model"}…`;
         try {
-            let buffer;
-            if (model.url) {
-                const response = await fetch(model.url, { cache: "no-store" });
-                if (!response.ok) throw new Error("Local model file is unavailable");
-                buffer = await response.arrayBuffer();
-            } else {
-            const bytes = new Uint8Array(model.size);
-            let offset = 0;
-            while (offset < bytes.length) {
-                if (generation !== this.modelGeneration) return;
-                status.textContent = `Loading local model… ${Math.round(offset / bytes.length * 100)}%`;
-                loading.textContent = `Loading ${model.name ?? "vehicle model"}… ${Math.round(offset / bytes.length * 100)}%`;
-                const encoded = await new Promise(resolve => bridge.modelChunk(model.id, offset, resolve));
-                if (generation !== this.modelGeneration) return;
-                const chunk = atob(encoded);
-                if (!chunk.length || offset + chunk.length > bytes.length) throw new Error("Model file changed or became unavailable");
-                for (let i = 0; i < chunk.length; i++) bytes[offset + i] = chunk.charCodeAt(i);
-                offset += chunk.length;
-            }
-            buffer = bytes.buffer;
-            }
+            // Streamed by the application's ecusim-model: handler, restricted to this vehicle.
+            const response = await fetch(model.url, { cache: "no-store" });
+            if (!response.ok) throw new Error("Local model file is unavailable");
+            const buffer = await response.arrayBuffer();
             if (generation !== this.modelGeneration) return;
             loading.textContent = `Preparing ${model.name ?? "vehicle model"} materials and textures…`;
-            candidate = createProfileVehicle(this.snapshot.vehicle?.profile ?? model.id);
+            candidate = createProfileVehicle(this.snapshot.vehicle?.simulation);
             await candidate.load(buffer);
             if (generation !== this.modelGeneration) { disposeObject(candidate.root); return; }
             this.scene.remove(this.vehicle.root); disposeObject(this.vehicle.root);
             this.vehicle = candidate; this.scene.add(candidate.root);
             candidate.diagnostic(this.diagnosticMode); candidate.applyState(this.snapshot);
             loading.hidden = true;
-            status.textContent = "Local asset · diagnostic positions are illustrative";
+            status.textContent = "Add-on model · diagnostic positions are illustrative";
             this.setState(this.snapshot);
             this.cameraPreset("perspective"); this.invalidate();
         } catch (error) {
@@ -587,9 +573,9 @@ try {
     window.vehicleViewer = {
         setState: snapshot => viewer.setState(snapshot),
         setDisplayActive: active => viewer.setDisplayActive(active),
-        loadModel: async buffer => { await viewer.vehicle.load(buffer); byId("asset-status").textContent = "Local asset · diagnostic positions are illustrative"; viewer.setState(viewer.snapshot); viewer.cameraPreset("perspective"); viewer.invalidate(); },
         getRenderState: () => ({ frames: viewer.renderer.info.render.frame, pulses: viewer.network.pulses.count,
-            profile: viewer.snapshot.vehicle?.profile ?? "sedan", modelLoaded: viewer.vehicle.loaded ?? false,
+            vehicle: viewer.snapshot.model?.id ?? "sedan", simulation: viewer.snapshot.vehicle?.simulation ?? "automatic-car",
+            modelLoaded: viewer.vehicle.loaded ?? false,
             drawCalls: viewer.renderer.info.render.calls, geometries: viewer.renderer.info.memory.geometries,
             textures: viewer.renderer.info.memory.textures,
             firstPulse: Array.from(viewer.network.pulses.instanceMatrix.array.slice(0, 16)),
@@ -601,6 +587,12 @@ try {
                 throttle: viewer.vehicle.throttle?.rotation.z ?? 0,
                 lights: Object.fromEntries([...(viewer.vehicle.lights ?? [])].map(([key, meshes]) => [key, meshes.some(mesh => mesh.userData.on)])) } })
     };
+    // Browser tests load a GLB without the application's URL handler. The bundled page (qrc:)
+    // never exposes this: in the app, models only arrive through ecusim-model:.
+    if (location.protocol !== "qrc:")
+        window.vehicleViewer.loadModelForTest = async buffer => {
+            await viewer.vehicle.load(buffer); viewer.setState(viewer.snapshot); viewer.cameraPreset("perspective"); viewer.invalidate();
+        };
     connectHost();
     document.body.dataset.viewerReady = "true";
 } catch (error) {

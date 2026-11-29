@@ -50,7 +50,7 @@ Popup {
 
     Connections {
         target: App
-        function onVehicleProfileChanged() { root.pending = App.equipment.slice(); root.confirmStop = false }
+        function onVehicleChanged() { root.pending = App.equipment.slice(); root.confirmStop = false }
     }
     Dialog {
         id: removeAddonDialog
@@ -187,6 +187,13 @@ Popup {
                                     color: Theme.text; font.bold: true; wrapMode: Text.WordWrap
                                 }
                                 Button {
+                                    text: "License"
+                                    visible: modelData.licenseUrl !== ""
+                                    onClicked: Qt.openUrlExternally(modelData.licenseUrl)
+                                    ToolTip.visible: hovered
+                                    ToolTip.text: "Open the package's license and attribution file"
+                                }
+                                Button {
                                     text: "Remove…"
                                     onClicked: {
                                         removeAddonDialog.addonId = modelData.id
@@ -223,7 +230,7 @@ Popup {
                     wrapMode: Text.WordWrap; color: Theme.textDim; font.pixelSize: 12
                 }
                 Text {
-                    visible: App.vehicleProfile !== "sedan"
+                    visible: App.vehicleId !== "sedan"
                     Layout.fillWidth: true
                     text: "This vehicle is supplied by an installed add-on. Its model and license are separate from the public application's built-in vehicle."
                     wrapMode: Text.WordWrap; color: Theme.textDim; font.pixelSize: 11

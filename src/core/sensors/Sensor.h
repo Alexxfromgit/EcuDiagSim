@@ -4,6 +4,8 @@
 #include <QHash>
 #include <QString>
 
+#include "vehicle/VehicleConfig.h"
+
 #include <array>
 #include <random>
 
@@ -139,9 +141,16 @@ struct SensorSet
     // stability control (fitted only with Equipment::Esc)
     Sensor sas;                ///< steering angle sensor in the column (ABS/ESC)
     Sensor yaw;                ///< yaw rate sensor under the centre console (ABS/ESC)
-    Sensor stand, clutchSwitch, stopSwitch, tilt;
-    void fitProfile(bool motorcycle, bool manual);
-    void updateRider(const DriverInputs &driver, qint64 nowMs);
+    // motorcycle rider interlock switches (fitted only on a motorcycle), 0 = off, 1 = active
+    Sensor stand;              ///< side stand switch: 1 = stand down (ECM)
+    Sensor clutchSwitch;       ///< clutch lever switch: 1 = lever pulled (ECM)
+    Sensor stopSwitch;         ///< engine stop switch: 1 = STOP (ECM)
+    Sensor tilt;               ///< tip-over sensor: 1 = lying on its side (ECM)
+    /// Adapts the sensor set to the simulation kind: ranges from VehicleParameters, no fluid
+    /// temperature sensor without an automatic gearbox, two wheels and rider switches on a
+    /// motorcycle.
+    void fitKind(VehicleKind kind);
+    bool riderControls() const { return stand.config().fitted; }
     void fitEsc(bool fitted);
     std::array<TpmsSensor, 4> tpms{{{0x1A2B3C11, 0x1A2B3C11, 0x1A2B3C11}, {0x1A2B3C22, 0x1A2B3C22, 0x1A2B3C22},
         {0x1A2B3C33, 0x1A2B3C33, 0x1A2B3C33}, {0x1A2B3C44, 0x1A2B3C44, 0x1A2B3C44}}}; ///< FL, FR, RL, RR
@@ -149,7 +158,7 @@ struct SensorSet
     /// Marks the engine OBD pack sensors fitted or not; unfitted sensors are left out of all().
     void fitEngineObd(bool fitted);
 
-    void update(const VehicleModel &vehicle, qint64 nowMs);
+    void update(const VehicleModel &vehicle, const DriverInputs &driver, qint64 nowMs);
     QList<Sensor *> all();
     Sensor *byId(const QString &id);
 };

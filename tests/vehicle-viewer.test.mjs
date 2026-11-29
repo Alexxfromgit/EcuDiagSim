@@ -287,7 +287,7 @@ test("procedural parts are built at their stated size, so placements and sensor 
 
 
 test("motorcycle topology uses its two wheel positions and rider wiring, then restores sedan routing", () => {
-    const snapshot = { vehicle: { profile: "cbr650r" },
+    const snapshot = { vehicle: { simulation: "motorcycle" },
         targets: [{ id: "wss_fl", ecu: "ABS" }, { id: "wss_rl", ecu: "ABS" },
             { id: "side_stand", ecu: "ECM" }, { id: "ecm", ecu: "ECM" }, { id: "abs", ecu: "ABS" }],
         sensors: [{ id: "wss_fl" }, { id: "wss_rl" }, { id: "side_stand", circuit: "open" }],
@@ -305,6 +305,6 @@ test("motorcycle topology uses its two wheel positions and rider wiring, then re
             assert.ok(Number.isFinite(p.x) && Math.abs(p.x) < .5, "bike wiring stays on the bike");
         }
     }
-    network.applyState({ ...snapshot, vehicle: { profile: "sedan" } });
+    network.applyState({ ...snapshot, vehicle: { simulation: "automatic-car" } });
     assert.deepEqual(network.records.get("signal:wss_fl").edge.from, locations.wss_fl);
 });

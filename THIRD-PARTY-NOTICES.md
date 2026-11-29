@@ -68,11 +68,9 @@ generic SAE J2012 code meanings.
 
 ## Separately installed vehicle add-ons
 
-The Honda Civic Type R and Honda CBR650R models are private add-on payloads and are not included
-in this repository, the application resources, or release packages. Their source license metadata,
-attribution and setup are documented in `docs/lessons/vehicle-profiles.md`. The supplied CBR650R
-by VTX is CC BY-NC-SA 4.0; the supplied Civic by geyges lists Sketchfab Standard licensing.
-These licenses are separate from the application code's MIT license.
-Private add-on installers retain the original model license and attribution files. The public
-application contains the generic registry, built-in simulation systems and installer tooling;
-it does not contain credentials for the private asset repository. See `docs/addons.md`.
+Vehicle add-ons are distributed separately from this repository, the application resources and
+its release packages. Each add-on carries its own models and license and attribution files,
+which Settings shows; those licenses are separate from the application code's MIT license and
+continue to apply to every copy of the add-on. The application contains the generic add-on
+registry, the built-in simulations and the packaging tool, and no add-on assets or credentials.
+See [docs/addons.md](docs/addons.md).

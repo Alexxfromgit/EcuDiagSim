@@ -1,10 +1,10 @@
 {
   "name": "Motorcycle side stand cutout",
   "description": "A running engine stops when first gear is selected with the stand down. Use live data to distinguish a normal interlock from a failed switch.",
-  "profiles": [
-    "cbr650r"
+  "simulations": [
+    "motorcycle"
   ],
-  "lesson": "docs/lessons/vehicle-profiles.md",
+  "lesson": "docs/lessons/manual-and-motorcycle.md",
   "level": "Beginner",
   "topics": [
     "Motorcycle",

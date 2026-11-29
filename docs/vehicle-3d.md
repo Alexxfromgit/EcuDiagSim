@@ -199,29 +199,31 @@ Dynamic linking and instructions must preserve the user's applicable replacement
 This MVP does not automate that source publication or constitute a complete dependency-license audit.
 
 
-### Additional vehicle profiles
+### Add-on vehicles
 
-The original `vehicle-model.js` sedan remains the default. `profile-model.js` uses the pinned
-Three.js GLTFLoader for local Civic and motorcycle exteriors. QML sends profile metadata in the
-snapshot. A restricted `ecusim-model` URL handler streams only the selected profile's GLB directly
-to WebEngine, avoiding base64 encoding large assets through QML/WebChannel. The bounded chunk API
-remains available as a fallback. Model bytes never enter the live snapshot. Loading is asynchronous,
-cancelled on profile changes, and replaces a scene only after parsing succeeds. A loading indicator
-hides the procedural fallback while the model is being prepared. Only embedded GLB resources are allowed.
-The network and marker locations select the matching vehicle layout; the motorcycle uses a narrow
-frame harness and two active wheel channels. Imported wheel/panel animations are future work.
+The original `vehicle-model.js` sedan remains the default. Vehicles from separately installed,
+data-only [add-ons](addons.md) use `profile-model.js`: a procedural placeholder of their class,
+replaced by the add-on's GLB through the pinned Three.js GLTFLoader. The snapshot carries the
+vehicle's identity (`model.id`) and its built-in simulation (`vehicle.simulation`):
+layout, markers and the wiring harness follow the simulation, so every motorcycle add-on shares
+the narrow frame harness and two wheel channels, and every car the car layout.
 
-Additional vehicles now come from separately installed, data-only [add-ons](addons.md).
-The original sedan is the only vehicle in a clean public build. The private package installers
-provide GLBs, license files, lesson JSON and equipment declarations; no extra model directory
-or CMake asset option is required. Vehicle identity is independent of its built-in simulation
-type, so multiple add-ons can share the same manual-car or motorcycle simulation.
+Model bytes never enter the live snapshot. The application registers an `ecusim-model:` URL
+scheme whose handler serves exactly one file, the selected vehicle's model, and only to requests
+initiated by the bundled viewer page; the page's Content Security Policy allows fetching from that
+scheme only. Loading is asynchronous, cancelled when the vehicle changes, and replaces the scene
+only after parsing succeeds; a loading indicator hides the placeholder meanwhile. Only
+self-contained GLBs are accepted: external buffer or image URIs are refused before parsing.
+Imported wheel and panel animations are future work.
 
-The optional browser check exercises imported textures and profile switching without uploading files:
+The optional browser check exercises imported textures and vehicle switching without uploading
+files. Outside the application (any page not loaded from `qrc:`) the viewer exposes
+`vehicleViewer.loadModelForTest(buffer)` for it; `ECUSIM_TEST_ASSETS` may hold `manual-car.glb`
+and `motorcycle.glb`:
 
 ```sh
 ECUSIM_TEST_ASSETS="$PWD/build/local-vehicles" node scripts/test-vehicle-profiles.mjs
 ```
 
-See [manual and motorcycle training](lessons/vehicle-profiles.md) for controls, interlocks, lessons,
-DIDs, diagnostic limitations and supplied asset attribution.
+See [manual cars and motorcycles](lessons/manual-and-motorcycle.md) for controls, interlocks,
+lessons, DIDs and diagnostic limitations.

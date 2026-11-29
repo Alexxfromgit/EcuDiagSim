@@ -9,8 +9,8 @@ ComboBox {
     model: App.vehicleCatalog
     textRole: "name"
     valueRole: "id"
-    currentIndex: model.findIndex(v => v.id === App.vehicleProfile)
-    onActivated: index => App.vehicleProfile = model[index].id
+    currentIndex: model.findIndex(v => v.id === App.vehicleId)
+    onActivated: index => App.vehicleId = model[index].id
     ToolTip.visible: hovered
     ToolTip.delay: 500
     ToolTip.text: "Choose a vehicle. Switching starts a fresh simulation and pauses it."

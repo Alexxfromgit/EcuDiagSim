@@ -43,12 +43,13 @@ Separately installed **vehicle add-ons** extend the model chooser with their own
 options and lessons. Settings lists installed packages, versions and license information and can
 remove them while keeping the main app installed.
 
-The built-in simulation systems support automatic cars, manual cars with clutch controls, and
-motorcycles with two-wheel ABS, separate brakes and rider interlocks. Only vehicles supplied by
-installed add-ons appear in the chooser. Changing vehicle starts a fresh, paused simulation.
-Licensed Honda assets are maintained separately in a private repository and are not dependencies
-of public builds or releases. See [add-on installation and publishing](docs/addons.md) and
-[manual/motorcycle training](docs/lessons/vehicle-profiles.md). Imported models are currently static.
+The built-in simulations cover automatic cars, manual cars with a clutch, and motorcycles with
+two-wheel ABS, separate brakes and rider interlocks, each with its own lessons. An add-on vehicle
+uses one of them; only vehicles from installed add-ons join the sedan in the chooser. Changing
+vehicle starts a fresh, paused simulation. Add-on assets are distributed separately under their
+own licenses and are not part of public builds or releases. See
+[add-on installation and publishing](docs/addons.md) and
+[manual cars and motorcycles](docs/lessons/manual-and-motorcycle.md). Imported models are static.
 
 ## The diagnostic workspace
 
@@ -182,7 +183,7 @@ See [3D viewer development](docs/vehicle-3d.md) for architecture, tests, depende
 `debug`, `release`, `ci` (warnings as errors, what CI runs on Windows) and `asan` (GCC/Clang with
 AddressSanitizer and UndefinedBehaviorSanitizer, what CI runs on Linux).
 
-Command line options: `--vehicle <sedan|civic|cbr650r>`, `--scenario <file|number>`, `--tab <0..3>`, `--speed <factor>`, `--size <WxH>`,
+Command line options: `--vehicle <sedan|add-on vehicle ID>`, `--scenario <file|number>`, `--tab <0..3>`, `--speed <factor>`, `--size <WxH>`,
 `--settings` (open the settings page), `--uds <0..3>` (scan tool in UDS mode on ECM / TCM / ABS / BCM),
 `--screenshot <file> --after <ms>`.
 

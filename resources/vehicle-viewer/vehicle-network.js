@@ -1,5 +1,5 @@
 import * as THREE from "./vendor/three.module.min.js";
-import { connectionsFromSnapshot, connectionStatus, harnessForProfile, routeHarness } from "./vehicle-state.js";
+import { connectionsFromSnapshot, connectionStatus, harnessFor, routeHarness } from "./vehicle-state.js";
 
 // Schematic harness routing, not an OEM loom or a CAN packet capture. The TPMS paths are radio.
 export function createVehicleNetwork() {
@@ -28,7 +28,7 @@ export function createVehicleNetwork() {
     // Circuits follow the harness backbone; each wire keeps its own small lane inside the loom.
     function routeFor(edge) {
         if (edge.kind === "radio") return { links: [], points: null };
-        const layout = harnessForProfile(snapshot.vehicle?.profile);
+        const layout = harnessFor(snapshot.vehicle?.simulation);
         const path = routeHarness(edge.from, edge.to, layout);
         const h = hash(edge.id);
         const lane = [((h & 15) / 15 - .5) * .016, (((h >> 4) & 15) / 15 - .5) * .016, (((h >> 8) & 15) / 15 - .5) * .016];
@@ -53,7 +53,7 @@ export function createVehicleNetwork() {
         loomMeshes.clear();
         for (const record of records.values()) for (const link of record.links) {
             if (loomMeshes.has(link)) continue;
-            const [a, b] = link.split("|").map(id => new THREE.Vector3(...harnessForProfile(snapshot.vehicle?.profile).nodes[id]));
+            const [a, b] = link.split("|").map(id => new THREE.Vector3(...harnessFor(snapshot.vehicle?.simulation).nodes[id]));
             const mesh = new THREE.Mesh(new THREE.TubeGeometry(new THREE.LineCurve3(a, b), 4, .017, 8, false), loomMaterial);
             mesh.name = "loom:" + link; looms.add(mesh); loomMeshes.set(link, mesh);
         }
@@ -141,7 +141,7 @@ export function createVehicleNetwork() {
     function applyState(next) {
         snapshot = next;
         const edges = connectionsFromSnapshot(snapshot);
-        const key = (snapshot.vehicle?.profile ?? "sedan") + ":" + edges.map(edge => edge.id).join("|");
+        const key = (snapshot.vehicle?.simulation ?? "automatic-car") + ":" + edges.map(edge => edge.id).join("|");
         if (key !== topologyKey) {
             for (const record of records.values()) {
                 root.remove(record.group);

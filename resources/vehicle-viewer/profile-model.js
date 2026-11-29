@@ -1,12 +1,13 @@
 import * as THREE from "./vendor/three.module.min.js";
 import { GLTFLoader } from "./vendor/GLTFLoader.js";
-import { locationsForProfile } from "./vehicle-state.js";
+import { isMotorcycle, locationsFor } from "./vehicle-state.js";
 
+// An add-on vehicle: a procedural placeholder of its simulation's class until its GLB is loaded.
 // These assemblies annotate the training simulation; they are not OEM CAD or service locations.
-export function createProfileVehicle(profile) {
-    const bike = profile === "cbr650r";
+export function createProfileVehicle(simulation) {
+    const bike = isMotorcycle(simulation);
     const root = new THREE.Group(), shell = new THREE.Group(), components = new THREE.Group();
-    root.name = profile; root.add(shell, components);
+    root.name = simulation; root.add(shell, components);
     let diagnosticMode = true, snapshot = {}, loaded = false, credit = { text: "EcuDiagSim training geometry", detail: "Procedural training model" };
     const originals = new Map();
     const box = (size, position, color, parent = shell) => {
@@ -29,7 +30,7 @@ export function createProfileVehicle(profile) {
             tyre.rotation.z = Math.PI / 2; tyre.position.set(x, .32, z); shell.add(tyre);
         }
     }
-    const positions = locationsForProfile(profile);
+    const positions = locationsFor(simulation);
     const parts = new Map();
     for (const id of ["ecm", "abs", "bcm", "ipc", "ckp", "ect", "tps", "eop", "fls", "side_stand", "clutch_switch", "engine_stop", "tilt"]) {
         if (!positions[id]) continue;

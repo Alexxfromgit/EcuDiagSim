@@ -31,10 +31,14 @@ try {
     await page.waitForSelector('body[data-viewer-ready="true"]');
     let asset;
     await page.exposeFunction("readTestModelChunk", offset => asset.subarray(offset, offset + 1024 * 1024).toString("base64"));
-    for (const profile of ["civic", "cbr650r", "sedan", "cbr650r", "sedan"]) {
-        const bike = profile === "cbr650r";
-        const state = { model: { id: profile, name: profile }, running: false,
-            vehicle: { profile, motorcycle: bike, manual: profile !== "sedan", manualGear: 0 },
+    // Vehicle IDs are add-on identities; the simulation selects layout, markers and wiring.
+    // ECUSIM_TEST_ASSETS may hold <simulation>.glb files (manual-car.glb, motorcycle.glb).
+    const vehicles = [["test-manual-car", "manual-car"], ["test-motorcycle", "motorcycle"], ["sedan", "automatic-car"],
+        ["test-motorcycle", "motorcycle"], ["sedan", "automatic-car"]];
+    for (const [id, simulation] of vehicles) {
+        const bike = simulation === "motorcycle";
+        const state = { model: { id, name: id, simulation }, running: false,
+            vehicle: { id, simulation, motorcycle: bike, manual: simulation !== "automatic-car", manualGear: 0 },
             ecus: [{ name: "ECM", state: "ok", diagIndex: 0 }, { name: "ABS", state: "ok", diagIndex: 2 }],
             targets: [{ id: "wss_fl", name: bike ? "Front wheel" : "Wheel FL", ecu: "ABS" },
                 { id: "ect", name: "Coolant", ecu: "ECM" }, { id: "ecm", name: "ECM", ecu: "ECM" }, { id: "abs", name: "ABS", ecu: "ABS" },
@@ -43,16 +47,17 @@ try {
                 ...(bike ? [{ id: "side_stand", value: 1, trueValue: 0, circuit: "Open circuit", faulted: true }] : [])],
             faults: bike ? [{ targetId: "side_stand", type: "Open circuit" }] : [] };
         await page.evaluate(s => window.vehicleViewer.setState(s), state);
-        assert.equal((await page.evaluate(() => window.vehicleViewer.getRenderState())).profile, profile);
-        if (profile !== "sedan" && process.env.ECUSIM_TEST_ASSETS) {
-            asset = await readFile(path.join(process.env.ECUSIM_TEST_ASSETS, profile + ".glb"));
+        const render = await page.evaluate(() => window.vehicleViewer.getRenderState());
+        assert.equal(render.vehicle, id); assert.equal(render.simulation, simulation);
+        if (id !== "sedan" && process.env.ECUSIM_TEST_ASSETS) {
+            asset = await readFile(path.join(process.env.ECUSIM_TEST_ASSETS, simulation + ".glb"));
             await page.evaluate(async size => {
                 const bytes = new Uint8Array(size);
                 for (let offset = 0; offset < size; offset += 1024 * 1024) {
                     const chunk = atob(await window.readTestModelChunk(offset));
                     for (let i = 0; i < chunk.length; i++) bytes[offset + i] = chunk.charCodeAt(i);
                 }
-                await window.vehicleViewer.loadModel(bytes.buffer);
+                await window.vehicleViewer.loadModelForTest(bytes.buffer);
             }, asset.length);
             assert.equal((await page.evaluate(() => window.vehicleViewer.getRenderState())).modelLoaded, true);
         }
@@ -60,7 +65,7 @@ try {
         await page.waitForTimeout(250);
         if (process.env.ECUSIM_VIEWER_SCREENSHOT_DIR) {
             await mkdir(process.env.ECUSIM_VIEWER_SCREENSHOT_DIR, { recursive: true });
-            await page.screenshot({ path: path.join(process.env.ECUSIM_VIEWER_SCREENSHOT_DIR, profile + ".png") });
+            await page.screenshot({ path: path.join(process.env.ECUSIM_VIEWER_SCREENSHOT_DIR, id + ".png") });
         }
         await page.locator("#diagnostic").click();
         if (bike) {

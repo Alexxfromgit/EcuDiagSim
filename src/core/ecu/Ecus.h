@@ -54,6 +54,7 @@ private:
     void abortAdaptation();
     QByteArray adaptationStatus() const;
     void mixtureControl10ms();
+    void riderInterlocks10ms(); ///< motorcycle: stand, clutch, stop and tip-over switches
     void obdMonitors100ms();
 
     Learn m_learn = Learn::Idle;
@@ -376,7 +377,6 @@ class Ipc : public Ecu
 public:
     static constexpr int kBulbCheckMs = 3000;
 
-    static constexpr double kLowFuelLitres = 7.0;
     static constexpr double kDefaultConsumption = 7.5; ///< l/100 km for the range before a trip is known
 
     explicit Ipc(SimContext &ctx);

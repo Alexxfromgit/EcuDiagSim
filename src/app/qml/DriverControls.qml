@@ -50,7 +50,8 @@ Panel {
                 highlighted: App.ignition === 1 && !root.v.engineRunning
                 onClicked: App.startEngine()
                 ToolTip.visible: hovered
-                ToolTip.text: App.manualTransmission ? "Neutral or clutch fully pulled; bike also needs RUN and upright" : "Needs the selector in P or N"
+                ToolTip.text: App.motorcycle ? "Neutral, or in gear with the side stand up and the clutch pulled; engine stop switch in RUN, upright"
+                    : App.manualTransmission ? "Neutral, or the clutch fully pulled" : "Needs the selector in P or N"
             }
             Chip {
                 text: root.v.engineRunning ? "ENGINE RUNNING" : (root.v.cranking ? "STARTER" : "ENGINE OFF")
@@ -129,7 +130,7 @@ Panel {
             Slider {
                 id: steeringSlider
                 Layout.fillWidth: true
-                from: App.motorcycle ? 35 : 540; to: App.motorcycle ? -35 : -540 // left on the left
+                from: App.steeringLock; to: -App.steeringLock // left on the left
                 value: App.steering
                 onMoved: App.steering = value
             }
@@ -203,15 +204,16 @@ Panel {
                 Layout.fillWidth: true
                 spacing: 4
                 Repeater {
-                    model: App.motorcycle ? ["N", "1", "2", "3", "4", "5", "6"] : ["R", "N", "1", "2", "3", "4", "5", "6"]
+                    // Gear numbers: -1 R (if fitted), 0 N, 1..6.
+                    model: App.reverseGear ? [-1, 0, 1, 2, 3, 4, 5, 6] : [0, 1, 2, 3, 4, 5, 6]
                     Button {
-                        required property int index
-                        required property string modelData
-                        text: modelData; implicitWidth: 34
+                        required property int modelData
+                        text: modelData < 0 ? "R" : modelData === 0 ? "N" : modelData
+                        implicitWidth: 34
                         checkable: true
-                        checked: App.manualGear === (App.motorcycle ? index : index - 1)
+                        checked: App.manualGear === modelData
                         highlighted: checked
-                        onClicked: App.manualGear = App.motorcycle ? index : index - 1
+                        onClicked: App.manualGear = modelData
                     }
                 }
             }

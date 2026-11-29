@@ -27,6 +27,18 @@ bool ScenarioRunner::loadFile(const QString &path, QString *error)
     return loadJson(file.readAll(), error);
 }
 
+QStringList ScenarioRunner::lessonSimulations(const QJsonObject &lesson)
+{
+    // Lessons written before vehicle kinds existed are for the automatic car.
+    const QJsonValue value = lesson.value(QLatin1String("simulations"));
+    if (!value.isArray())
+        return {VehicleConfig::kindId(VehicleKind::AutomaticCar)};
+    QStringList kinds;
+    for (const QJsonValue &v : value.toArray())
+        kinds.append(v.toString());
+    return kinds;
+}
+
 bool ScenarioRunner::loadJson(const QByteArray &json, QString *error)
 {
     QJsonParseError parseError;
@@ -40,9 +52,9 @@ bool ScenarioRunner::loadJson(const QByteArray &json, QString *error)
     }
     stop();
     const QJsonObject root = doc.object();
-    const auto profiles = root.value(QLatin1String("profiles")).toArray();
-    if (!profiles.isEmpty() && !profiles.contains(m_sim.config().profileId())) {
-        if (error) *error = QStringLiteral("Lesson is incompatible with this vehicle profile");
+    if (!lessonSimulations(root).contains(m_sim.config().kindId())) {
+        if (error)
+            *error = QStringLiteral("This lesson is written for another kind of vehicle");
         return false;
     }
     m_name = root.value(QLatin1String("name")).toString(QStringLiteral("Unnamed scenario"));
@@ -187,7 +199,8 @@ void ScenarioRunner::execute(const QJsonObject &step)
         }
     } else if (action == QLatin1String("manualGear")) {
         const int gear = value.toInt();
-        if (!m_sim.config().manual() || driver.clutch < .8 || gear < (m_sim.config().motorcycle() ? 0 : -1) || gear > 6
+        const bool reverse = m_sim.vehicle().params().reverseRatio > 0.0;
+        if (!m_sim.config().manual() || driver.clutch < DriverInputs::kClutchDisengaged || gear < (reverse ? -1 : 0) || gear > 6
             || ((gear < 0 || driver.manualGear < 0) && m_sim.vehicle().speedKph() > 1)) {
             fail(QStringLiteral("Manual shift requires a valid gear, clutch pulled, and standstill for reverse"));
         } else {

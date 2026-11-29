@@ -1,93 +1,191 @@
 #include "addons/AddonRegistry.h"
 
+#include <QCoreApplication>
 #include <QCryptographicHash>
 #include <QDateTime>
 #include <QDir>
 #include <QDirIterator>
+#include <QElapsedTimer>
 #include <QFile>
 #include <QFileInfo>
+#include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QJsonParseError>
+#include <QMap>
 #include <QRegularExpression>
 #include <QSet>
 #include <QStandardPaths>
-#include <QVersionNumber>
+#include <QtConcurrent/QtConcurrentRun>
+#include <QtEndian>
 
 namespace ecusim {
 namespace {
-constexpr qint64 kMaxFile = 150 * 1024 * 1024;
-constexpr qint64 kMaxPackage = 512 * 1024 * 1024;
+using namespace addonlimits;
+
+bool cancelled(const std::atomic_bool *cancel) { return cancel && cancel->load(); }
 
 bool safeRelativePath(const QString &path)
 {
     static const QRegularExpression pattern(QStringLiteral("^[A-Za-z0-9][A-Za-z0-9._-]*(/[A-Za-z0-9][A-Za-z0-9._-]*)*$"));
-    if (path.size() > 200 || !pattern.match(path).hasMatch()) return false;
+    static const QRegularExpression reserved(QStringLiteral("^(CON|PRN|AUX|NUL|COM[0-9]|LPT[0-9])$"));
+    if (path.size() > kMaxTextLength || !pattern.match(path).hasMatch())
+        return false;
     for (const auto &part : path.split(QLatin1Char('/'))) {
-        if (part == QLatin1String(".") || part == QLatin1String("..") || part.endsWith(QLatin1Char('.'))) return false;
-        const auto stem = part.section(QLatin1Char('.'), 0, 0).toUpper();
-        static const QRegularExpression reserved(QStringLiteral("^(CON|PRN|AUX|NUL|COM[0-9]|LPT[0-9])$"));
-        if (reserved.match(stem).hasMatch()) return false;
+        if (part.endsWith(QLatin1Char('.')) || reserved.match(part.section(QLatin1Char('.'), 0, 0).toUpper()).hasMatch())
+            return false;
     }
-    // First format is deliberately limited to data consumed by the built-in simulator.
+    // Schema 1 is deliberately limited to data consumed by the built-in simulator.
     static const QSet<QString> extensions{QStringLiteral("glb"), QStringLiteral("json"), QStringLiteral("txt"), QStringLiteral("md")};
     return extensions.contains(QFileInfo(path).suffix().toLower());
 }
 
+/// A regular file below the directory, reached without following any link.
 bool containedFile(const QString &directory, const QString &relative)
 {
-    if (!safeRelativePath(relative)) return false;
+    if (!safeRelativePath(relative))
+        return false;
     QString path = directory;
     for (const auto &part : relative.split(QLatin1Char('/'))) {
         path = QDir(path).filePath(part);
-        if (QFileInfo(path).isSymLink()) return false;
+        if (QFileInfo(path).isSymLink())
+            return false;
     }
     const QFileInfo file(path);
     const QString root = QFileInfo(directory).canonicalFilePath() + QLatin1Char('/');
     return file.isFile() && file.canonicalFilePath().startsWith(root);
 }
 
+/// Absent = empty list; otherwise an array of unique strings.
 QStringList strings(const QJsonValue &value, bool *ok)
 {
     QStringList result;
-    if (!value.isArray()) { *ok = false; return result; }
+    if (value.isUndefined())
+        return result;
+    if (!value.isArray()) {
+        *ok = false;
+        return {};
+    }
     for (const auto &v : value.toArray()) {
-        if (!v.isString() || result.contains(v.toString())) { *ok = false; return {}; }
+        if (!v.isString() || result.contains(v.toString())) {
+            *ok = false;
+            return {};
+        }
         result.append(v.toString());
     }
     return result;
 }
 
+bool plainText(const QJsonValue &value, int maxLength, bool required)
+{
+    if (value.isUndefined())
+        return !required;
+    if (!value.isString())
+        return false;
+    const QString text = value.toString();
+    if ((required && text.trimmed().isEmpty()) || text.size() > maxLength)
+        return false;
+    for (const QChar c : text)
+        if (c.unicode() < 32 && c != QLatin1Char('\n'))
+            return false;
+    return true;
+}
+
 bool version(const QString &text, QVersionNumber *result)
 {
     static const QRegularExpression semver(QStringLiteral("^[0-9]+\\.[0-9]+\\.[0-9]+$"));
-    if (!semver.match(text).hasMatch()) return false;
+    if (!semver.match(text).hasMatch())
+        return false;
     *result = QVersionNumber::fromString(text);
     return !result->isNull();
+}
+
+QString sha256(const QString &path, const std::atomic_bool *cancel)
+{
+    QFile file(path);
+    if (!file.open(QIODevice::ReadOnly))
+        return {};
+    QCryptographicHash hash(QCryptographicHash::Sha256);
+    QByteArray buffer;
+    while (!file.atEnd()) {
+        if (cancelled(cancel))
+            return {};
+        buffer = file.read(1024 * 1024);
+        if (buffer.isEmpty() && file.error() != QFileDevice::NoError)
+            return {};
+        hash.addData(buffer);
+    }
+    return QString::fromLatin1(hash.result().toHex());
+}
+
+/// A complete binary glTF 2.0 container: magic, version 2 and a length equal to the file size.
+bool validGlb(const QString &path)
+{
+    QFile glb(path);
+    if (!glb.open(QIODevice::ReadOnly) || glb.size() < 20)
+        return false;
+    const QByteArray header = glb.read(12);
+    if (header.size() != 12 || !header.startsWith("glTF"))
+        return false;
+    const auto word = [&](int offset) { return qFromLittleEndian<quint32>(header.constData() + offset); };
+    return word(4) == 2 && static_cast<qint64>(word(8)) == glb.size();
+}
+
+QJsonObject readJsonObject(const QString &path, QString *error)
+{
+    QFile file(path);
+    if (!file.open(QIODevice::ReadOnly) || file.size() > kMaxJsonBytes) {
+        *error = QStringLiteral("unreadable or larger than 1 MB");
+        return {};
+    }
+    QJsonParseError parse;
+    const auto document = QJsonDocument::fromJson(file.readAll(), &parse);
+    if (parse.error != QJsonParseError::NoError || !document.isObject()) {
+        *error = QStringLiteral("invalid JSON");
+        return {};
+    }
+    return document.object();
 }
 } // namespace
 
 AddonRegistry::AddonRegistry(QString directory, QString appVersion, QObject *parent)
-    : QObject(parent), m_directory(QDir::cleanPath(QFileInfo(directory).absoluteFilePath())), m_appVersion(std::move(appVersion))
+    : QObject(parent)
+    , m_directory(QDir::cleanPath(QFileInfo(directory).absoluteFilePath()))
+    , m_appVersion(QVersionNumber::fromString(appVersion))
 {
+    connect(&m_future, &QFutureWatcher<ScanResult>::finished, this, &AddonRegistry::scanFinished);
     m_debounce.setSingleShot(true);
     m_debounce.setInterval(250);
     connect(&m_watcher, &QFileSystemWatcher::directoryChanged, &m_debounce, qOverload<>(&QTimer::start));
     connect(&m_watcher, &QFileSystemWatcher::fileChanged, &m_debounce, qOverload<>(&QTimer::start));
     connect(&m_debounce, &QTimer::timeout, this, &AddonRegistry::rescan);
-    rescan();
-    // Native watchers can miss an early event or exceed platform watch limits. A metadata-only
-    // fallback catches those cases without repeatedly hashing large, unchanged model files.
+    // Native watchers can miss an early event, a folder created later or exceed platform watch
+    // limits. A metadata-only fallback (names, sizes, times; no hashing) catches those cases.
     m_poll.setInterval(2000);
-    connect(&m_poll, &QTimer::timeout, this, [this] { if (inventory() != m_inventory) rescan(); });
+    connect(&m_poll, &QTimer::timeout, this, [this] {
+        if (!m_scanInFlight && inventory(m_directory) != m_inventory)
+            rescan();
+    });
     m_poll.start();
+    startScan();
+}
+
+AddonRegistry::~AddonRegistry()
+{
+    m_cancel->store(true);
+    m_future.waitForFinished();
 }
 
 QString AddonRegistry::defaultDirectory()
 {
     const QString override = qEnvironmentVariable("ECUSIM_ADDONS_DIR");
-    return override.isEmpty() ? QDir(QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation))
-        .filePath(QStringLiteral("EcuDiagSim-AddOns")) : override;
+    if (!override.isEmpty()) {
+        if (QDir::isAbsolutePath(override))
+            return override;
+        qWarning("ECUSIM_ADDONS_DIR must be an absolute path; using the default add-on folder");
+    }
+    return QDir(QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation))
+        .filePath(QStringLiteral("EcuDiagSim-AddOns"));
 }
 
 bool AddonRegistry::validId(const QString &id)
@@ -97,85 +195,125 @@ bool AddonRegistry::validId(const QString &id)
     return pattern.match(id).hasMatch() && !reserved.match(id).hasMatch();
 }
 
-QString AddonRegistry::simulationId(VehicleProfile profile)
-{
-    switch (profile) {
-    case VehicleProfile::Civic: return QStringLiteral("manual-car");
-    case VehicleProfile::Motorcycle: return QStringLiteral("motorcycle");
-    default: return QStringLiteral("automatic-car");
-    }
-}
-
-InstalledAddon AddonRegistry::readAddon(const QString &directory) const
+InstalledAddon AddonRegistry::readAddon(const QString &directory, const QVersionNumber &appVersion,
+    DigestCache *cache, const std::atomic_bool *cancel)
 {
     InstalledAddon addon;
     addon.directory = directory;
     addon.id = QFileInfo(directory).fileName();
     addon.name = addon.id;
-    auto fail = [&](const QString &error) { addon.error = error; addon.vehicles.clear(); return addon; };
-    const QString manifest = QDir(directory).filePath(QStringLiteral("addon.json"));
-    QFile input(manifest);
-    if (QFileInfo(directory).isSymLink() || QFileInfo(manifest).isSymLink() || !input.open(QIODevice::ReadOnly)
-        || input.size() > 1024 * 1024) return fail(QStringLiteral("Missing or unreadable add-on manifest."));
+    auto fail = [&](const QString &error) {
+        addon.error = error;
+        addon.vehicles.clear();
+        return addon;
+    };
+    const QDir dir(directory);
+    const QString manifestPath = dir.filePath(QStringLiteral("addon.json"));
+    if (QFileInfo(directory).isSymLink() || QFileInfo(manifestPath).isSymLink())
+        return fail(QStringLiteral("Linked add-on folders are not supported."));
+    QFile input(manifestPath);
+    if (!input.open(QIODevice::ReadOnly) || input.size() > kMaxJsonBytes)
+        return fail(QStringLiteral("Missing or unreadable add-on manifest."));
     const QByteArray bytes = input.readAll();
+    input.close();
     QJsonParseError error;
     const auto document = QJsonDocument::fromJson(bytes, &error);
-    if (error.error != QJsonParseError::NoError || !document.isObject()) return fail(QStringLiteral("Invalid add-on JSON."));
+    if (error.error != QJsonParseError::NoError || !document.isObject())
+        return fail(QStringLiteral("Invalid add-on JSON."));
     const auto o = document.object();
+    addon.revision = QString::fromLatin1(QCryptographicHash::hash(bytes, QCryptographicHash::Sha256).toHex());
+    if (o.value(QLatin1String("schemaVersion")).toInt() != 1)
+        return fail(QStringLiteral("Unsupported add-on format. Update the application."));
     addon.name = o.value(QLatin1String("name")).toString(addon.id);
     addon.version = o.value(QLatin1String("version")).toString();
     addon.publisher = o.value(QLatin1String("publisher")).toString();
     addon.description = o.value(QLatin1String("description")).toString();
     addon.license = o.value(QLatin1String("license")).toString();
-    addon.revision = QString::fromLatin1(QCryptographicHash::hash(bytes, QCryptographicHash::Sha256).toHex());
-    if (o.value(QLatin1String("schemaVersion")).toInt() != 1) return fail(QStringLiteral("Unsupported add-on format. Update the application."));
-    if (o.value(QLatin1String("id")).toString() != addon.id || !validId(addon.id)) return fail(QStringLiteral("The add-on ID must match its installation folder."));
+    if (o.value(QLatin1String("id")).toString() != addon.id || !validId(addon.id))
+        return fail(QStringLiteral("The add-on ID must match its installation folder."));
+    for (const char *key : {"name", "publisher", "license"})
+        if (!plainText(o.value(QLatin1String(key)), kMaxTextLength, true))
+            return fail(QStringLiteral("Package %1 is missing or invalid.").arg(QLatin1String(key)));
+    if (!plainText(o.value(QLatin1String("description")), kMaxDescriptionLength, false))
+        return fail(QStringLiteral("Package description is invalid."));
+
+    // Compatibility: the format version above, plus an optional application range for
+    // behaviour that validation cannot detect.
     QVersionNumber packageVersion, minimum, maximum;
-    if (!version(addon.version, &packageVersion) || !version(o.value(QLatin1String("minAppVersion")).toString(), &minimum))
-        return fail(QStringLiteral("Invalid add-on or application version requirement."));
-    const auto application = QVersionNumber::fromString(m_appVersion);
+    if (!version(addon.version, &packageVersion))
+        return fail(QStringLiteral("Invalid add-on version; use three numbers such as 1.0.0."));
+    const QString min = o.value(QLatin1String("minAppVersion")).toString();
     const QString max = o.value(QLatin1String("maxAppVersion")).toString();
-    if ((!max.isEmpty() && !version(max, &maximum)) || application < minimum || (!max.isEmpty() && application > maximum))
-        return fail(QStringLiteral("This add-on requires application %1%2.").arg(minimum.toString(), max.isEmpty() ? QStringLiteral(" or later") : QStringLiteral(" through ") + max));
+    if ((!min.isEmpty() && !version(min, &minimum)) || (!max.isEmpty() && !version(max, &maximum)))
+        return fail(QStringLiteral("Invalid application version requirement."));
+    if ((!min.isEmpty() && appVersion < minimum) || (!max.isEmpty() && appVersion > maximum))
+        return fail(QStringLiteral("This add-on requires application %1.")
+                        .arg(max.isEmpty() ? min + QStringLiteral(" or later")
+                                : min.isEmpty() ? QStringLiteral("up to ") + max
+                                                : min + QStringLiteral(" through ") + max));
+
+    // --- file inventory and integrity ---------------------------------------------------
     const auto files = o.value(QLatin1String("files")).toArray();
-    if (files.isEmpty() || files.size() > 256) return fail(QStringLiteral("Invalid package file inventory."));
+    if (files.isEmpty() || files.size() > kMaxFiles)
+        return fail(QStringLiteral("Invalid package file inventory."));
     QSet<QString> paths, folded;
     qint64 total = 0;
+    static const QRegularExpression hex(QStringLiteral("^[0-9a-f]{64}$"));
     for (const auto &value : files) {
         const auto entry = value.toObject();
         const QString path = entry.value(QLatin1String("path")).toString();
         const QString checksum = entry.value(QLatin1String("sha256")).toString();
         const qint64 size = entry.value(QLatin1String("size")).toInteger(-1);
-        static const QRegularExpression hex(QStringLiteral("^[0-9a-f]{64}$"));
         if (!containedFile(directory, path) || path == QLatin1String("addon.json") || folded.contains(path.toCaseFolded())
-            || size <= 0 || size > kMaxFile || !hex.match(checksum).hasMatch())
+            || size <= 0 || size > kMaxFileBytes || !hex.match(checksum).hasMatch())
             return fail(QStringLiteral("Unsafe, missing or unsupported package file: ") + path);
         total += size;
-        if (total > kMaxPackage) return fail(QStringLiteral("Add-on exceeds the 512 MB package limit."));
-        QFile file(QDir(directory).filePath(path));
-        QCryptographicHash hash(QCryptographicHash::Sha256);
-        if (!file.open(QIODevice::ReadOnly) || file.size() != size || !hash.addData(&file)
-            || QString::fromLatin1(hash.result().toHex()) != checksum)
+        if (total > kMaxPackageBytes)
+            return fail(QStringLiteral("Add-on exceeds the 512 MB package limit."));
+        const QString absolute = dir.filePath(path);
+        const QFileInfo info(absolute);
+        if (info.size() != size)
             return fail(QStringLiteral("Package integrity check failed: ") + path);
-        paths.insert(path); folded.insert(path.toCaseFolded());
+        const qint64 modified = info.lastModified().toMSecsSinceEpoch();
+        FileDigest digest = cache ? cache->value(absolute) : FileDigest{};
+        if (digest.size != size || digest.modifiedMs != modified || digest.sha256.isEmpty()) {
+            digest = {size, modified, sha256(absolute, cancel)};
+            if (cancelled(cancel))
+                return fail(QStringLiteral("Scan cancelled."));
+            if (cache && !digest.sha256.isEmpty())
+                cache->insert(absolute, digest);
+        }
+        if (digest.sha256 != checksum)
+            return fail(QStringLiteral("Package integrity check failed: ") + path);
+        paths.insert(path);
+        folded.insert(path.toCaseFolded());
     }
     // Reject undeclared payloads and links, including executable files alongside the manifest.
-    QDirIterator it(directory, QDir::Files | QDir::Dirs | QDir::Hidden | QDir::System | QDir::NoDotAndDotDot, QDirIterator::Subdirectories);
+    QDirIterator it(directory, QDir::Files | QDir::Dirs | QDir::Hidden | QDir::System | QDir::NoDotAndDotDot,
+        QDirIterator::Subdirectories);
     int seen = 0;
     while (it.hasNext()) {
         const QString path = it.next();
-        const QString relative = QDir(directory).relativeFilePath(path);
-        if (it.fileInfo().isSymLink()) return fail(QStringLiteral("Unexpected or linked package content."));
-        if (it.fileInfo().isDir()) continue;
-        if (++seen > 260) return fail(QStringLiteral("Unexpected package content."));
-        if (relative != QLatin1String("addon.json") && it.fileInfo().fileName() != QLatin1String(".DS_Store") && !paths.contains(relative))
+        const QString relative = dir.relativeFilePath(path);
+        if (it.fileInfo().isSymLink())
+            return fail(QStringLiteral("Unexpected or linked package content."));
+        if (it.fileInfo().isDir())
+            continue;
+        if (++seen > kMaxFiles + 4)
+            return fail(QStringLiteral("Unexpected package content."));
+        if (relative != QLatin1String("addon.json") && it.fileInfo().fileName() != QLatin1String(".DS_Store")
+            && !paths.contains(relative))
             return fail(QStringLiteral("Undeclared package content: ") + relative);
     }
-    const QString licenseFile = o.value(QLatin1String("licenseFile")).toString();
-    if (addon.name.isEmpty() || addon.publisher.isEmpty() || addon.license.isEmpty() || !paths.contains(licenseFile))
-        return fail(QStringLiteral("Package name, publisher and license information are required."));
+    addon.licenseFile = o.value(QLatin1String("licenseFile")).toString();
+    if (!paths.contains(addon.licenseFile))
+        return fail(QStringLiteral("A packaged license file is required."));
+    addon.licenseFile = dir.filePath(addon.licenseFile);
+
+    // --- vehicles --------------------------------------------------------------------------
     const auto vehicles = o.value(QLatin1String("vehicles")).toArray();
-    if (vehicles.isEmpty() || vehicles.size() > 32) return fail(QStringLiteral("A vehicle add-on must declare 1–32 vehicles."));
+    if (vehicles.isEmpty() || vehicles.size() > kMaxVehicles)
+        return fail(QStringLiteral("A vehicle add-on must declare 1–32 vehicles."));
     QSet<QString> ids;
     for (const auto &value : vehicles) {
         const auto v = value.toObject();
@@ -183,90 +321,125 @@ InstalledAddon AddonRegistry::readAddon(const QString &directory) const
         vehicle.id = v.value(QLatin1String("id")).toString();
         vehicle.name = v.value(QLatin1String("name")).toString();
         vehicle.description = v.value(QLatin1String("description")).toString();
-        vehicle.addonId = addon.id; vehicle.revision = addon.revision;
+        vehicle.addonId = addon.id;
+        vehicle.revision = addon.revision;
+        if (!validId(vehicle.id) || vehicle.id == QLatin1String("sedan") || ids.contains(vehicle.id))
+            return fail(QStringLiteral("Invalid or duplicate vehicle ID: ") + vehicle.id);
+        if (!plainText(v.value(QLatin1String("name")), kMaxTextLength, true)
+            || !plainText(v.value(QLatin1String("description")), kMaxDescriptionLength, false))
+            return fail(QStringLiteral("Invalid vehicle name or description: ") + vehicle.id);
         const QString kind = v.value(QLatin1String("simulation")).toString();
-        if (!validId(vehicle.id) || vehicle.id == QLatin1String("sedan") || ids.contains(vehicle.id) || vehicle.name.isEmpty())
-            return fail(QStringLiteral("Invalid or duplicate vehicle ID."));
-        if (kind == QLatin1String("manual-car")) vehicle.simulation = VehicleProfile::Civic;
-        else if (kind == QLatin1String("motorcycle")) vehicle.simulation = VehicleProfile::Motorcycle;
-        else if (kind != QLatin1String("automatic-car")) return fail(QStringLiteral("Unsupported simulation type: ") + kind);
+        const auto simulation = VehicleConfig::kindFromId(kind);
+        if (!simulation)
+            return fail(QStringLiteral("Unsupported simulation \"%1\". Update the application.").arg(kind));
+        vehicle.simulation = *simulation;
         const QString model = v.value(QLatin1String("model")).toString();
-        if (!paths.contains(model) || !model.endsWith(QLatin1String(".glb"))) return fail(QStringLiteral("A declared GLB model is required."));
-        vehicle.modelPath = QDir(directory).filePath(model);
-        QFile glb(vehicle.modelPath);
-        if (!glb.open(QIODevice::ReadOnly) || glb.size() < 20 || glb.read(4) != QByteArray("glTF"))
-            return fail(QStringLiteral("Invalid binary glTF model: ") + model);
+        if (!paths.contains(model) || !model.endsWith(QLatin1String(".glb")))
+            return fail(QStringLiteral("A declared GLB model is required."));
+        vehicle.modelPath = dir.filePath(model);
+        if (!validGlb(vehicle.modelPath))
+            return fail(QStringLiteral("Not a complete binary glTF 2.0 model: ") + model);
         bool ok = true;
         vehicle.equipmentOptions = strings(v.value(QLatin1String("equipmentOptions")), &ok);
         vehicle.defaultEquipment = strings(v.value(QLatin1String("defaultEquipment")), &ok);
         const auto lessons = strings(v.value(QLatin1String("lessons")), &ok);
-        VehicleConfig config; config.setProfile(vehicle.simulation);
+        if (!ok)
+            return fail(QStringLiteral("Equipment and lessons must be arrays of unique strings."));
         for (const QString &equipment : vehicle.equipmentOptions) {
             const auto item = VehicleConfig::fromId(equipment);
-            if (!item || !config.supports(*item) || !VehicleConfig::info(*item)->implemented) ok = false;
+            if (!item || !VehicleConfig::info(*item)->implemented || !VehicleConfig::supports(vehicle.simulation, *item))
+                return fail(QStringLiteral("Equipment \"%1\" is unknown or not available for a %2. Update the application?")
+                                .arg(equipment, kind));
         }
-        for (const QString &equipment : vehicle.defaultEquipment) if (!vehicle.equipmentOptions.contains(equipment)) ok = false;
-        if (!ok || lessons.size() > 128) return fail(QStringLiteral("Invalid equipment or lesson declarations."));
+        for (const QString &equipment : vehicle.defaultEquipment)
+            if (!vehicle.equipmentOptions.contains(equipment))
+                return fail(QStringLiteral("Default equipment must be one of the vehicle's options."));
+        if (lessons.size() > kMaxLessons)
+            return fail(QStringLiteral("A vehicle may declare at most 128 lessons."));
         for (const QString &lesson : lessons) {
-            if (!paths.contains(lesson) || !lesson.endsWith(QLatin1String(".json"))) return fail(QStringLiteral("Undeclared lesson file."));
-            QFile file(QDir(directory).filePath(lesson));
-            if (!file.open(QIODevice::ReadOnly) || file.size() > 1024 * 1024) return fail(QStringLiteral("Unreadable lesson."));
-            QJsonParseError parse;
-            const auto lessonDoc = QJsonDocument::fromJson(file.readAll(), &parse);
-            if (!lessonDoc.isObject() || parse.error != QJsonParseError::NoError) return fail(QStringLiteral("Invalid lesson JSON."));
-            for (const auto &equipment : lessonDoc.object().value(QLatin1String("equipment")).toArray())
-                if (!vehicle.equipmentOptions.contains(equipment.toString())) return fail(QStringLiteral("Lesson requires equipment outside this vehicle's options."));
-            vehicle.lessons.append(file.fileName());
+            if (!paths.contains(lesson) || !lesson.endsWith(QLatin1String(".json")))
+                return fail(QStringLiteral("Undeclared lesson file: ") + lesson);
+            QString problem;
+            const QJsonObject l = readJsonObject(dir.filePath(lesson), &problem);
+            if (!problem.isEmpty())
+                return fail(QStringLiteral("Lesson %1: %2.").arg(lesson, problem));
+            AddonLesson info;
+            info.path = dir.filePath(lesson);
+            info.name = l.value(QLatin1String("name")).toString();
+            info.description = l.value(QLatin1String("description")).toString();
+            info.guide = l.value(QLatin1String("lesson")).toString();
+            info.level = l.value(QLatin1String("level")).toString();
+            info.steps = static_cast<int>(l.value(QLatin1String("steps")).toArray().size());
+            bool listsOk = true;
+            info.topics = strings(l.value(QLatin1String("topics")), &listsOk);
+            info.equipment = strings(l.value(QLatin1String("equipment")), &listsOk);
+            info.simulations = strings(l.value(QLatin1String("simulations")), &listsOk);
+            if (!listsOk || !plainText(l.value(QLatin1String("name")), kMaxTextLength, true) || info.steps == 0)
+                return fail(QStringLiteral("Lesson %1 needs a name, steps and valid lists.").arg(lesson));
+            if (!info.simulations.contains(kind))
+                return fail(QStringLiteral("Lesson %1 must list \"%2\" in its \"simulations\".").arg(lesson, kind));
+            for (const QString &equipment : info.equipment)
+                if (!vehicle.equipmentOptions.contains(equipment))
+                    return fail(QStringLiteral("Lesson %1 requires equipment outside this vehicle's options.").arg(lesson));
+            vehicle.lessons.append(info);
         }
-        ids.insert(vehicle.id); addon.vehicles.append(vehicle);
+        ids.insert(vehicle.id);
+        addon.vehicles.append(vehicle);
     }
     return addon;
 }
 
-void AddonRegistry::rescan()
+AddonRegistry::ScanResult AddonRegistry::scan(QString directory, QVersionNumber appVersion, DigestCache cache,
+    std::shared_ptr<std::atomic_bool> cancel)
 {
-    m_debounce.stop();
-    if (!m_watcher.directories().isEmpty()) m_watcher.removePaths(m_watcher.directories());
-    if (!m_watcher.files().isEmpty()) m_watcher.removePaths(m_watcher.files());
-    m_addons.clear();
-    QDir().mkpath(m_directory);
-    const QDir root(m_directory);
-    QMap<QString, int> ids;
-    for (const auto &directory : root.entryInfoList(QDir::Dirs | QDir::NoDotAndDotDot, QDir::Name)) {
-        if (!validId(directory.fileName())) continue; // installers' hidden staging/backup folders
-        if (!QFileInfo::exists(QDir(directory.absoluteFilePath()).filePath(QStringLiteral("addon.json")))) continue;
-        auto addon = readAddon(directory.absoluteFilePath());
-        if (addon.valid()) for (const auto &vehicle : addon.vehicles) ++ids[vehicle.id];
-        m_addons.append(addon);
-    }
-    QStringList watches{m_directory};
-    for (auto &addon : m_addons) {
-        for (const auto &vehicle : addon.vehicles) if (ids.value(vehicle.id) > 1) addon.error = QStringLiteral("Vehicle ID conflicts with another installed add-on.");
-        if (!addon.valid()) addon.vehicles.clear();
-        if (!QFileInfo(addon.directory).isSymLink()) {
-            watches << addon.directory;
-            const QString manifest = QDir(addon.directory).filePath(QStringLiteral("addon.json"));
-            if (QFileInfo::exists(manifest)) watches << manifest;
-            for (const auto &vehicle : addon.vehicles) watches << vehicle.modelPath << vehicle.lessons;
+    ScanResult result;
+    // Taken first: a change during the scan then differs from it and triggers another scan.
+    result.inventory = inventory(directory);
+    QMap<QString, int> vehicleCount;
+    const QDir root(directory);
+    for (const auto &entry : root.entryInfoList(QDir::Dirs | QDir::NoDotAndDotDot, QDir::Name)) {
+        // Installers' hidden staging, backup and removal folders are never catalogs.
+        if (!validId(entry.fileName()) || !QFileInfo::exists(QDir(entry.absoluteFilePath()).filePath(QStringLiteral("addon.json"))))
+            continue;
+        InstalledAddon addon = readAddon(entry.absoluteFilePath(), appVersion, &cache, cancel.get());
+        if (cancel->load()) {
+            result.cancelled = true;
+            return result;
         }
+        for (const auto &vehicle : addon.vehicles)
+            ++vehicleCount[vehicle.id];
+        result.addons.append(addon);
     }
-    m_watcher.addPaths(watches);
-    m_inventory = inventory();
-    emit changed();
+    for (auto &addon : result.addons) {
+        for (const auto &vehicle : addon.vehicles)
+            if (vehicleCount.value(vehicle.id) > 1)
+                addon.error = QStringLiteral("Vehicle ID %1 conflicts with another installed add-on.").arg(vehicle.id);
+        if (!addon.valid())
+            addon.vehicles.clear();
+    }
+    // Forget digests of files that no longer exist.
+    for (auto it = cache.begin(); it != cache.end();)
+        it = QFileInfo::exists(it.key()) ? std::next(it) : cache.erase(it);
+    result.cache = std::move(cache);
+    return result;
 }
 
-QString AddonRegistry::inventory() const
+QString AddonRegistry::inventory(const QString &directory)
 {
     QString result;
-    for (const auto &dir : QDir(m_directory).entryInfoList(QDir::Dirs | QDir::NoDotAndDotDot, QDir::Name)) {
-        if (!validId(dir.fileName())) continue;
-        if (!QFileInfo::exists(QDir(dir.absoluteFilePath()).filePath(QStringLiteral("addon.json")))) continue;
+    for (const auto &dir : QDir(directory).entryInfoList(QDir::Dirs | QDir::NoDotAndDotDot, QDir::Name)) {
+        if (!validId(dir.fileName()) || !QFileInfo::exists(QDir(dir.absoluteFilePath()).filePath(QStringLiteral("addon.json"))))
+            continue;
         result += dir.fileName() + QLatin1Char(';');
-        if (dir.isSymLink()) { result += QLatin1String("link;"); continue; }
+        if (dir.isSymLink()) {
+            result += QLatin1String("link;");
+            continue;
+        }
         QDirIterator it(dir.absoluteFilePath(), QDir::Files | QDir::Hidden | QDir::System, QDirIterator::Subdirectories);
         int count = 0;
-        while (it.hasNext() && ++count <= 260) {
-            it.next(); const auto file = it.fileInfo();
+        while (it.hasNext() && ++count <= kMaxFiles + 4) {
+            it.next();
+            const auto file = it.fileInfo();
             result += it.filePath() + QLatin1Char(':') + QString::number(file.size()) + QLatin1Char(':')
                 + QString::number(file.lastModified().toMSecsSinceEpoch()) + QLatin1Char(';');
         }
@@ -274,35 +447,140 @@ QString AddonRegistry::inventory() const
     return result;
 }
 
+QString AddonRegistry::fingerprint(const QList<InstalledAddon> &addons)
+{
+    QString result;
+    for (const auto &addon : addons) {
+        result += addon.id + QLatin1Char('|') + addon.revision + QLatin1Char('|') + addon.error;
+        for (const auto &vehicle : addon.vehicles)
+            result += QLatin1Char('|') + vehicle.id;
+        result += QLatin1Char(';');
+    }
+    return result;
+}
+
+void AddonRegistry::rescan()
+{
+    m_debounce.stop();
+    if (m_scanInFlight)
+        m_rescanRequested = true;
+    else
+        startScan();
+}
+
+void AddonRegistry::startScan()
+{
+    m_rescanRequested = false;
+    m_scanInFlight = true;
+    m_cancel = std::make_shared<std::atomic_bool>(false);
+    m_future.setFuture(QtConcurrent::run(&AddonRegistry::scan, m_directory, m_appVersion, m_cache, m_cancel));
+}
+
+void AddonRegistry::scanFinished()
+{
+    m_scanInFlight = false;
+    const ScanResult result = m_future.result();
+    if (result.cancelled) {
+        if (m_rescanRequested)
+            startScan();
+        return;
+    }
+    const bool first = !m_scanned;
+    const bool different = fingerprint(result.addons) != fingerprint(m_addons);
+    m_scanned = true;
+    m_addons = result.addons;
+    m_cache = result.cache;
+    m_inventory = result.inventory;
+    watch();
+    if (m_rescanRequested)
+        startScan();
+    if (first || different)
+        emit changed();
+}
+
+bool AddonRegistry::waitForScan(int timeoutMs)
+{
+    QElapsedTimer timer;
+    timer.start();
+    if (m_debounce.isActive())
+        rescan();
+    while (m_scanInFlight || m_rescanRequested) {
+        if (timer.elapsed() > timeoutMs)
+            return false;
+        if (!m_scanInFlight)
+            startScan();
+        m_future.waitForFinished();
+        QCoreApplication::sendPostedEvents(&m_future);
+        QCoreApplication::processEvents(QEventLoop::AllEvents, 10);
+    }
+    return true;
+}
+
+void AddonRegistry::watch()
+{
+    // Only the root: installers publish, replace and remove packages by renaming entries in it.
+    // Watching package folders would hold directory handles (Windows) that go stale on every
+    // such rename; in-place edits of package files are found by the metadata poll instead.
+    if (!m_watcher.directories().isEmpty())
+        m_watcher.removePaths(m_watcher.directories());
+    if (!m_watcher.files().isEmpty())
+        m_watcher.removePaths(m_watcher.files());
+    if (QFileInfo(m_directory).isDir())
+        m_watcher.addPath(m_directory);
+}
+
 const AddonVehicle *AddonRegistry::vehicle(const QString &id) const
 {
-    for (const auto &addon : m_addons) for (const auto &vehicle : addon.vehicles) if (vehicle.id == id) return &vehicle;
+    for (const auto &addon : m_addons)
+        for (const auto &vehicle : addon.vehicles)
+            if (vehicle.id == id)
+                return &vehicle;
     return nullptr;
 }
 
 int AddonRegistry::installedCount() const
 {
     int count = 0;
-    for (const auto &addon : m_addons) if (addon.valid()) ++count;
+    for (const auto &addon : m_addons)
+        if (addon.valid())
+            ++count;
     return count;
 }
 
 QString AddonRegistry::uninstall(const QString &id)
 {
-    if (!validId(id)) return QStringLiteral("Invalid add-on ID.");
-    const InstalledAddon *found = nullptr;
-    for (const auto &addon : m_addons) if (addon.id == id) { found = &addon; break; }
-    if (!found) return QStringLiteral("This add-on is no longer installed.");
-    const QString path = found->directory;
+    if (!validId(id))
+        return QStringLiteral("Invalid add-on ID.");
+    qsizetype index = -1;
+    for (qsizetype i = 0; i < m_addons.size(); ++i)
+        if (m_addons.at(i).id == id)
+            index = i;
+    if (index < 0)
+        return QStringLiteral("This add-on is no longer installed.");
+    const QString path = m_addons.at(index).directory;
     if (QFileInfo(path).isSymLink() || QFileInfo(path).canonicalPath() != QFileInfo(m_directory).canonicalFilePath())
         return QStringLiteral("Refusing to remove an add-on outside the installation folder.");
     // Rename first so a running scan never exposes a half-uninstalled add-on.
     const QString trash = QDir(m_directory).filePath(QStringLiteral(".removed-") + id);
-    if (QFileInfo(trash).isSymLink()) return QStringLiteral("Refusing to follow a linked removal folder.");
-    if (QFileInfo::exists(trash) && !QDir(trash).removeRecursively()) return QStringLiteral("Cannot clear a previous add-on removal.");
-    if (!QDir().rename(path, trash)) return QStringLiteral("Cannot remove this add-on. Close any application using its files and retry.");
+    if (QFileInfo(trash).isSymLink())
+        return QStringLiteral("Refusing to follow a linked removal folder.");
+    if (QFileInfo::exists(trash) && !QDir(trash).removeRecursively())
+        return QStringLiteral("Cannot clear a previous add-on removal in ") + trash;
+    const QString prefix = path + QLatin1Char('/');
+    if (m_scanInFlight) {
+        m_cancel->store(true); // its result may still contain this package
+        m_rescanRequested = true;
+    }
+    if (!QDir().rename(path, trash)) {
+        return QStringLiteral("Cannot remove this add-on. Close any application using its files and retry.");
+    }
     const bool deleted = QDir(trash).removeRecursively();
+    m_addons.removeAt(index);
+    for (auto it = m_cache.begin(); it != m_cache.end();)
+        it = it.key().startsWith(prefix) ? m_cache.erase(it) : std::next(it);
+    emit changed();
     rescan();
     return deleted ? QString() : QStringLiteral("Add-on disabled; some files are still in use. They remain in ") + trash;
 }
+
 } // namespace ecusim

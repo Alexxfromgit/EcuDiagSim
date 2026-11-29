@@ -26,7 +26,7 @@ option(ECUSIM_VEHICLE_3D "Enable the offline Three.js vehicle view (Qt WebEngine
 # (see CONTRIBUTING.md).
 set(ECUSIM_VERSION "${PROJECT_VERSION}" CACHE STRING "Version the app reports")
 
-find_package(Qt6 6.8 REQUIRED COMPONENTS Core SerialBus)
+find_package(Qt6 6.8 REQUIRED COMPONENTS Core Concurrent SerialBus)
 qt_standard_project_setup(REQUIRES 6.8)
 # Executables go to the build root on every platform. This also keeps the app binary
 # (src/app/EcuDiagSim on Linux) from colliding with its QML module folder of the same name.

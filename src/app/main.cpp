@@ -27,24 +27,27 @@ public:
 
     void requestStarted(QWebEngineUrlRequestJob *job) override
     {
+        // Serves exactly one file: the selected vehicle's model, to the bundled viewer page only.
+        // A request without an initiator (a navigation, not the page's fetch) is refused too.
         const QUrl url = job->requestUrl();
         const QUrl initiator = job->initiator();
-        const QString profile = m_controller ? m_controller->vehicleProfile() : QString();
-        if (!m_controller || profile.isEmpty() || url.host() != QLatin1String("vehicle")
-            || !ecusim::AddonRegistry::validId(profile) || url.path() != QLatin1Char('/') + profile + QStringLiteral(".glb")
-            || job->requestMethod() != QByteArray("GET")
-            || (!initiator.isEmpty() && initiator.scheme() != QLatin1String("qrc"))) {
+        const QString vehicle = m_controller ? m_controller->vehicleId() : QString();
+        if (!m_controller || !ecusim::AddonRegistry::validId(vehicle) || url.host() != QLatin1String("vehicle")
+            || url.path() != QLatin1Char('/') + vehicle + QStringLiteral(".glb")
+            || job->requestMethod() != QByteArray("GET") || initiator.scheme() != QLatin1String("qrc")) {
             job->fail(QWebEngineUrlRequestJob::RequestDenied);
             return;
         }
-        const QString path = m_controller->modelAssetFile(profile);
+        const QString path = m_controller->modelAssetFile(vehicle);
         auto *file = new QFile(path, job);
-        if (path.isEmpty() || !file->open(QIODevice::ReadOnly) || file->size() > 150 * 1024 * 1024) {
+        if (path.isEmpty() || !file->open(QIODevice::ReadOnly) || file->size() > ecusim::addonlimits::kMaxFileBytes) {
             job->fail(QWebEngineUrlRequestJob::UrlNotFound);
             return;
         }
+        // The viewer's qrc origin is the only initiator answered above, so allowing any origin
+        // here exposes nothing further; the qrc origin has no portable serialization to echo.
         job->setAdditionalResponseHeaders({{QByteArray("Access-Control-Allow-Origin"), QByteArray("*")},
-            {QByteArray("Cache-Control"), QByteArray("no-store")}});
+            {QByteArray("Cache-Control"), QByteArray("no-store")}, {QByteArray("X-Content-Type-Options"), QByteArray("nosniff")}});
         job->reply(QByteArray("model/gltf-binary"), file);
     }
 private:
@@ -130,7 +133,13 @@ int main(int argc, char *argv[])
     }
 #endif
     if (controller) {
-        if (parser.isSet(vehicleOpt)) controller->setVehicleProfile(parser.value(vehicleOpt));
+        if (parser.isSet(vehicleOpt)) {
+            // The catalog is verified in the background; a start-up choice needs it complete.
+            controller->waitForAddons();
+            controller->setVehicleId(parser.value(vehicleOpt));
+            if (controller->vehicleId() != parser.value(vehicleOpt))
+                qWarning("--vehicle: no installed vehicle with this ID; using the original sedan");
+        }
         if (parser.isSet(speedOpt))
             controller->setSpeedFactor(parser.value(speedOpt).toDouble());
         if (parser.isSet(scenarioOpt)) {

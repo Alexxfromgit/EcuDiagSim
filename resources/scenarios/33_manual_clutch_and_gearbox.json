@@ -1,11 +1,11 @@
 {
   "name": "Manual clutch and gearbox",
   "description": "Pull the clutch to select first, launch progressively, shift to second and stop without stalling.",
-  "profiles": [
-    "civic",
-    "cbr650r"
+  "simulations": [
+    "manual-car",
+    "motorcycle"
   ],
-  "lesson": "docs/lessons/vehicle-profiles.md",
+  "lesson": "docs/lessons/manual-and-motorcycle.md",
   "level": "Beginner",
   "topics": [
     "Manual transmission",

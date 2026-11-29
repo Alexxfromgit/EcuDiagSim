@@ -1,7 +1,7 @@
 {
   "name": "Manual vehicles: Crankshaft position sensor - stall and no start",
   "description": "Without the crankshaft signal the ECM does not know where the pistons are, so it stops injecting: the running engine stalls and will not restart. The engine itself is fine - a classic case where the symptom points at the wrong part.",
-  "lesson": "docs/lessons/vehicle-profiles.md",
+  "lesson": "docs/lessons/manual-and-motorcycle.md",
   "level": "Beginner",
   "topics": [
     "ECM",
@@ -140,8 +140,8 @@
       "value": false
     }
   ],
-  "profiles": [
-    "civic",
-    "cbr650r"
+  "simulations": [
+    "manual-car",
+    "motorcycle"
   ]
 }

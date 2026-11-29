@@ -52,25 +52,13 @@ Ecm::Ecm(SimContext &ctx)
     d.define(networkDtc(U0415Checksum, 10));
 
     if (ctx.config.motorcycle()) {
-        for (const char *code : {"P1601", "P1602", "P1603", "P1604"}) d.define(dtcDef(makeDtc(code), 20, true));
-        every(10, [this] {
-            auto &v = m_ctx.vehicle;
-            auto &sensors = m_ctx.sensors;
-            const auto bad = [](const Sensor &s) { return s.voltage() < .2 || s.voltage() > 4.8; };
-            dtcs().report(makeDtc("P1601"), bad(sensors.stand));
-            dtcs().report(makeDtc("P1602"), bad(sensors.clutchSwitch));
-            dtcs().report(makeDtc("P1603"), bad(sensors.stopSwitch));
-            dtcs().report(makeDtc("P1604"), bad(sensors.tilt));
-            const bool neutral = m_ctx.driver.manualGear == 0;
-            const bool standUp = !bad(sensors.stand) && sensors.stand.value() < .5;
-            v.runAllowed = !bad(sensors.stopSwitch) && sensors.stopSwitch.value() < .5
-                && !bad(sensors.tilt) && sensors.tilt.value() < .5 && (neutral || standUp);
-            v.starterAllowed = neutral || (standUp && !bad(sensors.clutchSwitch) && sensors.clutchSwitch.value() > .5);
-        });
+        for (quint32 code : {P1601, P1602, P1603, P1604})
+            d.define(dtcDef(code, 20, true));
+        every(10, [this] { riderInterlocks10ms(); });
     }
     // Manual vehicles report gearbox state from the ECM; no automatic transmission ECU is fitted.
     if (ctx.config.manual()) every(20, [this] {
-        const int gear = m_ctx.driver.manualGear;
+        const int gear = m_ctx.vehicle.engagedGear(); // what the gearbox is mechanically in
         send(msg::TcmStatus, {{QStringLiteral("CurrentGear"), gear < 0 ? 7 : gear},
             {QStringLiteral("TargetGear"), gear < 0 ? 7 : gear},
             {QStringLiteral("GearSelector"), gear < 0 ? 1 : gear > 0 ? 3 : 2},
@@ -81,7 +69,7 @@ Ecm::Ecm(SimContext &ctx)
     // --- OBD-II Mode 01 PIDs (encodings per SAE J1979) ---
     auto &s = diag();
     if (ctx.config.manual()) {
-        s.addDid(0x1020, [this] { return encU8(m_ctx.driver.manualGear + 1); });
+        s.addDid(0x1020, [this] { return encU8(m_ctx.vehicle.engagedGear() + 1); });
         s.addDid(0x1021, [this] { return encU8(m_ctx.driver.clutch * 100); });
     }
     if (ctx.config.motorcycle()) {
@@ -245,6 +233,28 @@ void Ecm::onSleep()
     m_milFlash = false;
 }
 
+void Ecm::riderInterlocks10ms()
+{
+    // Each switch is read through a 0.5 / 4.5 V window: outside it the circuit is faulty and
+    // the input counts as "unsafe", so a broken wire never lets the engine run in gear.
+    using namespace dtc;
+    auto &sensors = m_ctx.sensors;
+    const auto bad = [](const Sensor &s) { return s.voltage() < 0.2 || s.voltage() > 4.8; };
+    const auto active = [&](const Sensor &s) { return !bad(s) && s.value() > 0.5; };
+    const auto released = [&](const Sensor &s) { return !bad(s) && s.value() < 0.5; };
+    dtcs().report(P1601, bad(sensors.stand));
+    dtcs().report(P1602, bad(sensors.clutchSwitch));
+    dtcs().report(P1603, bad(sensors.stopSwitch));
+    dtcs().report(P1604, bad(sensors.tilt));
+    const bool neutral = m_ctx.vehicle.engagedGear() == 0; // gearbox neutral switch
+    const bool standUp = released(sensors.stand);
+    VehicleModel &v = m_ctx.vehicle;
+    // Run: switch in RUN, upright, and the stand up unless the gearbox is in neutral.
+    v.runAllowed = released(sensors.stopSwitch) && released(sensors.tilt) && (neutral || standUp);
+    // Start: in neutral, or in gear with the stand up and the clutch lever pulled.
+    v.starterAllowed = neutral || (standUp && active(sensors.clutchSwitch));
+}
+
 void Ecm::mixtureControl10ms()
 {
     using namespace dtc;
@@ -257,7 +267,7 @@ void Ecm::mixtureControl10ms()
     const bool mafHigh = mafVolts > 4.8;
     dtcs().report(P0102, mafLow);
     dtcs().report(P0103, mafHigh);
-    const double modelled = m_ctx.vehicle.profileAirGps(m_rpm, m_throttlePct / 100.0);
+    const double modelled = m_ctx.vehicle.expectedAirGps(m_rpm, m_throttlePct / 100.0);
     const double measured = maf.value();
     if (m_running && m_runMs > 5000 && m_coolant > 60.0 && !mafLow && !mafHigh)
         dtcs().report(P0101, std::abs(measured - modelled) > 0.3 * std::max(modelled, 2.0));

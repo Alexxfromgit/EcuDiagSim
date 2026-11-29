@@ -1,10 +1,10 @@
 {
   "name": "Motorcycle engine stop switch",
   "description": "The RUN/STOP switch stops the engine and inhibits restarting. A normal STOP position is not a circuit fault.",
-  "profiles": [
-    "cbr650r"
+  "simulations": [
+    "motorcycle"
   ],
-  "lesson": "docs/lessons/vehicle-profiles.md",
+  "lesson": "docs/lessons/manual-and-motorcycle.md",
   "level": "Beginner",
   "topics": [
     "Motorcycle",

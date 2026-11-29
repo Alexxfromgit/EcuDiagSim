@@ -36,10 +36,11 @@ Panel {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 value: root.c.rpm
-                maximum: App.motorcycle ? 14000 : 7000
-                majorStep: App.motorcycle ? 2000 : 1000
+                // Scale from the engine's red line: 7000 for the car, 14000 for the motorcycle.
+                majorStep: App.redlineRpm > 8000 ? 2000 : 1000
+                maximum: Math.ceil((App.redlineRpm + 800) / majorStep) * majorStep
                 labelDivisor: 1000
-                redFrom: App.motorcycle ? 12000 : 6200
+                redFrom: App.redlineRpm
                 unit: "rpm"
                 caption: "×1000 rpm"
                 lit: root.c.powered

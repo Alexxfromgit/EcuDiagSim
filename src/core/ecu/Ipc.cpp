@@ -72,7 +72,7 @@ void Ipc::task20ms()
     s.oilWarn = bulbCheck || !fuelKnown || flag(msg::EcmFuel, "OilPressureWarn");
     s.fuelValid = fuelKnown && flag(msg::EcmFuel, "FuelLevelValid");
     s.fuelLevel = s.fuelValid ? sig(msg::EcmFuel, "FuelLevel") : 0.0; // a faulty sender drops the gauge to empty
-    s.lowFuel = bulbCheck || !s.fuelValid || s.fuelLevel < (m_ctx.config.motorcycle() ? 3.0 : kLowFuelLitres);
+    s.lowFuel = bulbCheck || !s.fuelValid || s.fuelLevel < m_ctx.vehicle.params().lowFuelL;
 
     // --- trip computer ---------------------------------------------------------------
     s.fuelRate = fuelKnown ? sig(msg::EcmFuel, "FuelRate") : 0.0;

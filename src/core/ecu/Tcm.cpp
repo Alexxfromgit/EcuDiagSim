@@ -85,7 +85,7 @@ void Tcm::task20ms()
     m_speedFallback = !speedValid;
     // Substitute value: estimate the road speed from engine speed and the engaged gear.
     m_speed = speedValid ? rx(msg::AbsStatus, QStringLiteral("VehicleSpeed"))
-                         : VehicleModel::speedKphFor(rpm, m_gear);
+                         : m_ctx.vehicle.speedKphFor(rpm, m_gear);
 
     m_limp = monitoringEnabled() && (ecmLost || dtcs().testFailed(P0218));
 

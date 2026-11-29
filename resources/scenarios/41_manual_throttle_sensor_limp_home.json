@@ -1,7 +1,7 @@
 {
   "name": "Manual vehicles: Throttle position sensor - limp home",
   "description": "The throttle sensor signal wire shorts to ground. Without trustworthy feedback the ECM limits the throttle to 25 % (limp home), stores P0122 and lights the MIL - the car still drives, but slowly.",
-  "lesson": "docs/lessons/vehicle-profiles.md",
+  "lesson": "docs/lessons/manual-and-motorcycle.md",
   "level": "Beginner",
   "topics": [
     "ECM",
@@ -193,8 +193,8 @@
       "value": 0
     }
   ],
-  "profiles": [
-    "civic",
-    "cbr650r"
+  "simulations": [
+    "manual-car",
+    "motorcycle"
   ]
 }

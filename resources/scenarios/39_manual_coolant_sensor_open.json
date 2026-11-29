@@ -1,7 +1,7 @@
 {
   "name": "Manual vehicles: Coolant temperature sensor - open circuit",
   "description": "An unplugged NTC sensor reads -40 degC because the ECU pull-up drives the input to 5 V. The ECM stores P0118, substitutes a default temperature and lights the MIL. Diagnosed with the legislated OBD-II services.",
-  "lesson": "docs/lessons/vehicle-profiles.md",
+  "lesson": "docs/lessons/manual-and-motorcycle.md",
   "level": "Beginner",
   "topics": [
     "ECM",
@@ -143,8 +143,8 @@
       "value": false
     }
   ],
-  "profiles": [
-    "civic",
-    "cbr650r"
+  "simulations": [
+    "manual-car",
+    "motorcycle"
   ]
 }

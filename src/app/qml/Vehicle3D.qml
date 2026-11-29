@@ -16,8 +16,7 @@ Rectangle {
     property bool ready: false
     property string failure: ""
 
-    property int modelRevision: 0
-    Connections { target: App; function onVehicleProfileChanged() { root.modelRevision++; root.refreshSnapshot() } }
+    Connections { target: App; function onVehicleChanged() { root.refreshSnapshot() } }
 
     function refreshSnapshot() {
         const v = App.vehicle
@@ -25,8 +24,10 @@ Rectangle {
             targets: App.faultTargets, sensors: App.sensors, ecus: App.ecus,
             faults: App.activeFaults, running: App.running, reducedMotion: App.reducedMotion,
             fitted: App.fitted, speedFactor: App.speedFactor,
-            model: { id: App.vehicleProfile, name: App.vehicleName, size: App.modelAssetSize, revision: root.modelRevision,
-                url: "ecusim-model://vehicle/" + App.vehicleProfile + ".glb?revision=" + root.modelRevision },
+            // The model itself is streamed by the ecusim-model: URL handler, never through this snapshot.
+            model: { id: App.vehicleId, name: App.vehicleName, simulation: App.simulation, size: App.modelAssetSize,
+                revision: App.modelRevision,
+                url: App.vehicleId === "sedan" ? "" : "ecusim-model://vehicle/" + App.vehicleId + ".glb?revision=" + App.modelRevision },
             vehicle: v
         })
     }
@@ -37,7 +38,6 @@ Rectangle {
         WebChannel.id: "vehicleBridge"
         property string stateJson: "{}"
         property bool displayActive: root.visible
-        function modelChunk(profile: string, offset: double): string { return App.modelAssetChunk(profile, offset) }
         function viewerReady() {
             root.ready = true
             root.failure = ""

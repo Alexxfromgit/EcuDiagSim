@@ -38,6 +38,7 @@ void tst_VehicleWorkspace::diagramAndLifecycle()
     writeProfileAddonFixtures(settings.filePath(QStringLiteral("addons")));
     QQuickStyle::setStyle(QStringLiteral("Fusion"));
     AppController app;
+    QVERIFY(app.waitForAddons());
     app.setRunning(false);
     app.setReducedMotion(true);
     qmlRegisterSingletonInstance("EcuDiagSim", 1, 0, "App", &app);
@@ -145,11 +146,11 @@ void tst_VehicleWorkspace::diagramAndLifecycle()
     QTRY_COMPARE(targets.count(), picked + 1);
     QCOMPARE(app.simTime(), clock); QCOMPARE(app.vehicle(), state);
     app.setEquipment({});
-    app.setVehicleProfile(QStringLiteral("cbr650r"));
+    app.setVehicleId(QStringLiteral("test-motorcycle"));
     QTRY_VERIFY(view() && view()->property("title").toString() == QLatin1String("Motorcycle"));
-    app.setVehicleProfile(QStringLiteral("civic"));
+    app.setVehicleId(QStringLiteral("test-manual-car"));
     QTRY_VERIFY(view() && view()->property("title").toString() == QLatin1String("Vehicle"));
-    app.setVehicleProfile(QStringLiteral("sedan"));
+    app.setVehicleId(QStringLiteral("sedan"));
 }
 
 

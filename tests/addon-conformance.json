@@ -1,0 +1,351 @@
+{
+  "$comment": "Shared by tests/test_addon_packaging.py (packager) and tests/tst_addons.cpp (registry). A case patches the base package (JSON merge patch; null removes a key; 'vehicle' patches vehicles[0]). File content '@glb' is a minimal valid binary glTF 2.0; '@glb-v1' declares version 1; '@glb-truncated' declares more bytes than the file has. 'skipOnWindows' cases cannot be created through the Win32 API.",
+  "base": {
+    "manifest": {
+      "schemaVersion": 1,
+      "id": "conformance",
+      "name": "Conformance package",
+      "version": "1.0.0",
+      "publisher": "EcuDiagSim tests",
+      "description": "Synthetic package shared by the packager and registry tests.",
+      "license": "Test fixture",
+      "licenseFile": "LICENSE.txt",
+      "vehicles": [
+        {
+          "id": "test-bike",
+          "name": "Test bike",
+          "description": "Generic motorcycle",
+          "simulation": "motorcycle",
+          "model": "models/vehicle.glb",
+          "equipmentOptions": [
+            "engine_obd"
+          ],
+          "defaultEquipment": [
+            "engine_obd"
+          ],
+          "lessons": [
+            "lessons/stand.json"
+          ]
+        }
+      ]
+    },
+    "lesson": {
+      "name": "Stand lesson",
+      "simulations": [
+        "motorcycle"
+      ],
+      "level": "Beginner",
+      "topics": [
+        "Interlocks"
+      ],
+      "equipment": [],
+      "steps": [
+        {
+          "action": "ignition",
+          "value": "on"
+        },
+        {
+          "action": "wait",
+          "ms": 100
+        }
+      ]
+    },
+    "files": {
+      "LICENSE.txt": "Synthetic test data, no third-party assets.\n",
+      "models/vehicle.glb": "@glb"
+    }
+  },
+  "cases": [
+    {
+      "name": "minimal motorcycle",
+      "valid": true
+    },
+    {
+      "name": "manual car with all equipment",
+      "valid": true,
+      "vehicle": {
+        "simulation": "manual-car",
+        "equipmentOptions": [
+          "engine_obd",
+          "tpms",
+          "srs",
+          "esc"
+        ],
+        "defaultEquipment": [],
+        "lessons": []
+      }
+    },
+    {
+      "name": "automatic car without optional lists",
+      "valid": true,
+      "vehicle": {
+        "simulation": "automatic-car",
+        "equipmentOptions": null,
+        "defaultEquipment": null,
+        "lessons": null,
+        "description": null
+      }
+    },
+    {
+      "name": "application range",
+      "valid": true,
+      "manifest": {
+        "minAppVersion": "0.1.0",
+        "maxAppVersion": "99.0.0"
+      }
+    },
+    {
+      "name": "lesson for several simulations",
+      "valid": true,
+      "lesson": {
+        "simulations": [
+          "manual-car",
+          "motorcycle"
+        ]
+      }
+    },
+    {
+      "name": "schema version 2",
+      "valid": false,
+      "manifest": {
+        "schemaVersion": 2
+      }
+    },
+    {
+      "name": "uppercase package id",
+      "valid": false,
+      "manifest": {
+        "id": "Bad_Id"
+      }
+    },
+    {
+      "name": "reserved device name id",
+      "valid": false,
+      "manifest": {
+        "id": "con"
+      }
+    },
+    {
+      "name": "two-part version",
+      "valid": false,
+      "manifest": {
+        "version": "1.0"
+      }
+    },
+    {
+      "name": "malformed minimum app version",
+      "valid": false,
+      "manifest": {
+        "minAppVersion": "latest"
+      }
+    },
+    {
+      "name": "missing publisher",
+      "valid": false,
+      "manifest": {
+        "publisher": null
+      }
+    },
+    {
+      "name": "control character in name",
+      "valid": false,
+      "manifest": {
+        "name": "Bad\u0007name"
+      }
+    },
+    {
+      "name": "name longer than 200",
+      "valid": false,
+      "manifest": {
+        "name": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+      }
+    },
+    {
+      "name": "missing license file",
+      "valid": false,
+      "manifest": {
+        "licenseFile": "MISSING.txt"
+      }
+    },
+    {
+      "name": "no vehicles",
+      "valid": false,
+      "manifest": {
+        "vehicles": []
+      }
+    },
+    {
+      "name": "duplicate vehicle ids",
+      "valid": false,
+      "manifest": {
+        "vehicles": [
+          {
+            "id": "twin",
+            "name": "A",
+            "simulation": "motorcycle",
+            "model": "models/vehicle.glb"
+          },
+          {
+            "id": "twin",
+            "name": "B",
+            "simulation": "motorcycle",
+            "model": "models/vehicle.glb"
+          }
+        ]
+      }
+    },
+    {
+      "name": "reserved vehicle id sedan",
+      "valid": false,
+      "vehicle": {
+        "id": "sedan"
+      }
+    },
+    {
+      "name": "unknown simulation",
+      "valid": false,
+      "vehicle": {
+        "simulation": "tractor"
+      }
+    },
+    {
+      "name": "TPMS on a motorcycle",
+      "valid": false,
+      "vehicle": {
+        "equipmentOptions": [
+          "engine_obd",
+          "tpms"
+        ]
+      }
+    },
+    {
+      "name": "unknown equipment",
+      "valid": false,
+      "vehicle": {
+        "simulation": "manual-car",
+        "equipmentOptions": [
+          "turbo"
+        ],
+        "defaultEquipment": [],
+        "lessons": []
+      }
+    },
+    {
+      "name": "default outside options",
+      "valid": false,
+      "vehicle": {
+        "equipmentOptions": [],
+        "lessons": []
+      }
+    },
+    {
+      "name": "repeated option",
+      "valid": false,
+      "vehicle": {
+        "equipmentOptions": [
+          "engine_obd",
+          "engine_obd"
+        ]
+      }
+    },
+    {
+      "name": "model is not a GLB",
+      "valid": false,
+      "files": {
+        "models/vehicle.glb": "not a model"
+      }
+    },
+    {
+      "name": "GLB version 1",
+      "valid": false,
+      "files": {
+        "models/vehicle.glb": "@glb-v1"
+      }
+    },
+    {
+      "name": "truncated GLB",
+      "valid": false,
+      "files": {
+        "models/vehicle.glb": "@glb-truncated"
+      }
+    },
+    {
+      "name": "undeclared lesson",
+      "valid": false,
+      "vehicle": {
+        "lessons": [
+          "lessons/missing.json"
+        ]
+      }
+    },
+    {
+      "name": "lesson without simulations",
+      "valid": false,
+      "lesson": {
+        "simulations": null
+      }
+    },
+    {
+      "name": "lesson for another simulation",
+      "valid": false,
+      "lesson": {
+        "simulations": [
+          "manual-car"
+        ]
+      }
+    },
+    {
+      "name": "lesson needs unavailable equipment",
+      "valid": false,
+      "lesson": {
+        "equipment": [
+          "tpms"
+        ]
+      }
+    },
+    {
+      "name": "lesson without steps",
+      "valid": false,
+      "lesson": {
+        "steps": []
+      }
+    },
+    {
+      "name": "lesson without a name",
+      "valid": false,
+      "lesson": {
+        "name": null
+      }
+    },
+    {
+      "name": "executable payload",
+      "valid": false,
+      "files": {
+        "plugin.py": "print('must never run')\n"
+      }
+    },
+    {
+      "name": "script with a data-like name",
+      "valid": false,
+      "files": {
+        "tools/run.sh": "echo no\n"
+      }
+    },
+    {
+      "name": "Windows device file name",
+      "valid": false,
+      "files": {
+        "CON.txt": "reserved\n"
+      },
+      "skipOnWindows": true
+    },
+    {
+      "name": "file name ending in a dot",
+      "valid": false,
+      "files": {
+        "notes.": "x\n"
+      },
+      "skipOnWindows": true
+    }
+  ]
+}

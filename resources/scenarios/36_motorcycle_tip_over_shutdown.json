@@ -1,10 +1,10 @@
 {
   "name": "Motorcycle tip over shutdown",
   "description": "Simulate the tip-over sensor stopping injection; return upright and restart. This training profile uses a non-latching interlock.",
-  "profiles": [
-    "cbr650r"
+  "simulations": [
+    "motorcycle"
   ],
-  "lesson": "docs/lessons/vehicle-profiles.md",
+  "lesson": "docs/lessons/manual-and-motorcycle.md",
   "level": "Beginner",
   "topics": [
     "Motorcycle",

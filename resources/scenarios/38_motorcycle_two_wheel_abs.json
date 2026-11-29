@@ -1,10 +1,10 @@
 {
   "name": "Motorcycle two wheel ABS",
   "description": "Diagnose a rear wheel sensor open circuit using ABS live data and warning lamps. Repair the connection and clear stored codes.",
-  "profiles": [
-    "cbr650r"
+  "simulations": [
+    "motorcycle"
   ],
-  "lesson": "docs/lessons/vehicle-profiles.md",
+  "lesson": "docs/lessons/manual-and-motorcycle.md",
   "level": "Beginner",
   "topics": [
     "Motorcycle",

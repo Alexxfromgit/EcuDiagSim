@@ -2,50 +2,55 @@
 
 The public application includes the original sedan. Additional vehicle models, equipment
 selections and lessons are distributed independently, using per-user installers. The application
-never downloads private models, requires a private repository token, or executes add-on code.
-Its compiled simulation systems implement automatic cars, manual cars and modern motorcycles;
-an installed add-on selects/configures those systems rather than providing native plug-ins.
+never downloads models, needs a repository token or executes add-on code: its compiled
+simulations implement automatic cars, manual cars and motorcycles, and an add-on selects and
+configures one of them for each of its vehicles.
 
 ## Installing and removing
 
 - Windows: run the add-on's `*-windows-Setup.exe`. Administrator access is not required.
-- macOS: open its DMG and run the enclosed Installer application. Choose Install or Remove.
-- Linux: run `chmod +x <package>.run`, then `./<package>.run`. `--uninstall` removes that package.
-- In the main app, Settings lists installed packages, versions, publisher/license information,
-  compatibility/integrity errors and their vehicle counts. Remove uninstalls a package's data.
-  Windows add-ons are managed in these Settings, not as separate Windows Installed Apps entries.
+- macOS: open its DMG and run the enclosed Installer application, then choose Install or Remove.
+  The installer apps are not notarized by default: if macOS refuses to open one, use
+  **System Settings → Privacy & Security → Open Anyway** (macOS 15+) or Control-click → Open.
+- Linux: `chmod +x <package>.run`, then `./<package>.run`. `--uninstall` removes that package.
+- In the main app, Settings lists installed packages with version, publisher, license and the
+  reason a package is unavailable. Remove uninstalls a package's data. Windows add-ons are
+  managed there, not as separate entries under Installed apps.
 
-The app may remain open during installation. Finished payloads are published by directory rename;
-partial downloads/copies and hidden staging directories are not vehicle catalogs. Native file
-watching plus a two-second metadata fallback discovers changes without restarting the app.
-Removing/updating the selected package resets and pauses its simulation. Removal returns to the
-original sedan; the base application and other installed packages remain available.
+The app may stay open during installation: installers publish a finished package by renaming it
+into place, the app watches the add-on folder and checks it every two seconds, and new vehicles
+appear without a restart. Updating the selected vehicle's package resets and pauses its
+simulation; removing it returns to the original sedan. Other packages are unaffected.
 
-Data lives outside the application bundle and survives normal application updates:
+An interrupted installation (power loss, a killed installer) is completed by the next run of any
+installer for that package: a package moved aside for an update is restored or discarded, and
+partial copies and stale locks are removed.
 
-| Platform | Per-user add-on directory |
+Data lives outside the application and survives application updates:
+
+| Platform | Per-user add-on folder |
 | --- | --- |
 | Windows | `%LOCALAPPDATA%\EcuDiagSim-AddOns` |
 | macOS | `~/Library/Application Support/EcuDiagSim-AddOns` |
 | Linux | `${XDG_DATA_HOME:-~/.local/share}/EcuDiagSim-AddOns` |
 
-The separate `EcuDiagSim-AddOns` namespace also avoids the Windows main application's Velopack
-installation directory (`%LOCALAPPDATA%\EcuDiagSim`), so the main installer does not own add-on data.
+The separate `EcuDiagSim-AddOns` folder also keeps add-on data out of the Windows application's
+Velopack installation folder (`%LOCALAPPDATA%\EcuDiagSim`), which the main installer owns.
+`ECUSIM_ADDONS_DIR` selects another absolute folder for development and testing; installers and
+the app must use the same value.
 
-`ECUSIM_ADDONS_DIR` selects an absolute alternate directory for development/testing. An installer
-and the app must use the same override. This is not a GLB download or authentication setting.
+## Package format, schema 1
 
-## Package contract, schema 1
-
-One directory per package, named exactly as its ID, contains `addon.json` and data files:
+One folder per package, named exactly as its ID, holds `addon.json` and data files. The manifest
+is described by [addon.schema.json](addon.schema.json), which editors can use for completion:
 
 ```json
 {
+  "$schema": "https://github.com/Alexxfromgit/EcuDiagSim/blob/main/docs/addon.schema.json",
   "schemaVersion": 1,
   "id": "example-motorcycles",
   "name": "Example motorcycles",
   "version": "1.0.0",
-  "minAppVersion": "0.4.0",
   "publisher": "Example publisher",
   "description": "Modern motorcycle training",
   "license": "The model's actual license",
@@ -53,57 +58,67 @@ One directory per package, named exactly as its ID, contains `addon.json` and da
   "vehicles": [{
     "id": "example-road-bike",
     "name": "Example road bike",
-    "description": "Six-speed manual, two-wheel ABS",
+    "description": "Six-speed sequential gearbox, two-wheel ABS",
     "simulation": "motorcycle",
     "model": "models/bike.glb",
     "equipmentOptions": ["engine_obd"],
     "defaultEquipment": ["engine_obd"],
-    "lessons": ["lessons/stand-cutout.json"]
+    "lessons": ["lessons/chain-drive.json"]
   }]
 }
 ```
 
-The packaging tool adds `files`, an inventory of relative paths, byte sizes and SHA-256 digests.
-An optional inclusive `maxAppVersion` bounds compatibility. IDs are lowercase ASCII letters,
-numbers and hyphens, at most 64 characters. Vehicle IDs are global across installed packages;
-conflicting packages are both disabled. `sedan` is reserved for the built-in vehicle.
+- **IDs** are lowercase ASCII letters, digits and hyphens, at most 64 characters. Vehicle IDs are
+  global across installed packages: conflicting packages are both disabled. `sedan` is reserved.
+- **`simulation`** is `automatic-car`, `manual-car` or `motorcycle`. Equipment identifiers are
+  `engine_obd`, `tpms`, `srs` and `esc`; a motorcycle supports `engine_obd` only. New simulations
+  or equipment need an application update; an older application rejects a package that uses
+  them with a message saying so.
+- **Compatibility** comes from `schemaVersion` and from that validation. Optional
+  `minAppVersion` / `maxAppVersion` (inclusive) restrict a package further, for example to the
+  release whose behaviour its lessons were written against.
+- **Model:** every vehicle needs a self-contained binary glTF 2.0 file (`.glb`, textures embedded).
+  The viewer normalises its size, ground position and heading; diagnostic markers use the
+  simulation's illustrative layout.
+- **Lessons:** each vehicle gets the application's built-in lessons for its simulation (see
+  [manual cars and motorcycles](lessons/manual-and-motorcycle.md)). Packaged lessons use the
+  [scenario format](scenarios.md), must list the vehicle's simulation in `"simulations"`, need a
+  name and steps, and may require only equipment the vehicle offers.
+- **Files:** only `.glb`, `.json`, `.txt` and `.md`, with portable names. The packaging tool adds
+  `files`, an inventory of every file with its size and SHA-256.
 
-`simulation` is `automatic-car`, `manual-car` or `motorcycle`. Equipment identifiers are built-in
-`engine_obd`, `tpms`, `srs`, `esc`; motorcycles support `engine_obd` only. New ECU algorithms or
-equipment types need a main-application update. Lessons use the existing scenario JSON format
-and can require only equipment offered by their vehicle. Every additional vehicle must include
-a self-contained binary glTF model. Runtime GLB normalization/diagnostic annotations follow the
-same illustrative training conventions as the original local-model implementation.
+The application rejects packages with an unknown schema, unsafe or undeclared files, links,
+executable payloads, a corrupt file, an incomplete GLB or invalid references. Limits: 32
+vehicles, 256 files and 512 MB per package, 150 MB per file, 128 lessons per vehicle. SHA-256
+detects corruption; it is not a publisher signature, so distribute installers through a trusted
+channel. Verification runs in the background and remembers digests by file size and modification
+time, so only new or changed files are hashed again. There is no online store, dependency
+resolution, executable extension or automatic update; installing a newer package with the same ID
+replaces the old one.
 
-The registry rejects incompatible schemas/versions, corrupt or undeclared files, path traversal,
-links, executable payload types and invalid model/equipment references. Limits are 32 vehicles,
-256 data files and 512 MB per package, with GLBs at most 150 MB. SHA-256 detects corruption; it is
-not a publisher signature. Distribute installers through a trusted channel. This version does
-not implement an online store, dependency resolver, executable extensions or automatic add-on
-updates. New installers update an existing package with the same ID.
+## Building packages
 
-## Building private packages
-
-Keep licensed assets in a separate private repository. Each package folder holds its source
-`addon.json`, models, license/attribution files and lessons. Do not put those payloads in this
-public repository or the main app's resources. The generic builder contains no licensed models:
+Keep licensed assets in a separate (private, if their license requires it) repository. Each
+package folder holds its source `addon.json` (without `files`), models, license/attribution
+files and lessons. The generic builder contains no models:
 
 ```sh
-python3 scripts/package-addon.py --source /private/repo/packages/example-motorcycles \
-  --output /private/releases --format linux
+python3 scripts/package-addon.py --source path/to/packages/example-motorcycles --output dist --format check
+python3 scripts/package-addon.py --source path/to/packages/example-motorcycles --output dist --format linux
 ```
 
-The builder requires Python 3.11+. Formats are `linux` (self-extracting `.run`), `macos` (DMG with a native Cocoa installer
-application), `windows` (Inno Setup 6 executable) and `stage` (validated, hashed payload directory).
-Build macOS packages on macOS and Windows packages on Windows with Inno Setup 6. Data is architecture
-independent: the same Mac package supports Intel/Apple Silicon; Windows/Linux payloads contain no
-CPU-specific add-on binaries. The main application's platform requirements still apply.
+The builder needs Python 3.11+. Formats: `check` (validate only), `stage` (validated, hashed
+payload folder), `linux` (self-extracting `.run`), `macos` (DMG with a native installer app; build
+on macOS) and `windows` (Inno Setup 6 executable; build on Windows). Payloads are data only, so
+one Mac package serves Intel and Apple silicon and no installer contains CPU-specific add-on code.
 
-Mac installer apps are signed ad hoc by default, like a local development build. For frictionless
-external distribution, use a Developer ID signature and notarization; Windows publisher signing
-is likewise a separate release configuration. No signing credential is embedded in this repo.
+The builder and the application implement the same rules; `tests/addon-conformance.json` holds
+the cases both test suites run, and a test checks that their size limits are equal.
 
-Private GitHub Releases keep installers accessible to repository readers; recipients can download
-once and install offline. The private asset repository and its release workflow are independent
-of the public app's release workflow. Source licensing continues to apply to the models and any
-copies distributed to collaborators; repository visibility does not grant new asset permissions.
+Installer apps for macOS are signed ad hoc unless `ECUSIM_CODESIGN_IDENTITY` names a Developer ID
+identity (notarize the DMG afterwards for frictionless distribution). Windows publisher signing
+is likewise a separate release step. No signing credential is part of this repository.
+
+Asset licenses continue to apply to every copy of a package, including copies shared with
+collaborators through a private repository: repository access does not grant any rights the
+asset license does not.

@@ -39,13 +39,18 @@ export const motorcycleLocations = Object.freeze({
     ecm: [0, .78, .35], abs: [0, .52, .22], bcm: [0, .85, .55], ipc: [0, 1.1, -.56],
     abs_e2e: [0, .60, .22], can_bus: [0, .73, .15]
 });
-export function locationsForProfile(profile) { return profile === "cbr650r" ? motorcycleLocations : locations; }
+// Layouts per built-in simulation (snapshot.vehicle.simulation), not per vehicle model: every
+// motorcycle add-on shares the motorcycle layout, every car the car layout.
+export const isMotorcycle = simulation => simulation === "motorcycle";
+export function locationsFor(simulation) { return isMotorcycle(simulation) ? motorcycleLocations : locations; }
 export const motorcycleHarness = Object.freeze({
     nodes: { front: [0, .65, -.7], bars: [0, .98, -.4], engine: [0, .57, -.15],
         center: [0, .73, .15], rear: [0, .75, .55], wheel: [0, .42, .72] },
     links: [["front", "bars"], ["front", "engine"], ["bars", "center"], ["engine", "center"], ["center", "rear"], ["rear", "wheel"]]
 });
-export function harnessForProfile(profile) { return profile === "cbr650r" ? motorcycleHarness : harness; }
+export function harnessFor(simulation) { return isMotorcycle(simulation) ? motorcycleHarness : harness; }
+// The motorcycle's controllers meet the frame harness under the seat.
+export const motorcycleCanHub = Object.freeze([0, .73, .15]);
 
 // Where every controller's CAN branch meets the backbone: behind the centre of the dashboard.
 export const canHub = Object.freeze([0, .80, -.86]);
@@ -125,7 +130,7 @@ export function connectionsFromSnapshot(snapshot) {
     for (const controller of controllers.values()) {
         connections.push({ id: `can:${controller.id}`, targetId: controller.id,
             controllerId: controller.id, system: controller.ecu, kind: "can",
-            from: controller.position, to: snapshot.vehicle?.profile === "cbr650r" ? [0, .73, .15] : canHub, controller: controller.controller });
+            from: controller.position, to: isMotorcycle(snapshot.vehicle?.simulation) ? motorcycleCanHub : canHub, controller: controller.controller });
     }
     return connections;
 }
@@ -162,7 +167,7 @@ export function targetsFromSnapshot(snapshot) {
         const componentCircuit = snapshot.vehicle?.componentCircuits?.[target.id];
         const circuitFault = componentCircuit && componentCircuit !== "ok";
         return {
-            ...target, controller, sensor, componentCircuit, position: locationsForProfile(snapshot.vehicle?.profile)[target.id],
+            ...target, controller, sensor, componentCircuit, position: locationsFor(snapshot.vehicle?.simulation)[target.id],
             label: controller?.name ?? sensor?.shortName ??
                 (labelCount.get(target.label) > 1 ? target.name : target.label) ?? target.id.toUpperCase(),
             faulted: faults.has(target.id) || sensor?.faulted === true || Boolean(circuitFault) ||
