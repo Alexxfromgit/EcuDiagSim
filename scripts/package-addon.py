@@ -78,6 +78,8 @@ def valid_glb(path):
 
 
 def read_json(path, what):
+    if not path.is_file():
+        raise PackageError(f"{what} is missing")
     if path.stat().st_size > MAX_JSON_BYTES:
         raise PackageError(f"{what} is larger than 1 MB")
     try:
@@ -137,7 +139,7 @@ def validate(source):
         files.append({"path": relative, "size": size, "sha256": checksum})
         folded.add(relative.casefold())
     paths = {entry["path"] for entry in files}
-    if manifest.get("licenseFile") not in paths:
+    if not isinstance(manifest.get("licenseFile"), str) or manifest["licenseFile"] not in paths:
         raise PackageError("A packaged licenseFile is required")
 
     vehicles = manifest.get("vehicles")
@@ -158,7 +160,7 @@ def validate(source):
         if simulation not in SIMULATIONS:
             raise PackageError(f"Unknown simulation {simulation!r}; expected one of {sorted(SIMULATIONS)}")
         model = vehicle.get("model")
-        if model not in paths or not model.endswith(".glb"):
+        if not isinstance(model, str) or model not in paths or not model.endswith(".glb"):
             raise PackageError("A packaged .glb model is required")
         if not valid_glb(source / model):
             raise PackageError(f"Not a complete binary glTF 2.0 model: {model}")
@@ -386,11 +388,12 @@ begin
   Result := ((Length(Path) >= 3) and (Path[2] = ':') and (Path[3] = '\')) or (Copy(Path, 1, 2) = '\\');
 end;
 
-{ Staging folders of interrupted runs; SetupMutex guarantees none of them is in use. }
+{ Staging folders of interrupted runs; SetupMutex guarantees none of them is in use. The '.'
+  separator cannot occur in an ID, so another add-on's folder (ID "@ID@-...") never matches. }
 procedure DeleteStaleStages();
 var FindRec: TFindRec;
 begin
-  if FindFirst(Root + '\.install-@ID@-*', FindRec) then
+  if FindFirst(Root + '\.install-@ID@.*', FindRec) then
   try
     repeat
       if (FindRec.Attributes and FILE_ATTRIBUTE_DIRECTORY) <> 0 then
@@ -413,7 +416,7 @@ begin
   end;
   Target := Root + '\@ID@';
   Backup := Root + '\.backup-@ID@';
-  Stage := Root + '\.install-@ID@-' + GetDateTimeString('yyyymmddhhnnsszzz', #0, #0);
+  Stage := Root + '\.install-@ID@.' + GetDateTimeString('yyyymmddhhnnsszzz', #0, #0);
   ForceDirectories(Root);
   { Finish an interrupted update: without the new folder the backup is the installation. }
   if DirExists(Backup) then begin

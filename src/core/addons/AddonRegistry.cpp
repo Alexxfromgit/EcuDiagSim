@@ -481,7 +481,9 @@ void AddonRegistry::scanFinished()
 {
     m_scanInFlight = false;
     const ScanResult result = m_future.result();
-    if (result.cancelled) {
+    // uninstall() may cancel a scan that had already finished: its result can still list the
+    // removed package, so it is discarded like a scan that saw the cancellation.
+    if (result.cancelled || m_cancel->load()) {
         if (m_rescanRequested)
             startScan();
         return;

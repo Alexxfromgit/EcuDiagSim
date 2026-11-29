@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/Alexxfromgit/EcuDiagSim/blob/main/docs/addon.schema.json",
+  "$id": "https://raw.githubusercontent.com/Alexxfromgit/EcuDiagSim/main/docs/addon.schema.json",
   "title": "EcuDiagSim vehicle add-on manifest (addon.json), schema 1",
   "description": "Structure of a package manifest. The application and scripts/package-addon.py also check what a schema cannot express: file hashes and sizes, GLB headers, lesson contents, references between fields (license file, models, lessons, default equipment) and unique vehicle IDs. See docs/addons.md.",
   "type": "object",

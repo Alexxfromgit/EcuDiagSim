@@ -239,11 +239,14 @@ class NativeInstaller(unittest.TestCase):
                 backup = addons / f".backup-{manifest['id']}"
                 backup.mkdir(parents=True)
                 (backup / "addon.json").write_text("{}")
-                (addons / f".install-{manifest['id']}-20000101000000000").mkdir()
+                (addons / f".install-{manifest['id']}.20000101000000000").mkdir()
+                # Staging of another add-on whose ID starts with this one's: not ours to delete.
+                other = addons / f".install-{manifest['id']}-other.20000101000000000"
+                other.mkdir()
                 subprocess.run(setup, env=env, check=True)
                 installed = addons / manifest["id"]
                 self.assertEqual(json.loads((installed / "addon.json").read_text(encoding="utf-8"))["id"], manifest["id"])
-                self.assertEqual(sorted(p.name for p in addons.iterdir()), [manifest["id"]])
+                self.assertEqual(sorted(p.name for p in addons.iterdir()), sorted([manifest["id"], other.name]))
             else:
                 result = pack.portable_installer(payload, manifest, out / "installer.run")
             self.assertTrue(result.is_file())

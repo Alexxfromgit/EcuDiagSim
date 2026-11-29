@@ -46,7 +46,7 @@ is described by [addon.schema.json](addon.schema.json), which editors can use fo
 
 ```json
 {
-  "$schema": "https://github.com/Alexxfromgit/EcuDiagSim/blob/main/docs/addon.schema.json",
+  "$schema": "https://raw.githubusercontent.com/Alexxfromgit/EcuDiagSim/main/docs/addon.schema.json",
   "schemaVersion": 1,
   "id": "example-motorcycles",
   "name": "Example motorcycles",

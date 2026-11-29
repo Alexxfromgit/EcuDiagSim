@@ -135,6 +135,7 @@ Panel {
                             Text {
                                 Layout.fillWidth: true
                                 text: card.modelData.name
+                                textFormat: Text.PlainText // add-on lessons: shown as written
                                 color: Theme.text
                                 font { pixelSize: 13; bold: true }
                                 elide: Text.ElideRight
@@ -143,6 +144,7 @@ Panel {
                                 id: desc
                                 Layout.fillWidth: true
                                 text: card.modelData.description
+                                textFormat: Text.PlainText
                                 color: Theme.textDim
                                 font.pixelSize: 11
                                 wrapMode: Text.WordWrap
@@ -262,6 +264,7 @@ Panel {
                     Text {
                         Layout.fillWidth: true
                         text: entry.modelData.text
+                        textFormat: Text.PlainText // lesson step texts, also from add-ons
                         color: entry.modelData.level === "info" ? Theme.text : root.levelColor(entry.modelData.level)
                         font { pixelSize: 12; bold: entry.modelData.level === "info" }
                         wrapMode: Text.WordWrap

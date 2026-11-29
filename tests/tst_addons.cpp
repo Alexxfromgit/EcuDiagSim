@@ -11,6 +11,7 @@
 #include <QSignalSpy>
 #include <QTemporaryDir>
 #include <QTest>
+#include <QThread>
 #include <QVersionNumber>
 
 using namespace ecusim;
@@ -55,6 +56,7 @@ private slots:
     void conformance_data();
     void conformance();
     void discoveryIntegrityAndRemoval();
+    void uninstallDiscardsAFinishedScan();
     void rejectsIncompatibleApplicationVersions();
     void rejectsUnsafeAndUndeclaredContent();
     void lessonMetadataIsReadOnce();
@@ -147,6 +149,26 @@ void tst_Addons::discoveryIntegrityAndRemoval()
     QVERIFY(!changes.isEmpty()); // removed from the catalog at once, not only after the next scan
     QVERIFY(registry.addons().isEmpty());
     QVERIFY(registry.waitForScan());
+    QVERIFY(registry.addons().isEmpty());
+}
+
+void tst_Addons::uninstallDiscardsAFinishedScan()
+{
+    QTemporaryDir root;
+    writeAddonFixture(root.path(), "test-bike", "road-bike", "motorcycle");
+    AddonRegistry registry(root.path(), QStringLiteral("0.5.0"));
+    QVERIFY(registry.waitForScan());
+    QVERIFY(registry.vehicle("road-bike"));
+    // A rescan finishes on its worker thread, but its result has not been delivered yet.
+    registry.rescan();
+    QVERIFY(registry.scanning());
+    QThread::msleep(500);
+    QVERIFY(registry.scanning());
+    bool reappeared = false;
+    connect(&registry, &AddonRegistry::changed, this, [&] { reappeared = reappeared || registry.vehicle("road-bike"); });
+    QVERIFY(registry.uninstall("test-bike").isEmpty());
+    QVERIFY(registry.waitForScan());
+    QVERIFY2(!reappeared, "the result of a scan from before the removal was applied");
     QVERIFY(registry.addons().isEmpty());
 }
 

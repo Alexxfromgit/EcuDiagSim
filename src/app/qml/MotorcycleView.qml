@@ -13,7 +13,7 @@ Panel {
     ColumnLayout {
         anchors.fill: parent
         spacing: 6
-        Text { Layout.fillWidth: true; text: App.vehicleName; color: Theme.text; font.bold: true; wrapMode: Text.WordWrap }
+        Text { Layout.fillWidth: true; text: App.vehicleName; textFormat: Text.PlainText; color: Theme.text; font.bold: true; wrapMode: Text.WordWrap }
         Item {
             Layout.fillWidth: true
             Layout.preferredHeight: 140

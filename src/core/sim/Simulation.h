@@ -81,7 +81,9 @@ public:
     VirtualCanBus &bus() { return m_bus; }
     const DbcDatabase &dbc() const { return m_dbc; }
     Ecm &ecm() { return *m_ecm; }
-    Tcm &tcm() { return *m_tcm; }
+    /// Only an automatic car has one (manual gearboxes report through the ECM): check hasTcm().
+    Tcm &tcm() { Q_ASSERT(m_tcm); return *m_tcm; }
+    bool hasTcm() const { return m_tcm != nullptr; }
     AbsEcu &abs() { return *m_abs; }
     Bcm &bcm() { return *m_bcm; }
     Ipc &ipc() { return *m_ipc; }

@@ -176,6 +176,16 @@
       }
     },
     {
+      "name": "license file is not a path",
+      "valid": false,
+      "manifest": {
+        "licenseFile": [
+          "LICENSE.txt"
+        ]
+      },
+      "schemaRejects": true
+    },
+    {
       "name": "no vehicles",
       "valid": false,
       "manifest": {
@@ -282,6 +292,16 @@
       "files": {
         "models/vehicle.glb": "@glb-truncated"
       }
+    },
+    {
+      "name": "model is not a path",
+      "valid": false,
+      "vehicle": {
+        "model": {
+          "path": "models/vehicle.glb"
+        }
+      },
+      "schemaRejects": true
     },
     {
       "name": "undeclared lesson",

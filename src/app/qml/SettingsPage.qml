@@ -64,6 +64,7 @@ Popup {
         standardButtons: Dialog.Yes | Dialog.No
         contentItem: Label {
             text: "Remove “" + removeAddonDialog.addonName + "” and its installed files?\nIf its vehicle is selected, the app returns to the original sedan."
+            textFormat: Text.PlainText
             wrapMode: Text.WordWrap
         }
         onAccepted: App.removeAddon(addonId)
