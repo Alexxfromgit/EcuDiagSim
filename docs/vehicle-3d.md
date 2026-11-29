@@ -197,3 +197,31 @@ texts/notices, and provide the corresponding library sources or an appropriate o
 a publisher-controlled arrangement. Merely linking to Qt's source website is insufficient.
 Dynamic linking and instructions must preserve the user's applicable replacement/relinking rights.
 This MVP does not automate that source publication or constitute a complete dependency-license audit.
+
+
+### Additional vehicle profiles
+
+The original `vehicle-model.js` sedan remains the default. `profile-model.js` uses the pinned
+Three.js GLTFLoader for local Civic and motorcycle exteriors. QML sends profile metadata in the
+snapshot. A restricted `ecusim-model` URL handler streams only the selected profile's GLB directly
+to WebEngine, avoiding base64 encoding large assets through QML/WebChannel. The bounded chunk API
+remains available as a fallback. Model bytes never enter the live snapshot. Loading is asynchronous,
+cancelled on profile changes, and replaces a scene only after parsing succeeds. A loading indicator
+hides the procedural fallback while the model is being prepared. Only embedded GLB resources are allowed.
+The network and marker locations select the matching vehicle layout; the motorcycle uses a narrow
+frame harness and two active wheel channels. Imported wheel/panel animations are future work.
+
+Additional vehicles now come from separately installed, data-only [add-ons](addons.md).
+The original sedan is the only vehicle in a clean public build. The private package installers
+provide GLBs, license files, lesson JSON and equipment declarations; no extra model directory
+or CMake asset option is required. Vehicle identity is independent of its built-in simulation
+type, so multiple add-ons can share the same manual-car or motorcycle simulation.
+
+The optional browser check exercises imported textures and profile switching without uploading files:
+
+```sh
+ECUSIM_TEST_ASSETS="$PWD/build/local-vehicles" node scripts/test-vehicle-profiles.mjs
+```
+
+See [manual and motorcycle training](lessons/vehicle-profiles.md) for controls, interlocks, lessons,
+DIDs, diagnostic limitations and supplied asset attribution.

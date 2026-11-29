@@ -16,12 +16,17 @@ Rectangle {
     property bool ready: false
     property string failure: ""
 
+    property int modelRevision: 0
+    Connections { target: App; function onVehicleProfileChanged() { root.modelRevision++; root.refreshSnapshot() } }
+
     function refreshSnapshot() {
         const v = App.vehicle
         bridge.stateJson = JSON.stringify({
             targets: App.faultTargets, sensors: App.sensors, ecus: App.ecus,
             faults: App.activeFaults, running: App.running, reducedMotion: App.reducedMotion,
             fitted: App.fitted, speedFactor: App.speedFactor,
+            model: { id: App.vehicleProfile, name: App.vehicleName, size: App.modelAssetSize, revision: root.modelRevision,
+                url: "ecusim-model://vehicle/" + App.vehicleProfile + ".glb?revision=" + root.modelRevision },
             vehicle: v
         })
     }
@@ -32,6 +37,7 @@ Rectangle {
         WebChannel.id: "vehicleBridge"
         property string stateJson: "{}"
         property bool displayActive: root.visible
+        function modelChunk(profile: string, offset: double): string { return App.modelAssetChunk(profile, offset) }
         function viewerReady() {
             root.ready = true
             root.failure = ""

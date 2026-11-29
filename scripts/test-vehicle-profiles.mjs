@@ -1,0 +1,75 @@
+#!/usr/bin/env node
+// Optional browser integration check; assets remain local and are never required by CI.
+import assert from "node:assert/strict";
+import { createServer } from "node:http";
+import { readFile, mkdir } from "node:fs/promises";
+import { createRequire } from "node:module";
+import { fileURLToPath } from "node:url";
+import path from "node:path";
+const require = createRequire(import.meta.url);
+const { chromium } = require(process.env.ECUSIM_PLAYWRIGHT_MODULE || "../build/viewer-tests/node_modules/playwright-core");
+const root = fileURLToPath(new URL("../resources/vehicle-viewer/", import.meta.url));
+const server = createServer(async (req, res) => {
+    const pathname = new URL(req.url, "http://localhost").pathname;
+    const filename = path.resolve(root, "." + (pathname === "/" ? "/index.html" : pathname));
+    if (!filename.startsWith(path.resolve(root) + path.sep)) { res.writeHead(403).end(); return; }
+    try {
+        res.setHeader("Content-Type", ({ ".html": "text/html", ".js": "text/javascript", ".css": "text/css" })[path.extname(filename)] || "application/octet-stream");
+        res.end(await readFile(filename));
+    } catch { res.writeHead(404).end(); }
+});
+await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
+let browser;
+try {
+    browser = await chromium.launch({ headless: true, executablePath: process.env.ECUSIM_CHROME_PATH ||
+        (process.platform === "darwin" ? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" : undefined) });
+    const page = await browser.newPage({ viewport: { width: 1200, height: 800 } });
+    const errors = [], requests = [];
+    page.on("pageerror", e => errors.push(e.message));
+    page.on("request", req => { if (/^https?:/.test(req.url()) && !req.url().startsWith("http://127.0.0.1:")) requests.push(req.url()); });
+    await page.goto(`http://127.0.0.1:${server.address().port}/`);
+    await page.waitForSelector('body[data-viewer-ready="true"]');
+    let asset;
+    await page.exposeFunction("readTestModelChunk", offset => asset.subarray(offset, offset + 1024 * 1024).toString("base64"));
+    for (const profile of ["civic", "cbr650r", "sedan", "cbr650r", "sedan"]) {
+        const bike = profile === "cbr650r";
+        const state = { model: { id: profile, name: profile }, running: false,
+            vehicle: { profile, motorcycle: bike, manual: profile !== "sedan", manualGear: 0 },
+            ecus: [{ name: "ECM", state: "ok", diagIndex: 0 }, { name: "ABS", state: "ok", diagIndex: 2 }],
+            targets: [{ id: "wss_fl", name: bike ? "Front wheel" : "Wheel FL", ecu: "ABS" },
+                { id: "ect", name: "Coolant", ecu: "ECM" }, { id: "ecm", name: "ECM", ecu: "ECM" }, { id: "abs", name: "ABS", ecu: "ABS" },
+                ...(bike ? [{ id: "side_stand", name: "Side stand", ecu: "ECM" }] : [])],
+            sensors: [{ id: "wss_fl", value: 0, trueValue: 0 }, { id: "ect", value: 89, trueValue: 89 },
+                ...(bike ? [{ id: "side_stand", value: 1, trueValue: 0, circuit: "Open circuit", faulted: true }] : [])],
+            faults: bike ? [{ targetId: "side_stand", type: "Open circuit" }] : [] };
+        await page.evaluate(s => window.vehicleViewer.setState(s), state);
+        assert.equal((await page.evaluate(() => window.vehicleViewer.getRenderState())).profile, profile);
+        if (profile !== "sedan" && process.env.ECUSIM_TEST_ASSETS) {
+            asset = await readFile(path.join(process.env.ECUSIM_TEST_ASSETS, profile + ".glb"));
+            await page.evaluate(async size => {
+                const bytes = new Uint8Array(size);
+                for (let offset = 0; offset < size; offset += 1024 * 1024) {
+                    const chunk = atob(await window.readTestModelChunk(offset));
+                    for (let i = 0; i < chunk.length; i++) bytes[offset + i] = chunk.charCodeAt(i);
+                }
+                await window.vehicleViewer.loadModel(bytes.buffer);
+            }, asset.length);
+            assert.equal((await page.evaluate(() => window.vehicleViewer.getRenderState())).modelLoaded, true);
+        }
+        await page.locator("#exterior").click();
+        await page.waitForTimeout(250);
+        if (process.env.ECUSIM_VIEWER_SCREENSHOT_DIR) {
+            await mkdir(process.env.ECUSIM_VIEWER_SCREENSHOT_DIR, { recursive: true });
+            await page.screenshot({ path: path.join(process.env.ECUSIM_VIEWER_SCREENSHOT_DIR, profile + ".png") });
+        }
+        await page.locator("#diagnostic").click();
+        if (bike) {
+            await page.locator("#target-select").selectOption("side_stand");
+            assert.equal(await page.locator("#selected-status").textContent(), "Fault active");
+            assert.ok((await page.evaluate(() => window.vehicleViewer.getRenderState())).connections["signal:side_stand"]);
+            if (process.env.ECUSIM_VIEWER_SCREENSHOT_DIR) await page.screenshot({ path: path.join(process.env.ECUSIM_VIEWER_SCREENSHOT_DIR, "motorcycle-diagnostic.png") });
+        }
+    }
+    assert.deepEqual(errors, []); assert.deepEqual(requests, []);
+    console.log("PASS: profile switching, original sedan restoration, rider markers and wiring, local textured GLBs, offline rendering");
+} finally { await browser?.close(); await new Promise(resolve => server.close(resolve)); }

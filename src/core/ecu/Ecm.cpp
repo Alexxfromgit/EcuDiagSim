@@ -23,7 +23,7 @@ Ecm::Ecm(SimContext &ctx)
     using namespace dtc;
     subscribe(msg::AbsWheelSpeeds, 100);
     subscribe(msg::AbsStatus, 200, U0121);
-    subscribe(msg::TcmStatus, 200, U0101);
+    if (!ctx.config.manual()) subscribe(msg::TcmStatus, 200, U0101);
     subscribe(msg::BcmStatus, 500, U0140);
     subscribe(msg::SrsStatus, 500);
     subscribe(msg::AbsChassis, 200);
@@ -38,21 +38,58 @@ Ecm::Ecm(SimContext &ctx)
     d.define(dtcDef(P0217, 30, true));
     d.define(dtcDef(P0335, 10, true));
     d.define(dtcDef(P0562, 30, true));
-    d.define(dtcDef(P0700, 3, true));
+    if (!ctx.config.manual()) d.define(dtcDef(P0700, 3, true));
     d.define(dtcDef(P2176, 20, true));
     d.define(dtcDef(P0462, 20, true));
     d.define(dtcDef(P0463, 20, true));
     d.define(dtcDef(P0522, 20));
     d.define(dtcDef(P0523, 20));
     d.define(dtcDef(P0524, 20));
-    d.define(networkDtc(U0101));
+    if (!ctx.config.manual()) d.define(networkDtc(U0101));
     d.define(networkDtc(U0121));
     d.define(networkDtc(U0140));
     d.define(networkDtc(U0415Counter, 10));
     d.define(networkDtc(U0415Checksum, 10));
 
+    if (ctx.config.motorcycle()) {
+        for (const char *code : {"P1601", "P1602", "P1603", "P1604"}) d.define(dtcDef(makeDtc(code), 20, true));
+        every(10, [this] {
+            auto &v = m_ctx.vehicle;
+            auto &sensors = m_ctx.sensors;
+            const auto bad = [](const Sensor &s) { return s.voltage() < .2 || s.voltage() > 4.8; };
+            dtcs().report(makeDtc("P1601"), bad(sensors.stand));
+            dtcs().report(makeDtc("P1602"), bad(sensors.clutchSwitch));
+            dtcs().report(makeDtc("P1603"), bad(sensors.stopSwitch));
+            dtcs().report(makeDtc("P1604"), bad(sensors.tilt));
+            const bool neutral = m_ctx.driver.manualGear == 0;
+            const bool standUp = !bad(sensors.stand) && sensors.stand.value() < .5;
+            v.runAllowed = !bad(sensors.stopSwitch) && sensors.stopSwitch.value() < .5
+                && !bad(sensors.tilt) && sensors.tilt.value() < .5 && (neutral || standUp);
+            v.starterAllowed = neutral || (standUp && !bad(sensors.clutchSwitch) && sensors.clutchSwitch.value() > .5);
+        });
+    }
+    // Manual vehicles report gearbox state from the ECM; no automatic transmission ECU is fitted.
+    if (ctx.config.manual()) every(20, [this] {
+        const int gear = m_ctx.driver.manualGear;
+        send(msg::TcmStatus, {{QStringLiteral("CurrentGear"), gear < 0 ? 7 : gear},
+            {QStringLiteral("TargetGear"), gear < 0 ? 7 : gear},
+            {QStringLiteral("GearSelector"), gear < 0 ? 1 : gear > 0 ? 3 : 2},
+            {QStringLiteral("ShiftInProgress"), 0}, {QStringLiteral("LimpMode"), 0},
+            {QStringLiteral("TcmMilReq"), 0}, {QStringLiteral("TransTemp"), m_ctx.vehicle.transTemp()}});
+    });
+
     // --- OBD-II Mode 01 PIDs (encodings per SAE J1979) ---
     auto &s = diag();
+    if (ctx.config.manual()) {
+        s.addDid(0x1020, [this] { return encU8(m_ctx.driver.manualGear + 1); });
+        s.addDid(0x1021, [this] { return encU8(m_ctx.driver.clutch * 100); });
+    }
+    if (ctx.config.motorcycle()) {
+        s.addDid(0x1022, [this] { return encU8(m_ctx.sensors.stand.value() > .5); });
+        s.addDid(0x1023, [this] { return encU8(m_ctx.sensors.stopSwitch.value() > .5); });
+        s.addDid(0x1024, [this] { return encU8(m_ctx.sensors.tilt.value() > .5); });
+        s.addDid(0x1025, [this] { return encU8(m_ctx.vehicle.starterAllowed); });
+    }
     s.addObdPid(0x01, [this] {
         int count = 0;
         for (const DtcEntry *e : dtcs().matching(DtcStatus::Confirmed))
@@ -69,7 +106,7 @@ Ecm::Ecm(SimContext &ctx)
     s.addObdPid(0x0D, [this] { return encU8(rx(msg::AbsStatus, QStringLiteral("VehicleSpeed"))); });
     s.addObdPid(0x11, [this] { return encU8(m_throttlePct * 2.55); });
     s.addObdPid(0x1F, [this] { return encU16(static_cast<double>(m_runMs) / 1000.0); });
-    s.addObdPid(0x2F, [this] { return encU8(fuelLevel() / VehicleModel::kTankLitres * 255.0); });
+    s.addObdPid(0x2F, [this] { return encU8(fuelLevel() / m_ctx.vehicle.tankLitres() * 255.0); });
     s.addObdPid(0x42, [this] { return encU16(m_ctx.vehicle.batteryVoltage() * 1000.0); });
     s.addObdPid(0x5E, [this] { return encU16(m_ctx.vehicle.fuelRateLph() * 20.0); });
 
@@ -220,7 +257,7 @@ void Ecm::mixtureControl10ms()
     const bool mafHigh = mafVolts > 4.8;
     dtcs().report(P0102, mafLow);
     dtcs().report(P0103, mafHigh);
-    const double modelled = VehicleModel::expectedAirGps(m_rpm, m_throttlePct / 100.0);
+    const double modelled = m_ctx.vehicle.profileAirGps(m_rpm, m_throttlePct / 100.0);
     const double measured = maf.value();
     if (m_running && m_runMs > 5000 && m_coolant > 60.0 && !mafLow && !mafHigh)
         dtcs().report(P0101, std::abs(measured - modelled) > 0.3 * std::max(modelled, 2.0));

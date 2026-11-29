@@ -48,6 +48,27 @@ Popup {
         confirmStop = false
     }
 
+    Connections {
+        target: App
+        function onVehicleProfileChanged() { root.pending = App.equipment.slice(); root.confirmStop = false }
+    }
+    Dialog {
+        id: removeAddonDialog
+        property string addonId: ""
+        property string addonName: ""
+        parent: Overlay.overlay
+        anchors.centerIn: Overlay.overlay
+        modal: true
+        width: Math.min(440, root.width - 24)
+        title: "Remove add-on"
+        standardButtons: Dialog.Yes | Dialog.No
+        contentItem: Label {
+            text: "Remove “" + removeAddonDialog.addonName + "” and its installed files?\nIf its vehicle is selected, the app returns to the original sedan."
+            wrapMode: Text.WordWrap
+        }
+        onAccepted: App.removeAddon(addonId)
+    }
+
     Overlay.modal: Rectangle {
         color: Qt.rgba(0.02, 0.03, 0.04, 0.62)
         Behavior on opacity { NumberAnimation { duration: 160 } }
@@ -140,11 +161,78 @@ Popup {
 
                 Item { implicitHeight: 6 }
 
+                SectionTitle { text: "ADD-ONS · " + App.installedAddonCount + " INSTALLED" }
+                Text {
+                    Layout.fillWidth: true
+                    text: "Install a vehicle add-on with its platform installer. Its vehicles, equipment options and lessons appear here automatically."
+                    wrapMode: Text.WordWrap; color: Theme.textDim; font.pixelSize: 12
+                }
+                Repeater {
+                    model: App.installedAddons
+                    Rectangle {
+                        required property var modelData
+                        Layout.fillWidth: true
+                        implicitHeight: addonColumn.implicitHeight + 24
+                        radius: 8; color: Theme.inset; border.color: Theme.border
+                        ColumnLayout {
+                            id: addonColumn
+                            anchors { left: parent.left; right: parent.right; top: parent.top; margins: 12 }
+                            spacing: 6
+                            RowLayout {
+                                Layout.fillWidth: true
+                                Text {
+                                    Layout.fillWidth: true
+                                    text: modelData.name + " · " + modelData.version
+                                    textFormat: Text.PlainText
+                                    color: Theme.text; font.bold: true; wrapMode: Text.WordWrap
+                                }
+                                Button {
+                                    text: "Remove…"
+                                    onClicked: {
+                                        removeAddonDialog.addonId = modelData.id
+                                        removeAddonDialog.addonName = modelData.name
+                                        removeAddonDialog.open()
+                                    }
+                                }
+                            }
+                            Text {
+                                Layout.fillWidth: true
+                                text: modelData.active ? modelData.description + "\n" + modelData.publisher + " · " + modelData.license
+                                    + " · " + modelData.vehicleCount + " vehicle(s)" : "Unavailable: " + modelData.error
+                                textFormat: Text.PlainText
+                                wrapMode: Text.WordWrap; color: Theme.textDim; font.pixelSize: 12
+                            }
+                        }
+                    }
+                }
+                Text {
+                    visible: App.installedAddons.length === 0
+                    text: "No add-ons installed. The original sedan is included with the app."
+                    Layout.fillWidth: true
+                    wrapMode: Text.WordWrap; color: Theme.textDim; font.pixelSize: 12
+                }
+                Button { text: "Refresh add-ons"; onClicked: App.refreshAddons() }
+
+                SectionTitle { text: "VEHICLE MODEL" }
+                VehicleChooser { Layout.fillWidth: true }
+                Text {
+                    Layout.fillWidth: true
+                    text: App.motorcycle ? "General motorcycle training with two-wheel ABS and rider interlocks. Diagnostic addresses, codes and geometry annotations are illustrative training data."
+                        : App.manualTransmission ? "Manual gearbox and clutch training. Diagnostic systems and codes are illustrative training data."
+                        : "The original sedan, automatic transmission and existing diagnostic systems."
+                    wrapMode: Text.WordWrap; color: Theme.textDim; font.pixelSize: 12
+                }
+                Text {
+                    visible: App.vehicleProfile !== "sedan"
+                    Layout.fillWidth: true
+                    text: "This vehicle is supplied by an installed add-on. Its model and license are separate from the public application's built-in vehicle."
+                    wrapMode: Text.WordWrap; color: Theme.textDim; font.pixelSize: 11
+                }
                 // --- vehicle equipment ---
                 SectionTitle { text: "VEHICLE EQUIPMENT" }
                 Text {
                     Layout.fillWidth: true
-                    text: "Optional systems fitted to the car. Each one brings its own sensors, control unit functions, "
+                    text: "Optional systems fitted to this vehicle. Each one brings its own sensors, control unit functions, "
                           + "cluster lamps, fault targets and lessons. Applying a change builds a new vehicle: faults, "
                           + "fault memories and the trace start from scratch. A lesson fits what it needs by itself."
                     color: Theme.textDim

@@ -68,7 +68,7 @@ Item {
         objectName: "vehicleViewLoader"
         parent: expanded.visible ? expanded.contentItem : viewport
         anchors.fill: parent
-        source: root.threeDAvailable && root.show3D ? "Vehicle3D.qml" : "VehicleView.qml"
+        source: root.threeDAvailable && root.show3D ? "Vehicle3D.qml" : App.motorcycle ? "MotorcycleView.qml" : "VehicleView.qml"
     }
     Connections {
         target: view.item

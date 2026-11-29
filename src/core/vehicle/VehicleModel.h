@@ -1,5 +1,7 @@
 #pragma once
 
+#include "vehicle/VehicleConfig.h"
+
 #include <QtGlobal>
 
 #include <array>
@@ -28,6 +30,12 @@ struct DriverInputs
     bool seatBelt = false;      ///< driver's belt buckled
     double steering = 0.0;      ///< steering wheel angle in degrees, + = left (lock to lock +-540)
     int surface = 0;            ///< road: 0 dry, 1 wet, 2 snow, 3 ice
+    int manualGear = 0;         ///< -1 reverse (car only), 0 neutral, 1..6
+    double clutch = 1.0;        ///< 0 engaged, 1 lever/pedal fully pulled
+    double rearBrake = 0.0;     ///< motorcycle rear pedal 0..1; brakePedal is front lever
+    bool sideStand = true;      ///< motorcycle stand down
+    bool engineStop = false;    ///< motorcycle engine stop switch in STOP
+    bool tippedOver = false;    ///< motorcycle tilt sensor activated
 };
 
 /// The plant: a simple longitudinal model of a mid-size car with a 6-speed automatic.
@@ -38,6 +46,17 @@ struct DriverInputs
 class VehicleModel
 {
 public:
+    explicit VehicleModel(const VehicleConfig &config = {}) : m_config(config) {
+        if (m_config.motorcycle()) m_fuel = 12.0;
+    }
+    bool motorcycle() const { return m_config.motorcycle(); }
+    bool manual() const { return m_config.manual(); }
+    double tankLitres() const { return motorcycle() ? 15.0 : kTankLitres; }
+    double idleRpm() const { return motorcycle() ? 1300.0 : kIdleRpm; }
+    double redlineRpm() const { return motorcycle() ? 12000.0 : kRedlineDefault; }
+    static constexpr double kRedlineDefault = 6200.0;
+    bool starterAllowed = true; ///< ECM starter interlock
+    bool runAllowed = true;     ///< ECM engine stop / stand / tilt interlock
     static constexpr double kAmbientTemp = 20.0;
     static constexpr double kIdleRpm = 800.0;
     static constexpr int kGearCount = 6;
@@ -100,7 +119,7 @@ public:
     double wheelSpeedKph(int wheel) const;
     bool wheelLocked(int wheel) const { return m_locked[static_cast<size_t>(wheel)]; }
     double yawRate() const { return m_yawRate; }                    ///< deg/s, + = turning left
-    double roadWheelAngle() const { return m_steering / kSteeringRatio; } ///< deg
+    double roadWheelAngle() const { return m_steering / (motorcycle() ? 1.0 : kSteeringRatio); } ///< deg
     double steeringWheelAngle() const { return m_steering; }
     double mu() const { return m_mu; }
     /// Tyre pressure (gauge, bar) at the current tyre temperature; and the same at 20 degC.
@@ -133,6 +152,7 @@ public:
     quint64 misfires(int cylinder) const;
     /// What the engine draws at this speed and throttle: displacement x volumetric efficiency.
     static double expectedAirGps(double rpm, double throttle01);
+    double profileAirGps(double rpm, double throttle01) const { return expectedAirGps(rpm, throttle01) * (motorcycle() ? .325 : 1.0); }
     /// Gear the transmission is mechanically in: 0 = no drive, 1..6, -1 = reverse.
     int engagedGear() const { return m_gear; }
 
@@ -145,6 +165,7 @@ public:
     static double speedKphFor(double rpm, int gear);
 
 private:
+    VehicleConfig m_config;
     double m_speed = 0.0; ///< m/s, signed
     double m_rpm = 0.0;
     double m_torque = 0.0;

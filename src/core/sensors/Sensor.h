@@ -10,6 +10,7 @@
 namespace ecusim {
 
 class VehicleModel;
+struct DriverInputs;
 
 /// All fault kinds the simulator can inject. The first block applies to sensors,
 /// the second to other components (actuators, ECUs, the bus).
@@ -138,6 +139,9 @@ struct SensorSet
     // stability control (fitted only with Equipment::Esc)
     Sensor sas;                ///< steering angle sensor in the column (ABS/ESC)
     Sensor yaw;                ///< yaw rate sensor under the centre console (ABS/ESC)
+    Sensor stand, clutchSwitch, stopSwitch, tilt;
+    void fitProfile(bool motorcycle, bool manual);
+    void updateRider(const DriverInputs &driver, qint64 nowMs);
     void fitEsc(bool fitted);
     std::array<TpmsSensor, 4> tpms{{{0x1A2B3C11, 0x1A2B3C11, 0x1A2B3C11}, {0x1A2B3C22, 0x1A2B3C22, 0x1A2B3C22},
         {0x1A2B3C33, 0x1A2B3C33, 0x1A2B3C33}, {0x1A2B3C44, 0x1A2B3C44, 0x1A2B3C44}}}; ///< FL, FR, RL, RR

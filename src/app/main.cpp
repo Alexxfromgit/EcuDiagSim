@@ -12,6 +12,44 @@
 
 #ifdef ECUSIM_HAS_VEHICLE_3D
 #include <QtWebEngineQuick/qtwebenginequickglobal.h>
+#include <QtWebEngineQuick/QQuickWebEngineProfile>
+#include <QtWebEngineCore/QWebEngineUrlScheme>
+#include <QtWebEngineCore/QWebEngineUrlSchemeHandler>
+#include <QtWebEngineCore/QWebEngineUrlRequestJob>
+#include <QFile>
+#include <QPointer>
+
+class VehicleModelHandler final : public QWebEngineUrlSchemeHandler
+{
+public:
+    VehicleModelHandler(AppController *controller, QObject *parent)
+        : QWebEngineUrlSchemeHandler(parent), m_controller(controller) {}
+
+    void requestStarted(QWebEngineUrlRequestJob *job) override
+    {
+        const QUrl url = job->requestUrl();
+        const QUrl initiator = job->initiator();
+        const QString profile = m_controller ? m_controller->vehicleProfile() : QString();
+        if (!m_controller || profile.isEmpty() || url.host() != QLatin1String("vehicle")
+            || !ecusim::AddonRegistry::validId(profile) || url.path() != QLatin1Char('/') + profile + QStringLiteral(".glb")
+            || job->requestMethod() != QByteArray("GET")
+            || (!initiator.isEmpty() && initiator.scheme() != QLatin1String("qrc"))) {
+            job->fail(QWebEngineUrlRequestJob::RequestDenied);
+            return;
+        }
+        const QString path = m_controller->modelAssetFile(profile);
+        auto *file = new QFile(path, job);
+        if (path.isEmpty() || !file->open(QIODevice::ReadOnly) || file->size() > 150 * 1024 * 1024) {
+            job->fail(QWebEngineUrlRequestJob::UrlNotFound);
+            return;
+        }
+        job->setAdditionalResponseHeaders({{QByteArray("Access-Control-Allow-Origin"), QByteArray("*")},
+            {QByteArray("Cache-Control"), QByteArray("no-store")}});
+        job->reply(QByteArray("model/gltf-binary"), file);
+    }
+private:
+    QPointer<AppController> m_controller;
+};
 #endif
 
 #ifdef ECUSIM_HAS_VELOPACK
@@ -26,6 +64,11 @@ int main(int argc, char *argv[])
     Velopack::VelopackApp::Build().Run();
 #endif
 #ifdef ECUSIM_HAS_VEHICLE_3D
+    QWebEngineUrlScheme modelScheme(QByteArray("ecusim-model"));
+    modelScheme.setSyntax(QWebEngineUrlScheme::Syntax::Host);
+    modelScheme.setFlags(QWebEngineUrlScheme::SecureScheme | QWebEngineUrlScheme::CorsEnabled
+        | QWebEngineUrlScheme::FetchApiAllowed);
+    QWebEngineUrlScheme::registerScheme(modelScheme);
     QtWebEngineQuick::initialize();
 #endif
     QGuiApplication app(argc, argv);
@@ -61,7 +104,8 @@ int main(int argc, char *argv[])
         QStringLiteral("WxH"));
     const QCommandLineOption vehicle3DOpt(QStringLiteral("vehicle-3d"),
         QStringLiteral("Open the expanded 3D vehicle workspace (requires the 3D build option)."));
-    parser.addOptions({scenarioOpt, tabOpt, speedOpt, shotOpt, afterOpt, sizeOpt, settingsOpt, udsOpt, vehicle3DOpt});
+    const QCommandLineOption vehicleOpt(QStringLiteral("vehicle"), QStringLiteral("Built-in sedan or an installed add-on vehicle ID."), QStringLiteral("id"));
+    parser.addOptions({vehicleOpt, scenarioOpt, tabOpt, speedOpt, shotOpt, afterOpt, sizeOpt, settingsOpt, udsOpt, vehicle3DOpt});
     parser.process(app);
 
     QQmlApplicationEngine engine;
@@ -79,7 +123,14 @@ int main(int argc, char *argv[])
 
     QObject *root = engine.rootObjects().constFirst();
     auto *controller = engine.singletonInstance<AppController *>("EcuDiagSim", "App");
+#ifdef ECUSIM_HAS_VEHICLE_3D
     if (controller) {
+        auto *profile = QQuickWebEngineProfile::defaultProfile();
+        profile->installUrlSchemeHandler(QByteArray("ecusim-model"), new VehicleModelHandler(controller, profile));
+    }
+#endif
+    if (controller) {
+        if (parser.isSet(vehicleOpt)) controller->setVehicleProfile(parser.value(vehicleOpt));
         if (parser.isSet(speedOpt))
             controller->setSpeedFactor(parser.value(speedOpt).toDouble());
         if (parser.isSet(scenarioOpt)) {

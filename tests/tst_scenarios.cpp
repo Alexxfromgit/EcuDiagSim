@@ -114,21 +114,29 @@ void tst_Scenarios::wheelSpeedSensorChain()
 void tst_Scenarios::bundledScenarios_data()
 {
     QTest::addColumn<QString>("path");
+    QTest::addColumn<QString>("profile");
     const QDir dir(QStringLiteral(":/ecusim/scenarios"));
     const QStringList files = dir.entryList({QStringLiteral("*.json")}, QDir::Files, QDir::Name);
     QVERIFY(files.size() >= 4);
-    for (const QString &file : files)
-        QTest::newRow(qPrintable(file)) << dir.filePath(file);
+    for (const QString &file : files) {
+        QFile f(dir.filePath(file)); QVERIFY(f.open(QIODevice::ReadOnly));
+        auto profiles = QJsonDocument::fromJson(f.readAll()).object().value(QLatin1String("profiles")).toVariant().toStringList();
+        if (profiles.isEmpty()) profiles << QStringLiteral("sedan");
+        for (const auto &profile : profiles) QTest::newRow(qPrintable(file + u':' + profile)) << dir.filePath(file) << profile;
+    }
 }
 
 void tst_Scenarios::bundledScenarios()
 {
     QFETCH(QString, path);
+    QFETCH(QString, profile);
     // The lesson runs on a vehicle with the equipment it asks for, as in the app.
     QFile lessonFile(path);
     QVERIFY(lessonFile.open(QIODevice::ReadOnly));
-    const QJsonArray equipment = QJsonDocument::fromJson(lessonFile.readAll()).object().value(QLatin1String("equipment")).toArray();
-    const VehicleConfig config = VehicleConfig::fromJson(equipment);
+    const auto lessonObject = QJsonDocument::fromJson(lessonFile.readAll()).object();
+    const QJsonArray equipment = lessonObject.value(QLatin1String("equipment")).toArray();
+    VehicleConfig config = VehicleConfig::fromJson(equipment);
+    config.setProfile(VehicleConfig::profileFromId(profile));
     QCOMPARE(config.ids().size(), equipment.size()); // every listed item exists and is implemented
     Simulation sim(config);
     QString error;

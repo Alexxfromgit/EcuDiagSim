@@ -18,7 +18,7 @@ QByteArray hex(const char *text)
     return fromHex(QString::fromLatin1(text));
 }
 
-QVariantMap dtcRow(const DtcInfo &d, const QString &ecu, bool obd)
+QVariantMap dtcRow(const DtcInfo &d, const QString &ecu, bool obd, bool motorcycle = false)
 {
     const quint8 ftb = d.code & 0xFF;
     QVariantMap m;
@@ -28,6 +28,8 @@ QVariantMap dtcRow(const DtcInfo &d, const QString &ecu, bool obd)
     m[QStringLiteral("ftb")] = obd ? QString() : QStringLiteral("%1").arg(ftb, 2, 16, QLatin1Char('0')).toUpper();
     m[QStringLiteral("ftbText")] = obd ? QString() : failureTypeText(ftb);
     m[QStringLiteral("text")] = d.text.isEmpty() ? QStringLiteral("(unknown DTC)") : d.text;
+    if (motorcycle) m[QStringLiteral("text")] = m.value(QStringLiteral("text")).toString()
+        .replace(QLatin1String("Left front"), QLatin1String("Front")).replace(QLatin1String("Left rear"), QLatin1String("Rear"));
     m[QStringLiteral("status")] = d.status;
     m[QStringLiteral("statusHex")] = QStringLiteral("0x") + QStringLiteral("%1").arg(d.status, 2, 16, QLatin1Char('0')).toUpper();
     m[QStringLiteral("statusNames")] = dtcStatusNames(d.status);
@@ -83,6 +85,7 @@ QStringList ScannerViewModel::ecuNames() const
 void ScannerViewModel::setTarget(int target)
 {
     target = qBound(0, target, static_cast<int>(ecuNames().size()) - 1);
+    if (ecuNames().value(target).isEmpty()) return;
     if (target == m_target)
         return;
     m_target = target;
@@ -97,7 +100,7 @@ QVariantList ScannerViewModel::ioControls() const
     };
     switch (m_target) {
     case 2: return {item(0x3010, QStringLiteral("ABS warning lamp"))};
-    case 3: return {item(0x4010, QStringLiteral("Low beam")), item(0x4011, QStringLiteral("Door lock"))};
+    case 3: return m_app->motorcycle() ? QVariantList{item(0x4010, QStringLiteral("Headlamp"))} : QVariantList{item(0x4010, QStringLiteral("Low beam")), item(0x4011, QStringLiteral("Door lock"))};
     default: return {};
     }
 }
@@ -121,6 +124,7 @@ QVariantList ScannerViewModel::codings() const
         return {item(0x0100, QStringLiteral("Variant coding"),
             QStringLiteral("1 byte: bit0 passenger airbag fitted, bit1 seat belt reminder"), QStringLiteral("03"))};
     case 3: {
+        if (m_app->motorcycle()) return {};
         const bool tpms = m_app->sim().bcm().tpmsFitted();
         return {item(0x0100, QStringLiteral("Variant coding"),
             QStringLiteral("1 byte: bit0 lamp monitoring, bit1 auto-lock above 15 km/h, bit2 daytime running lights")
@@ -188,7 +192,7 @@ void ScannerViewModel::simulationReset()
     std::fill(std::begin(m_session), std::end(m_session), 1);
     std::fill(std::begin(m_unlocked), std::end(m_unlocked), false);
     std::fill(std::begin(m_lastRequestMs), std::end(m_lastRequestMs), 0);
-    if (m_target >= ecuNames().size())
+    if (m_target >= ecuNames().size() || ecuNames().value(m_target).isEmpty())
         m_target = 0; // the new vehicle has fewer control units
     m_background = false;
     setDtcs({}, {});
@@ -353,10 +357,10 @@ void ScannerViewModel::obdLiveData()
 void ScannerViewModel::obdReadCodes()
 {
     const Rows rows = std::make_shared<QVariantList>();
-    send(DiagId::Functional, hex("03"), [rows](const DiagResult &r) {
+    send(DiagId::Functional, hex("03"), [this, rows](const DiagResult &r) {
         for (const DiagResponse &rsp : r.responses)
             for (const DtcInfo &d : parseObdDtcList(rsp.data))
-                rows->append(dtcRow(d, rsp.ecu, true));
+                rows->append(dtcRow(d, rsp.ecu, true, m_app->motorcycle()));
     });
     send(DiagId::Functional, hex("07"), [this, rows](const DiagResult &r) {
         for (const DiagResponse &rsp : r.responses) {
@@ -373,7 +377,7 @@ void ScannerViewModel::obdReadCodes()
                     }
                 }
                 if (!known)
-                    rows->append(dtcRow(d, rsp.ecu, true));
+                    rows->append(dtcRow(d, rsp.ecu, true, m_app->motorcycle()));
             }
         }
         setDtcs(QStringLiteral("OBD-II: stored (Mode 03) and pending (Mode 07) codes"), *rows);
@@ -488,7 +492,7 @@ void ScannerViewModel::udsReadDtcs(int statusMask)
         QVariantList rows;
         if (const DiagResponse *rsp = r.positive())
             for (const DtcInfo &d : parseUdsDtcList(rsp->data))
-                rows.append(dtcRow(d, ecu, false));
+                rows.append(dtcRow(d, ecu, false, m_app->motorcycle()));
         setDtcs(QStringLiteral("%1: DTCs matching status mask 0x%2 (UDS 19 02)")
                     .arg(ecu)
                     .arg(statusMask, 2, 16, QLatin1Char('0')),
@@ -503,7 +507,7 @@ void ScannerViewModel::udsSupportedDtcs()
         QVariantList rows;
         if (const DiagResponse *rsp = r.positive())
             for (const DtcInfo &d : parseUdsDtcList(rsp->data))
-                rows.append(dtcRow(d, ecu, false));
+                rows.append(dtcRow(d, ecu, false, m_app->motorcycle()));
         setDtcs(QStringLiteral("%1: all supported DTCs (UDS 19 0A)").arg(ecu), rows);
     });
 }
@@ -557,7 +561,11 @@ void ScannerViewModel::udsIdentification()
 void ScannerViewModel::udsLiveData()
 {
     QByteArray request = hex("22");
-    for (quint16 did : liveDids(m_target)) {
+    auto dids = liveDids(m_target);
+    if (m_app->manualTransmission() && m_target == 0) dids << 0x1020 << 0x1021;
+    if (m_app->motorcycle() && m_target == 0) dids << 0x1022 << 0x1023 << 0x1024 << 0x1025;
+    if (m_app->motorcycle() && m_target == 2) { dids.removeAll(0x3002); dids.removeAll(0x3004); }
+    for (quint16 did : dids) {
         request.append(static_cast<char>(did >> 8));
         request.append(static_cast<char>(did & 0xFF));
     }

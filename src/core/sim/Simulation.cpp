@@ -7,17 +7,19 @@
 namespace ecusim {
 
 Simulation::Simulation(const VehicleConfig &config)
-    : m_config(config)
+    : m_config(config), m_vehicle(config)
 {
     if (!m_dbc.loadFile(QStringLiteral(":/ecusim/dbc/vehicle.dbc")))
         m_error = QStringLiteral("CAN database: ") + m_dbc.errorString();
 
     m_sensors.fitEngineObd(m_config.has(Equipment::EngineObd));
     m_sensors.fitEsc(m_config.has(Equipment::Esc));
+    m_sensors.fitProfile(m_config.motorcycle(), m_config.manual());
+    if (m_config.manual()) m_driver.selector = Selector::N;
     m_ctx = std::make_unique<SimContext>(SimContext{m_bus, m_dbc, m_vehicle, m_driver, m_sensors, m_config});
     m_abs = std::make_unique<AbsEcu>(*m_ctx);
     m_ecm = std::make_unique<Ecm>(*m_ctx);
-    m_tcm = std::make_unique<Tcm>(*m_ctx);
+    if (!m_config.manual()) m_tcm = std::make_unique<Tcm>(*m_ctx);
     m_bcm = std::make_unique<Bcm>(*m_ctx);
     m_ipc = std::make_unique<Ipc>(*m_ctx);
     if (m_config.has(Equipment::Srs))
@@ -57,7 +59,9 @@ Simulation::~Simulation() = default;
 QList<Ecu *> Simulation::ecus() const
 {
     // Diagnosable units in address order, the cluster last.
-    QList<Ecu *> list{m_ecm.get(), m_tcm.get(), m_abs.get(), m_bcm.get()};
+    QList<Ecu *> list{m_ecm.get()};
+    if (m_tcm) list.append(m_tcm.get());
+    list << m_abs.get() << m_bcm.get();
     if (m_srs)
         list.append(m_srs.get());
     list.append(m_ipc.get());
@@ -97,6 +101,7 @@ void Simulation::step()
 
     m_vehicle.step(static_cast<double>(kStepUs) / 1e6, m_driver);
     m_sensors.update(m_vehicle, ms);
+    m_sensors.updateRider(m_driver, ms);
     for (Ecu *e : ecus())
         e->tick(ms);
     m_tester->tick(ms);
@@ -188,6 +193,11 @@ void Simulation::buildFaultTargets()
         {FaultType::FrozenCounter, FaultType::BadChecksum}, QStringLiteral("E2E")});
     m_targets.append({QStringLiteral("can_bus"), QStringLiteral("CAN bus wiring"), QString(),
         FaultTarget::Kind::Network, {}, {FaultType::BusShort}, QStringLiteral("CAN")});
+    if (m_config.motorcycle()) {
+        m_targets.removeIf([](const FaultTarget &t) { return t.id == QLatin1String("park_brake_switch"); });
+        for (auto &t : m_targets)
+            if (t.id == QLatin1String("bulb_low_left")) t.name = QStringLiteral("Headlamp circuit");
+    }
 }
 
 const FaultTarget *Simulation::faultTarget(const QString &id) const
@@ -227,8 +237,9 @@ void Simulation::applyFault(const QString &id, const Fault &fault)
         m_vehicle.beltSwitchOpen = on;
     } else if (id == QLatin1String("tyres")) {
         if (on) {
-            const int wheel = std::clamp(fault.hasP1 ? static_cast<int>(fault.p1) : 1, 1, 4);
-            m_vehicle.tyreLeakBarPerS[static_cast<size_t>(wheel - 1)] = 0.01; // 0.6 bar a minute
+            const int wheel = std::clamp(fault.hasP1 ? static_cast<int>(fault.p1) : 1, 1, m_config.motorcycle() ? 2 : 4);
+            const int channel = m_config.motorcycle() ? (wheel - 1) * 2 : wheel - 1;
+            m_vehicle.tyreLeakBarPerS[static_cast<size_t>(channel)] = 0.01; // 0.6 bar a minute
         } else {
             // Repaired and inflated to the placard again.
             m_vehicle.tyreLeakBarPerS = {};

@@ -65,3 +65,14 @@ above is a reference, not a substitute for fulfilling that requirement. See
 Protocol behaviour follows publicly documented descriptions of ISO 15765-2, ISO 14229-1, SAE J1979 and
 SAE J2012. No text from these standards is reproduced. DTC descriptions are short paraphrases of the
 generic SAE J2012 code meanings.
+
+## Separately installed vehicle add-ons
+
+The Honda Civic Type R and Honda CBR650R models are private add-on payloads and are not included
+in this repository, the application resources, or release packages. Their source license metadata,
+attribution and setup are documented in `docs/lessons/vehicle-profiles.md`. The supplied CBR650R
+by VTX is CC BY-NC-SA 4.0; the supplied Civic by geyges lists Sketchfab Standard licensing.
+These licenses are separate from the application code's MIT license.
+Private add-on installers retain the original model license and attribution files. The public
+application contains the generic registry, built-in simulation systems and installer tooling;
+it does not contain credentials for the private asset repository. See `docs/addons.md`.

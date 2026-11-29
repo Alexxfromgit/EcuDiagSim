@@ -40,6 +40,11 @@ bool ScenarioRunner::loadJson(const QByteArray &json, QString *error)
     }
     stop();
     const QJsonObject root = doc.object();
+    const auto profiles = root.value(QLatin1String("profiles")).toArray();
+    if (!profiles.isEmpty() && !profiles.contains(m_sim.config().profileId())) {
+        if (error) *error = QStringLiteral("Lesson is incompatible with this vehicle profile");
+        return false;
+    }
     m_name = root.value(QLatin1String("name")).toString(QStringLiteral("Unnamed scenario"));
     m_description = root.value(QLatin1String("description")).toString();
     m_steps = root.value(QLatin1String("steps")).toArray();
@@ -180,6 +185,22 @@ void ScenarioRunner::execute(const QJsonObject &step)
             driver.selector = static_cast<Selector>(index);
             act(QStringLiteral("Selector %1").arg(value.toString().toUpper()));
         }
+    } else if (action == QLatin1String("manualGear")) {
+        const int gear = value.toInt();
+        if (!m_sim.config().manual() || driver.clutch < .8 || gear < (m_sim.config().motorcycle() ? 0 : -1) || gear > 6
+            || ((gear < 0 || driver.manualGear < 0) && m_sim.vehicle().speedKph() > 1)) {
+            fail(QStringLiteral("Manual shift requires a valid gear, clutch pulled, and standstill for reverse"));
+        } else {
+            driver.manualGear = gear;
+            driver.selector = gear < 0 ? Selector::R : gear > 0 ? Selector::D : Selector::N;
+            act(QStringLiteral("Manual gear %1").arg(gear));
+        }
+    } else if (action == QLatin1String("clutch")) {
+        driver.clutch = std::clamp(value.toDouble() / 100.0, 0.0, 1.0);
+        act(QStringLiteral("Clutch pulled %1 %").arg(value.toDouble()));
+    } else if (action == QLatin1String("rearBrake")) {
+        driver.rearBrake = std::clamp(value.toDouble() / 100.0, 0.0, 1.0);
+        act(QStringLiteral("Rear brake %1 %").arg(value.toDouble()));
     } else if (action == QLatin1String("throttle")) {
         driver.throttlePedal = value.toDouble() / 100.0;
         act(QStringLiteral("Accelerator pedal %1 %").arg(value.toDouble()));
@@ -239,6 +260,9 @@ void ScenarioRunner::execute(const QJsonObject &step)
         }
         else if (name == QLatin1String("hazard"))
             driver.hazard = on;
+        else if (name == QLatin1String("sideStand")) driver.sideStand = on;
+        else if (name == QLatin1String("engineStop")) driver.engineStop = on;
+        else if (name == QLatin1String("tippedOver")) driver.tippedOver = on;
         else if (name == QLatin1String("seatBelt"))
             driver.seatBelt = on;
         else if (name == QLatin1String("doorLock"))

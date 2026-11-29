@@ -11,6 +11,8 @@ ecusim_add_test(tst_dtcmanager)
 ecusim_add_test(tst_uds)
 ecusim_add_test(tst_obd)
 ecusim_add_test(tst_vehicle)
+ecusim_add_test(tst_vehicle_profiles)
+ecusim_add_test(tst_addons)
 ecusim_add_test(tst_trace)
 ecusim_add_test(tst_scenarios)
 

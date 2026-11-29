@@ -1,6 +1,7 @@
 // Native QML regression checks. The original 2D view is real; the 3D renderer is a
 // test double so lifecycle/navigation checks run on CI without WebEngine or a GPU.
 #include "AppController.h"
+#include "AddonTestUtil.h"
 
 #include <QDir>
 #include <QFile>
@@ -33,6 +34,8 @@ void tst_VehicleWorkspace::diagramAndLifecycle()
     QCoreApplication::setApplicationName(QStringLiteral("tst_vehicle_workspace"));
     QSettings::setDefaultFormat(QSettings::IniFormat);
     QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, settings.path());
+    qputenv("ECUSIM_ADDONS_DIR", settings.filePath(QStringLiteral("addons")).toUtf8());
+    writeProfileAddonFixtures(settings.filePath(QStringLiteral("addons")));
     QQuickStyle::setStyle(QStringLiteral("Fusion"));
     AppController app;
     app.setRunning(false);
@@ -142,7 +145,13 @@ void tst_VehicleWorkspace::diagramAndLifecycle()
     QTRY_COMPARE(targets.count(), picked + 1);
     QCOMPARE(app.simTime(), clock); QCOMPARE(app.vehicle(), state);
     app.setEquipment({});
+    app.setVehicleProfile(QStringLiteral("cbr650r"));
+    QTRY_VERIFY(view() && view()->property("title").toString() == QLatin1String("Motorcycle"));
+    app.setVehicleProfile(QStringLiteral("civic"));
+    QTRY_VERIFY(view() && view()->property("title").toString() == QLatin1String("Vehicle"));
+    app.setVehicleProfile(QStringLiteral("sedan"));
 }
+
 
 QTEST_MAIN(tst_VehicleWorkspace)
 #include "tst_vehicle_workspace.moc"

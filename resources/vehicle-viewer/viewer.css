@@ -101,3 +101,6 @@ dd { font: 12px ui-monospace, "SFMono-Regular", Consolas, monospace; color: #e3f
     .flow-state { top: 12px; right: 12px; font-size: 9px; }
     .equipment-strip { margin-top: 7px; }
 }
+
+.asset-status { position: absolute; bottom: 84px; left: 16px; right: 16px; color: #a5b8cb; font-size: 11px; pointer-events: none; }
+#model-loading { position: absolute; z-index: 4; inset: 42% 15% auto; padding: 20px; background: #142430; border: 1px solid #2c6979; border-radius: 6px; text-align: center; line-height: 1.6; pointer-events: none; }

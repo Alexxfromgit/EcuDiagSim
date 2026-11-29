@@ -1,4 +1,5 @@
 qt_add_library(ecusim_core STATIC
+    addons/AddonRegistry.h addons/AddonRegistry.cpp
     can/VirtualCanBus.h can/VirtualCanBus.cpp
     dbc/DbcDatabase.h dbc/DbcDatabase.cpp
     vehicle/VehicleConfig.h vehicle/VehicleConfig.cpp

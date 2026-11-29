@@ -1,10 +1,13 @@
 // View models behind the QML UI, driven headless: AppController, ScannerViewModel, TraceModel.
 #include "AppController.h"
+#include "AddonTestUtil.h"
+#include <QScopeGuard>
 #include "WindowGeometry.h"
 
 #include <QAbstractItemModelTester>
 #include <QCryptographicHash>
 #include <QFile>
+#include <QDir>
 #include <QFileInfo>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -52,6 +55,10 @@ class tst_App : public QObject
 private slots:
     void initTestCase();
     void opensPaused();
+    void profileSelectionAndPersistence();
+    void addonsGateVehiclesAndRemovalRestoresTheSedan();
+    void localAssetReadsAreBoundToTheSelectedProfile();
+    void defaultLocalAssetsWorkWithoutBuildConfiguration();
     void settingsArePersisted();
     void equipmentCatalogAndChoice();
     void vehicleViewerEquipmentSnapshots();
@@ -82,6 +89,106 @@ void tst_App::initTestCase()
     QSettings::setDefaultFormat(QSettings::IniFormat);
     QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, dir.path());
     QSettings().clear();
+    const QString addons = dir.filePath(QStringLiteral("addons"));
+    qputenv("ECUSIM_ADDONS_DIR", addons.toUtf8());
+    writeProfileAddonFixtures(addons);
+}
+
+void tst_App::localAssetReadsAreBoundToTheSelectedProfile()
+{
+    QTemporaryDir directory;
+    QVERIFY(directory.isValid());
+    const auto previous = qgetenv("ECUSIM_ADDONS_DIR");
+    const auto restore = qScopeGuard([&] { qputenv("ECUSIM_ADDONS_DIR", previous); });
+    qputenv("ECUSIM_ADDONS_DIR", directory.path().toUtf8());
+    const QByteArray bytes = QByteArray("glTF") + QByteArray(1024 * 1024 + 100, 'x');
+    const QString installed = writeAddonFixture(directory.path(), QStringLiteral("large-car"), QStringLiteral("civic"), QStringLiteral("manual-car"), bytes);
+    AppController app;
+    app.setVehicleProfile(QStringLiteral("civic"));
+    QCOMPARE(app.modelAssetSize(), qint64(bytes.size()));
+    QCOMPARE(app.modelAssetFile(QStringLiteral("civic")), QDir(installed).filePath(QStringLiteral("model.glb")));
+    QVERIFY(app.modelAssetFile(QStringLiteral("cbr650r")).isEmpty());
+    QCOMPARE(QByteArray::fromBase64(app.modelAssetChunk(QStringLiteral("civic"), 0).toLatin1()), bytes.left(1024 * 1024));
+    QCOMPARE(QByteArray::fromBase64(app.modelAssetChunk(QStringLiteral("civic"), 1024 * 1024).toLatin1()), bytes.mid(1024 * 1024));
+    QVERIFY(app.modelAssetChunk(QStringLiteral("cbr650r"), 0).isEmpty());
+    QVERIFY(app.modelAssetChunk(QStringLiteral("civic"), -1).isEmpty());
+    app.setVehicleProfile(QStringLiteral("sedan"));
+    QVERIFY(app.modelAssetChunk(QStringLiteral("civic"), 0).isEmpty());
+}
+
+void tst_App::defaultLocalAssetsWorkWithoutBuildConfiguration()
+{
+    // Installed packages work without an asset CMake option or checkout-relative build files.
+    const QByteArray bytes = addonTestGlb();
+    AppController app;
+    for (const auto &profile : {QStringLiteral("civic"), QStringLiteral("cbr650r")}) {
+        app.setVehicleProfile(profile);
+        QCOMPARE(app.modelAssetName(), QStringLiteral("model.glb"));
+        QCOMPARE(app.modelAssetSize(), qint64(bytes.size()));
+        QCOMPARE(QByteArray::fromBase64(app.modelAssetChunk(profile, 0).toLatin1()), bytes);
+    }
+    app.setVehicleProfile(QStringLiteral("sedan"));
+}
+
+void tst_App::profileSelectionAndPersistence()
+{
+    AppController app;
+    QCOMPARE(app.vehicleProfile(), QStringLiteral("sedan"));
+    app.setEquipment({QStringLiteral("srs"), QStringLiteral("tpms")});
+    app.setIgnition(1); app.step(2000);
+    app.injectFault(QStringLiteral("ect"), QStringLiteral("open"), {}, {});
+    app.scanner()->setTarget(1);
+    app.setVehicleProfile(QStringLiteral("civic"));
+    QVERIFY(app.manualTransmission()); QVERIFY(!app.motorcycle());
+    QCOMPARE(app.simTime(), 0.0); QVERIFY(!app.running());
+    QVERIFY(app.activeFaults().isEmpty()); QCOMPARE(app.scanner()->target(), 0);
+    QVERIFY(!app.sim().ecu(QStringLiteral("TCM")));
+    app.setManualGear(1); QCOMPARE(app.manualGear(), 1);
+    app.setClutch(0); app.setManualGear(2); QCOMPARE(app.manualGear(), 1);
+    app.setVehicleProfile(QStringLiteral("cbr650r"));
+    QVERIFY(app.motorcycle());
+    app.setEquipment({QStringLiteral("srs"), QStringLiteral("esc"), QStringLiteral("tpms"), QStringLiteral("engine_obd")});
+    QCOMPARE(app.equipment(), QStringList{QStringLiteral("engine_obd")});
+    QCOMPARE(app.cluster().value(QStringLiteral("tankLitres")).toDouble(), 15.0);
+    for (const auto &lesson : app.scenarios()) QVERIFY(lesson.toMap().value(QStringLiteral("profiles")).toStringList().contains(QStringLiteral("cbr650r")));
+    const auto ids = app.sensorIds();
+    QVERIFY(ids.contains(QStringLiteral("side_stand")) && ids.contains(QStringLiteral("wss_rl")));
+    QVERIFY(!ids.contains(QStringLiteral("wss_fr")) && !ids.contains(QStringLiteral("tft")));
+    AppController restored;
+    QCOMPARE(restored.vehicleProfile(), QStringLiteral("cbr650r"));
+    QCOMPARE(restored.equipment(), app.equipment());
+    app.setVehicleProfile(QStringLiteral("sedan"));
+    QCOMPARE(app.equipment(), QStringList({QStringLiteral("tpms"), QStringLiteral("srs")}));
+    app.setEquipment({});
+}
+
+void tst_App::addonsGateVehiclesAndRemovalRestoresTheSedan()
+{
+    QTemporaryDir root;
+    const auto previous = qgetenv("ECUSIM_ADDONS_DIR");
+    qputenv("ECUSIM_ADDONS_DIR", root.path().toUtf8());
+    {
+        AppController app;
+        QCOMPARE(app.vehicleCatalog().size(), 1);
+        QCOMPARE(app.installedAddonCount(), 0);
+        app.setVehicleProfile(QStringLiteral("civic"));
+        QCOMPARE(app.vehicleProfile(), QStringLiteral("sedan"));
+        writeAddonFixture(root.path(), QStringLiteral("independent-car"), QStringLiteral("custom-road-car"), QStringLiteral("manual-car"));
+        app.refreshAddons();
+        QCOMPARE(app.installedAddonCount(), 1);
+        QCOMPARE(app.vehicleCatalog().size(), 2);
+        app.setVehicleProfile(QStringLiteral("custom-road-car"));
+        QVERIFY(app.manualTransmission()); QVERIFY(!app.motorcycle());
+        QCOMPARE(app.vehicle().value(QStringLiteral("profile")).toString(), QStringLiteral("civic"));
+        QVERIFY(app.modelAssetSize() > 0);
+        app.setRunning(true);
+        QVERIFY(app.removeAddon(QStringLiteral("independent-car")));
+        QCOMPARE(app.vehicleProfile(), QStringLiteral("sedan"));
+        QVERIFY(!app.manualTransmission()); QVERIFY(!app.running());
+        QCOMPARE(app.installedAddonCount(), 0);
+        QCOMPARE(app.vehicleCatalog().size(), 1);
+    }
+    qputenv("ECUSIM_ADDONS_DIR", previous);
 }
 
 // Opening the app must not start the clock: nothing on the bus until the user presses Run.
@@ -380,7 +487,10 @@ void tst_App::legacyBehaviorSnapshots()
         QVariantMap vehicle = app.vehicle();
         for (const QString &key : {QStringLiteral("wheelLocked"), QStringLiteral("seatBelt"), QStringLiteral("steering"),
                  QStringLiteral("braking"), QStringLiteral("reversing"), QStringLiteral("transmittedFrames"),
-                 QStringLiteral("doorsLocked"), QStringLiteral("componentCircuits")})
+                 QStringLiteral("doorsLocked"), QStringLiteral("componentCircuits"),
+                 QStringLiteral("profile"), QStringLiteral("name"), QStringLiteral("manual"), QStringLiteral("motorcycle"),
+                 QStringLiteral("manualGear"), QStringLiteral("clutch"), QStringLiteral("sideStand"), QStringLiteral("engineStop"),
+                 QStringLiteral("tippedOver"), QStringLiteral("starterAllowed"), QStringLiteral("runAllowed"), QStringLiteral("rearBrake")})
             vehicle.remove(key); // additive 3D metadata; retain every original field, including locked
         QJsonArray trace;
         QList<int> roles = app.trace()->roleNames().keys(); std::sort(roles.begin(), roles.end());

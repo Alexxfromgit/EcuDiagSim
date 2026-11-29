@@ -36,10 +36,10 @@ Panel {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 value: root.c.rpm
-                maximum: 7000
-                majorStep: 1000
+                maximum: App.motorcycle ? 14000 : 7000
+                majorStep: App.motorcycle ? 2000 : 1000
                 labelDivisor: 1000
-                redFrom: 6200
+                redFrom: App.motorcycle ? 12000 : 6200
                 unit: "rpm"
                 caption: "×1000 rpm"
                 lit: root.c.powered
@@ -186,12 +186,14 @@ Panel {
                 { key: "tpms", label: "TPMS", fitted: "tpms",
                   tip: "Tyre pressure: steady = a tyre 25 % below the placard; flashing for a minute, then steady = system fault (BCM_Tpms.TpmsLampReq)" },
                 { key: "transFault", label: "TRANS", tip: "Transmission limp mode (TCM_Status.LimpMode, or TCM silent)" },
-                { key: "lowFuel", label: "FUEL", tip: "Low fuel: below 7 l, or no valid level from the fuel sender (ECM_Fuel)" },
+                { key: "lowFuel", label: "FUEL", tip: "Low fuel reserve, or no valid level from the fuel sender (ECM_Fuel)" },
                 { key: "lampFault", label: "BULB", tip: "Exterior lamp failure (BCM_Status.LampFault)" },
                 { key: "lowBeam", label: "LOW", tone: Theme.ok, tip: "Low beam (BCM_Status.Headlamps)" },
                 { key: "highBeam", label: "HIGH", tone: Theme.accent, tip: "High beam (BCM_Status.HighBeam)" }
             ]
-            readonly property var shown: telltales.filter(lamp => !lamp.fitted || App.fitted.indexOf(lamp.fitted) >= 0)
+            readonly property var shown: telltales.filter(lamp => (!lamp.fitted || App.fitted.indexOf(lamp.fitted) >= 0)
+                && !(App.motorcycle && ["parkBrake", "doorAjar", "tcs"].indexOf(lamp.key) >= 0)
+                && !(App.manualTransmission && lamp.key === "transFault"))
             readonly property real area: Math.max(minCell, width - 2 * (turnLeft.width + 8))
             readonly property int maxColumns: Math.max(1, Math.floor((area + gap) / (minCell + gap)))
             readonly property int rows: Math.max(1, Math.ceil(shown.length / maxColumns))

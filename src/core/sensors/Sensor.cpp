@@ -242,6 +242,39 @@ void SensorSet::fitEsc(bool fitted)
     }
 }
 
+void SensorSet::fitProfile(bool motorcycle, bool manual)
+{
+    const auto change = [](Sensor &sensor, bool fitted, const QString &name = {}) {
+        auto c = sensor.config(); c.fitted = fitted;
+        if (!name.isEmpty()) c.name = c.shortName = name;
+        sensor = Sensor(c);
+    };
+    change(tft, !manual);
+    if (!motorcycle) return;
+    change(wss[0], true, QStringLiteral("Front wheel speed sensor"));
+    change(wss[2], true, QStringLiteral("Rear wheel speed sensor"));
+    change(wss[1], false); change(wss[3], false);
+    auto fuel = fls.config(); fuel.physMax = 15; fls = Sensor(fuel);
+    auto crank = ckp.config(); crank.physMax = 15000; ckp = Sensor(crank);
+    stand = Sensor({QStringLiteral("side_stand"), QStringLiteral("Side stand switch"), {}, QStringLiteral("ECM"),
+        0, 1, .5, 4.5, 5, false, QStringLiteral("Stand down"), QStringLiteral("STAND")});
+    clutchSwitch = Sensor({QStringLiteral("clutch_switch"), QStringLiteral("Clutch lever switch"), {}, QStringLiteral("ECM"),
+        0, 1, .5, 4.5, 5, false, QStringLiteral("Clutch pulled"), QStringLiteral("CLUTCH")});
+    stopSwitch = Sensor({QStringLiteral("engine_stop"), QStringLiteral("Engine stop switch"), {}, QStringLiteral("ECM"),
+        0, 1, .5, 4.5, 5, false, QStringLiteral("Engine stop"), QStringLiteral("STOP")});
+    tilt = Sensor({QStringLiteral("tilt"), QStringLiteral("Tip-over sensor"), {}, QStringLiteral("ECM"),
+        0, 1, .5, 4.5, 5, false, QStringLiteral("Tipped over"), QStringLiteral("TILT")});
+}
+
+void SensorSet::updateRider(const DriverInputs &driver, qint64 nowMs)
+{
+    if (wss[1].config().fitted) return;
+    stand.update(driver.sideStand ? 1 : 0, nowMs);
+    clutchSwitch.update(driver.clutch > .8 ? 1 : 0, nowMs);
+    stopSwitch.update(driver.engineStop ? 1 : 0, nowMs);
+    tilt.update(driver.tippedOver ? 1 : 0, nowMs);
+}
+
 void SensorSet::fitEngineObd(bool fitted)
 {
     for (Sensor *s : {&maf, &o2}) {
@@ -260,6 +293,8 @@ QList<Sensor *> SensorSet::all()
     if (sas.config().fitted)
         list << &sas << &yaw;
     list << &eop << &fls << &tft;
+    if (!wss[1].config().fitted) list << &stand << &clutchSwitch << &stopSwitch << &tilt;
+    list.removeIf([](Sensor *s) { return !s->config().fitted; });
     return list;
 }
 

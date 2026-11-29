@@ -1,5 +1,6 @@
 import * as THREE from "./vendor/three.module.min.js";
 import { OrbitControls } from "./vendor/OrbitControls.js";
+import { createProfileVehicle, disposeObject } from "./profile-model.js";
 import { createVehicle } from "./vehicle-model.js";
 import { createVehicleNetwork } from "./vehicle-network.js";
 import { targetsFromSnapshot, visibleTargets, shouldAnimateFlow, systemColors, SelectionGesture } from "./vehicle-state.js";
@@ -70,7 +71,8 @@ class VehicleViewer {
         const contact = new THREE.Mesh(new THREE.PlaneGeometry(2.9, 5.9), new THREE.MeshBasicMaterial({ map: this.contactShadowTexture(),
             transparent: true, depthWrite: false, toneMapped: false, fog: false }));
         contact.rotation.x = -Math.PI / 2; contact.position.y = .004; contact.renderOrder = -1;
-        this.scene.add(contact);
+        this.scene.add(contact); this.contact = contact;
+        this.profileFill = new THREE.HemisphereLight(0xdde8f3, 0x52585d, 0); this.scene.add(this.profileFill);
         const grid = new THREE.GridHelper(12, 24, 0x234e61, 0x163143);
         grid.material.transparent = true; grid.material.opacity = .28;
         this.scene.add(grid);
@@ -191,7 +193,7 @@ class VehicleViewer {
             this.grid.visible = this.diagnosticMode;
             byId("diagnostic").setAttribute("aria-pressed", String(this.diagnosticMode));
             byId("exterior").setAttribute("aria-pressed", String(!this.diagnosticMode));
-            byId("scene-caption").textContent = this.diagnosticMode ? "Sensor circuits · live CAN activity" : "Modern executive sedan";
+            byId("scene-caption").textContent = this.diagnosticMode ? "Sensor circuits · live CAN activity" : (this.snapshot.model?.name ?? "Modern executive sedan");
             this.filter();
             this.syncNetwork();
             this.invalidate();
@@ -222,7 +224,8 @@ class VehicleViewer {
     // Distance at which the whole car fills the panel with a margin, for any aspect ratio.
     fitDistance(direction) {
         const corners = [];
-        for (const x of [-.96, .96]) for (const y of [0, 1.42]) for (const z of [-2.5, 2.5]) corners.push(new THREE.Vector3(x, y, z));
+        const [halfWidth, height, halfLength] = this.vehicle.bounds ?? [.96, 1.42, 2.5];
+        for (const x of [-halfWidth, halfWidth]) for (const y of [0, height]) for (const z of [-halfLength, halfLength]) corners.push(new THREE.Vector3(x, y, z));
         const camera = this.camera.clone(), target = this.controls.target, point = new THREE.Vector3();
         let distance = 7;
         for (let i = 0; i < 5; i++) {
@@ -254,7 +257,34 @@ class VehicleViewer {
     }
 
     setState(snapshot) {
+        const profile = snapshot.vehicle?.profile ?? "sedan";
+        const identity = snapshot.model?.id ?? profile;
+        const profileChanged = identity !== (this.snapshot.model?.id ?? this.snapshot.vehicle?.profile ?? "sedan");
         this.snapshot = snapshot;
+        if (profileChanged) {
+            this.modelGeneration = (this.modelGeneration ?? 0) + 1;
+            this.modelKey = "";
+            this.scene.remove(this.vehicle.root); disposeObject(this.vehicle.root);
+            this.vehicle = identity === "sedan" ? createVehicle() : createProfileVehicle(profile);
+            this.scene.add(this.vehicle.root); this.vehicle.diagnostic(this.diagnosticMode);
+            this.selectedId = "";
+            this.contact.scale.set(profile === "cbr650r" ? .35 : 1, profile === "cbr650r" ? .42 : 1, 1);
+            this.profileFill.intensity = profile === "cbr650r" ? 1.4 : 0;
+            this.cameraPreset("perspective");
+        }
+        const modelKey = [identity, profile, snapshot.model?.size ?? 0, snapshot.model?.revision ?? 0].join(":");
+        if (identity !== "sedan" && modelKey !== this.modelKey) {
+            this.modelKey = modelKey;
+            this.loadLocalModel(snapshot.model);
+        }
+        if (identity === "sedan") {
+            byId("asset-status").textContent = "";
+            byId("model-loading").hidden = true;
+        }
+        byId("vehicle-name").textContent = snapshot.model?.name ?? "EXECUTIVE SEDAN";
+        const credit = this.vehicle.credit ?? { text: "Sedan: Fishboe · adapted · CC BY 4.0", detail: "Gourami - Luxury Saloon by Fishboe/ministephen, via sevnworks. CC BY 4.0. See licenses/sedan." };
+        byId("asset-credit").textContent = credit.text; byId("asset-credit").title = credit.detail;
+        if (profileChanged) byId("scene-caption").textContent = this.diagnosticMode ? "Sensor circuits · live CAN activity" : snapshot.model?.name ?? "Modern executive sedan";
         this.targets = targetsFromSnapshot(snapshot);
         this.vehicle.applyState(snapshot);
         // Dry, wet, snow and ice read from the floor's colour and sheen.
@@ -262,7 +292,8 @@ class VehicleViewer {
         this.floor.material.color.set(surface[0]);
         this.floor.material.roughness = surface[1];
         const v = snapshot.vehicle ?? {};
-        byId("vehicle-telemetry").textContent = `${Number(v.speed ?? 0).toFixed(0)} km/h · ${Number(v.rpm ?? 0).toFixed(0)} rpm · ${["P", "R", "N", "D"][v.selector ?? 0]} · Fuel ${Number(v.fuel ?? 0).toFixed(0)} L · ${v.parkBrake ? "Parking brake on" : "Parking brake off"} · ${["Dry", "Wet", "Snow", "Ice"][v.surface ?? 0]}`;
+        const gear = v.manual ? (v.manualGear < 0 ? "R" : v.manualGear === 0 ? "N" : v.manualGear) : ["P", "R", "N", "D"][v.selector ?? 0];
+        byId("vehicle-telemetry").textContent = `${Number(v.speed ?? 0).toFixed(0)} km/h · ${Number(v.rpm ?? 0).toFixed(0)} rpm · ${gear} · Fuel ${Number(v.fuel ?? 0).toFixed(0)} L · ${v.motorcycle ? (v.runAllowed ? "Run permitted" : "Engine inhibited") : v.manual ? "Clutch " + (v.clutch ?? 0).toFixed(0) + "%" : v.parkBrake ? "Parking brake on" : "Parking brake off"} · ${["Dry", "Wet", "Snow", "Ice"][v.surface ?? 0]}`;
         this.network.applyState(snapshot);
         const equipmentNames = { engine_obd: "Engine OBD", tpms: "TPMS", srs: "SRS", esc: "ESC" };
         const fitted = snapshot.fitted ?? [];
@@ -286,6 +317,7 @@ class VehicleViewer {
             if (!target.position) continue;
             if (!this.markers.has(target.id)) this.addMarker(target);
             const marker = this.markers.get(target.id);
+            marker.mesh.position.set(...target.position); marker.proxy.position.copy(marker.mesh.position);
             const color = target.faulted ? 0xffb347 : target.state === "sleep" ? 0x6d7f92 : systemColors[target.ecu] ?? 0x61d5c7;
             marker.mesh.material.color.set(color);
             marker.mesh.material.emissive.set(color).multiplyScalar(.4);
@@ -303,6 +335,64 @@ class VehicleViewer {
         }
         if (!currentIds.has(this.selectedId)) this.selectedId = "";
         this.filter(); this.renderInspector(); this.invalidate();
+    }
+
+    async loadLocalModel(model) {
+        const generation = this.modelGeneration = (this.modelGeneration ?? 0) + 1;
+        let candidate;
+        const status = byId("asset-status");
+        const loading = byId("model-loading");
+        if (!model?.size || (!model.url && !bridge)) {
+            loading.hidden = true;
+            this.vehicle.root.visible = true;
+            status.textContent = "Vehicle model unavailable · check the add-on in Settings";
+            return;
+        }
+        this.vehicle.root.visible = false;
+        loading.hidden = false;
+        loading.textContent = `Loading ${model.name ?? "vehicle model"}…`;
+        try {
+            let buffer;
+            if (model.url) {
+                const response = await fetch(model.url, { cache: "no-store" });
+                if (!response.ok) throw new Error("Local model file is unavailable");
+                buffer = await response.arrayBuffer();
+            } else {
+            const bytes = new Uint8Array(model.size);
+            let offset = 0;
+            while (offset < bytes.length) {
+                if (generation !== this.modelGeneration) return;
+                status.textContent = `Loading local model… ${Math.round(offset / bytes.length * 100)}%`;
+                loading.textContent = `Loading ${model.name ?? "vehicle model"}… ${Math.round(offset / bytes.length * 100)}%`;
+                const encoded = await new Promise(resolve => bridge.modelChunk(model.id, offset, resolve));
+                if (generation !== this.modelGeneration) return;
+                const chunk = atob(encoded);
+                if (!chunk.length || offset + chunk.length > bytes.length) throw new Error("Model file changed or became unavailable");
+                for (let i = 0; i < chunk.length; i++) bytes[offset + i] = chunk.charCodeAt(i);
+                offset += chunk.length;
+            }
+            buffer = bytes.buffer;
+            }
+            if (generation !== this.modelGeneration) return;
+            loading.textContent = `Preparing ${model.name ?? "vehicle model"} materials and textures…`;
+            candidate = createProfileVehicle(this.snapshot.vehicle?.profile ?? model.id);
+            await candidate.load(buffer);
+            if (generation !== this.modelGeneration) { disposeObject(candidate.root); return; }
+            this.scene.remove(this.vehicle.root); disposeObject(this.vehicle.root);
+            this.vehicle = candidate; this.scene.add(candidate.root);
+            candidate.diagnostic(this.diagnosticMode); candidate.applyState(this.snapshot);
+            loading.hidden = true;
+            status.textContent = "Local asset · diagnostic positions are illustrative";
+            this.setState(this.snapshot);
+            this.cameraPreset("perspective"); this.invalidate();
+        } catch (error) {
+            if (candidate) disposeObject(candidate.root);
+            if (generation !== this.modelGeneration) return;
+            loading.hidden = true;
+            this.vehicle.root.visible = true;
+            status.textContent = `Model could not load: ${error.message}. Check or reinstall the add-on in Settings.`;
+            this.invalidate();
+        }
     }
 
     addMarker(target) {
@@ -497,17 +587,19 @@ try {
     window.vehicleViewer = {
         setState: snapshot => viewer.setState(snapshot),
         setDisplayActive: active => viewer.setDisplayActive(active),
+        loadModel: async buffer => { await viewer.vehicle.load(buffer); byId("asset-status").textContent = "Local asset · diagnostic positions are illustrative"; viewer.setState(viewer.snapshot); viewer.cameraPreset("perspective"); viewer.invalidate(); },
         getRenderState: () => ({ frames: viewer.renderer.info.render.frame, pulses: viewer.network.pulses.count,
+            profile: viewer.snapshot.vehicle?.profile ?? "sedan", modelLoaded: viewer.vehicle.loaded ?? false,
             drawCalls: viewer.renderer.info.render.calls, geometries: viewer.renderer.info.memory.geometries,
             textures: viewer.renderer.info.memory.textures,
             firstPulse: Array.from(viewer.network.pulses.instanceMatrix.array.slice(0, 16)),
             connections: Object.fromEntries([...viewer.network.records].map(([id, record]) => [id, { active: record.active, visible: record.visible }])),
-            controls: { doors: [...viewer.vehicle.doorPivots.values()].map(door => door.rotation.y),
-                steering: viewer.vehicle.wheels.map(wheel => wheel.rotation.y), rolling: viewer.vehicle.wheelSpinners.map(wheel => wheel.rotation.x),
-                rimBlur: viewer.vehicle.blurs.map(disc => disc.visible ? disc.material.opacity : 0),
-                belt: viewer.vehicle.belt.visible, bags: viewer.vehicle.bags.map(bag => bag.visible), fuel: viewer.vehicle.fuel.scale.y,
-                throttle: viewer.vehicle.throttle.rotation.z,
-                lights: Object.fromEntries([...viewer.vehicle.lights].map(([key, meshes]) => [key, meshes.some(mesh => mesh.userData.on)])) } })
+            controls: { doors: [...(viewer.vehicle.doorPivots?.values() ?? [])].map(door => door.rotation.y),
+                steering: (viewer.vehicle.wheels ?? []).map(wheel => wheel.rotation.y), rolling: (viewer.vehicle.wheelSpinners ?? []).map(wheel => wheel.rotation.x),
+                rimBlur: (viewer.vehicle.blurs ?? []).map(disc => disc.visible ? disc.material.opacity : 0),
+                belt: viewer.vehicle.belt?.visible ?? false, bags: (viewer.vehicle.bags ?? []).map(bag => bag.visible), fuel: viewer.vehicle.fuel?.scale.y ?? 0,
+                throttle: viewer.vehicle.throttle?.rotation.z ?? 0,
+                lights: Object.fromEntries([...(viewer.vehicle.lights ?? [])].map(([key, meshes]) => [key, meshes.some(mesh => mesh.userData.on)])) } })
     };
     connectHost();
     document.body.dataset.viewerReady = "true";

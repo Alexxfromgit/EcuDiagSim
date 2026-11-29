@@ -215,7 +215,7 @@ public:
     static constexpr double kTpmsWarnBar = 0.75 * VehicleModel::kPlacardBar; ///< FMVSS 138: 25 % below placard
 
     explicit Bcm(SimContext &ctx);
-    bool hasCoding() const override { return true; }
+    bool hasCoding() const override { return !m_ctx.config.motorcycle(); }
     void setCodingBlank(bool blank) override;
     bool codingBlank() const { return m_codingBlank; }
     quint8 coding() const { return m_coding; }

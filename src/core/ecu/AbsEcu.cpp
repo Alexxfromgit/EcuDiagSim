@@ -15,6 +15,7 @@ AbsEcu::AbsEcu(SimContext &ctx)
 
     auto &d = dtcs();
     for (int i = 0; i < 4; ++i) {
+        if (ctx.config.motorcycle() && (i == 1 || i == 3)) continue;
         d.define(dtcDef(wheel(i, FtbShortGround), 20));
         d.define(dtcDef(wheel(i, FtbShortBattery), 20));
         d.define(dtcDef(wheel(i, FtbOpen), 20));
@@ -77,6 +78,7 @@ AbsEcu::AbsEcu(SimContext &ctx)
         return 0;
     });
     for (int i = 0; i < 4; ++i) {
+        if (ctx.config.motorcycle() && (i == 1 || i == 3)) continue;
         s.addDid(static_cast<quint16>(0x3001 + i),
             [this, i] { return encU16(m_wheel[static_cast<size_t>(i)] * 100.0); });
     }
@@ -181,6 +183,7 @@ void AbsEcu::task10ms()
 {
     using namespace dtc;
     auto &wss = m_ctx.sensors.wss;
+    const bool bike = m_ctx.config.motorcycle();
 
     // Without a rolling circumference the pulses cannot be turned into a speed.
     dtcs().report(U3000NotConfigured, m_codingBlank);
@@ -190,6 +193,7 @@ void AbsEcu::task10ms()
     std::array<bool, 4> electricalOk{};
     for (int i = 0; i < 4; ++i) {
         const auto idx = static_cast<size_t>(i);
+        if (!wss[idx].config().fitted) { m_wheel[idx] = 0; continue; }
         const CircuitState c = wss[idx].circuit();
         m_wheel[idx] = wss[idx].value() * perMm;
         electricalOk[idx] = c == CircuitState::Ok;
@@ -205,7 +209,7 @@ void AbsEcu::task10ms()
     std::array<bool, 4> plausible{true, true, true, true};
     for (int i = 0; i < 4; ++i) {
         const auto idx = static_cast<size_t>(i);
-        if (!electricalOk[idx])
+        if (bike || !electricalOk[idx])
             continue;
         std::vector<double> others;
         for (size_t k = 0; k < 4; ++k)
@@ -231,13 +235,13 @@ void AbsEcu::task10ms()
         const auto idx = static_cast<size_t>(i);
         const bool stored = dtcs().testFailed(wheel(i, FtbOpen)) || dtcs().testFailed(wheel(i, FtbShortGround))
             || dtcs().testFailed(wheel(i, FtbShortBattery)) || dtcs().testFailed(wheel(i, FtbSignalInvalid));
-        m_valid[idx] = !m_codingBlank && electricalOk[idx] && plausible[idx] && !stored;
+        m_valid[idx] = wss[idx].config().fitted && !m_codingBlank && electricalOk[idx] && plausible[idx] && !stored;
         if (m_valid[idx]) {
             sum += m_wheel[idx];
             ++validCount;
         }
     }
-    m_speedValid = validCount >= 2;
+    m_speedValid = validCount >= (bike ? 1 : 2);
     m_speed = validCount > 0 ? sum / validCount : 0.0;
 
     // With any wheel speed in doubt ABS and traction control are switched off and the lamp is lit.
@@ -246,7 +250,7 @@ void AbsEcu::task10ms()
     for (int i = 0; i < 4; ++i)
         for (quint8 ftb : {FtbOpen, FtbShortGround, FtbShortBattery, FtbSignalInvalid})
             absWarning = absWarning || (dtcs().status(wheel(i, ftb)) & DtcStatus::WarningIndicatorRequested);
-    const bool degraded = validCount < 4 || absWarning;
+    const bool degraded = validCount < (bike ? 2 : 4) || absWarning;
     m_lamp = m_lampForced >= 0 ? m_lampForced == 1 : degraded;
 
     // --- anti-lock control: hold every wheel within 15 % of the car's speed -----------------
@@ -257,12 +261,13 @@ void AbsEcu::task10ms()
         if (electricalOk[static_cast<size_t>(i)])
             fastest = std::max(fastest, m_wheel[static_cast<size_t>(i)]);
     m_vRef = std::max(fastest, m_vRef - 1.3 * 9.81 * 3.6 * 0.01);
-    const bool braking = m_ctx.vehicle.brakePressureBar() > 5.0;
+    const bool braking = m_ctx.vehicle.brakePressureBar() > 5.0 || (m_ctx.config.motorcycle() && m_ctx.driver.rearBrake > .04);
     m_absActive = false;
     for (int i = 0; i < 4; ++i) {
         const auto idx = static_cast<size_t>(i);
         double &p = m_pressure[idx];
-        if (!degraded && braking && m_vRef > 5.0) {
+        const bool wheelBraking = bike ? (i == 0 ? m_ctx.driver.brakePedal > .04 : i == 2 && m_ctx.driver.rearBrake > .04) : braking;
+        if (!degraded && wheelBraking && m_vRef > 5.0) {
             const double slip = (m_vRef - m_wheel[idx]) / m_vRef;
             // Dump while the wheel slips and remember the level where it let go; then rebuild
             // quickly to just below that level and creep up slowly: most of the time is spent

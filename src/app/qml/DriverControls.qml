@@ -6,7 +6,7 @@ import EcuDiagSim
 Panel {
     id: root
     title: "Driver"
-    subtitle: "what you would do behind the wheel"
+    subtitle: App.motorcycle ? "rider controls · generic motorcycle training" : "what you would do behind the wheel"
 
     readonly property var v: App.vehicle
 
@@ -50,7 +50,7 @@ Panel {
                 highlighted: App.ignition === 1 && !root.v.engineRunning
                 onClicked: App.startEngine()
                 ToolTip.visible: hovered
-                ToolTip.text: "Needs the selector in P or N"
+                ToolTip.text: App.manualTransmission ? "Neutral or clutch fully pulled; bike also needs RUN and upright" : "Needs the selector in P or N"
             }
             Chip {
                 text: root.v.engineRunning ? "ENGINE RUNNING" : (root.v.cranking ? "STARTER" : "ENGINE OFF")
@@ -94,8 +94,9 @@ Panel {
             Layout.fillWidth: true
             Layout.maximumWidth: column.width
             spacing: 8
-            Caption { text: "Park brake" }
+            Caption { text: "Park brake"; visible: !App.motorcycle }
             Switch {
+                visible: !App.motorcycle
                 checked: App.parkBrake
                 text: checked ? "Applied" : "Released"
                 onToggled: App.parkBrake = checked
@@ -124,11 +125,11 @@ Panel {
             Layout.fillWidth: true
             Layout.maximumWidth: column.width
             spacing: 8
-            Caption { text: "Steering" }
+            Caption { text: App.motorcycle ? "Handlebar" : "Steering" }
             Slider {
                 id: steeringSlider
                 Layout.fillWidth: true
-                from: 540; to: -540 // left on the left
+                from: App.motorcycle ? 35 : 540; to: App.motorcycle ? -35 : -540 // left on the left
                 value: App.steering
                 onMoved: App.steering = value
             }
@@ -170,8 +171,9 @@ Panel {
             }
         }
 
-        // --- selector ---
+        // --- automatic selector (the original sedan) ---
         RowLayout {
+            visible: !App.manualTransmission
             Layout.fillWidth: true
             Layout.maximumWidth: column.width
             spacing: 8
@@ -181,24 +183,80 @@ Panel {
                 Button {
                     required property int index
                     required property string modelData
-                    text: modelData
-                    implicitWidth: 44
-                    checkable: true
-                    checked: App.selector === index
-                    highlighted: checked
+                    text: modelData; implicitWidth: 44
+                    checkable: true; checked: App.selector === index; highlighted: checked
                     onClicked: App.selector = index
                 }
             }
             Text {
-                // Shrinks first when the panel is narrow.
-                Layout.fillWidth: true
-                Layout.minimumWidth: 40
-                horizontalAlignment: Text.AlignRight
-                elide: Text.ElideLeft
+                Layout.fillWidth: true; Layout.minimumWidth: 40
+                horizontalAlignment: Text.AlignRight; elide: Text.ElideLeft
                 text: "true speed " + root.v.speed.toFixed(1) + " km/h"
-                color: Theme.textDim
-                font { family: Theme.mono; pixelSize: 11 }
+                color: Theme.textDim; font { family: Theme.mono; pixelSize: 11 }
             }
+        }
+        RowLayout {
+            visible: App.manualTransmission
+            Layout.fillWidth: true
+            Caption { text: "Gear"; Layout.alignment: Qt.AlignTop; Layout.topMargin: 6 }
+            Flow {
+                Layout.fillWidth: true
+                spacing: 4
+                Repeater {
+                    model: App.motorcycle ? ["N", "1", "2", "3", "4", "5", "6"] : ["R", "N", "1", "2", "3", "4", "5", "6"]
+                    Button {
+                        required property int index
+                        required property string modelData
+                        text: modelData; implicitWidth: 34
+                        checkable: true
+                        checked: App.manualGear === (App.motorcycle ? index : index - 1)
+                        highlighted: checked
+                        onClicked: App.manualGear = App.motorcycle ? index : index - 1
+                    }
+                }
+            }
+        }
+
+        RowLayout {
+            visible: App.manualTransmission
+            Layout.fillWidth: true
+            Layout.maximumWidth: column.width
+            Caption { text: "Clutch" }
+            Slider {
+                Layout.fillWidth: true; from: 0; to: 100; value: App.clutch
+                onMoved: App.clutch = value
+                Accessible.name: "Clutch pulled percent"
+            }
+            Text { text: App.clutch.toFixed(0) + "% pulled"; color: Theme.textDim; font.pixelSize: 11 }
+            Button { text: App.clutch >= 80 ? "Release" : "Pull"; onClicked: App.clutch = App.clutch >= 80 ? 0 : 100 }
+        }
+        Text {
+            visible: App.manualTransmission
+            Layout.fillWidth: true
+            text: "Pull clutch to shift. Apply throttle, then release the clutch gradually to move; abrupt release can stall."
+            wrapMode: Text.WordWrap; color: Theme.textDim; font.pixelSize: 11
+        }
+        Flow {
+            visible: App.motorcycle
+            Layout.fillWidth: true
+            spacing: 4
+            Switch { text: "Stand down"; checked: App.sideStand; onToggled: App.sideStand = checked }
+            Switch { text: "Engine STOP"; checked: App.engineStop; onToggled: App.engineStop = checked }
+            Switch { text: "Tipped over"; checked: App.tippedOver; onToggled: App.tippedOver = checked }
+        }
+        Text {
+            visible: App.motorcycle
+            Layout.fillWidth: true
+            text: root.v.runAllowed ? "Interlocks: run permitted" : "Interlocks: engine inhibited — check stand, RUN switch and tip-over sensor"
+            color: root.v.runAllowed ? Theme.ok : Theme.warn
+            wrapMode: Text.WordWrap; font.pixelSize: 11
+        }
+        RowLayout {
+            visible: App.motorcycle
+            Layout.fillWidth: true
+            Caption { text: "Rear brake" }
+            Slider { Layout.fillWidth: true; from: 0; to: 100; value: App.rearBrake; onMoved: App.rearBrake = value }
+            Text { text: App.rearBrake.toFixed(0) + "%"; color: Theme.textDim; font.pixelSize: 11 }
         }
 
         // --- pedals ---
@@ -206,7 +264,7 @@ Panel {
             Layout.fillWidth: true
             Layout.maximumWidth: column.width
             spacing: 8
-            Caption { text: "Accelerator" }
+            Caption { text: App.motorcycle ? "Throttle grip" : "Accelerator" }
             Slider {
                 id: throttle
                 Layout.fillWidth: true
@@ -226,7 +284,7 @@ Panel {
             Layout.fillWidth: true
             Layout.maximumWidth: column.width
             spacing: 8
-            Caption { text: "Brake" }
+            Caption { text: App.motorcycle ? "Front brake" : "Brake" }
             Slider {
                 Layout.fillWidth: true
                 from: 0; to: 100
@@ -319,6 +377,7 @@ Panel {
 
         // --- doors ---
         RowLayout {
+            visible: !App.motorcycle
             Layout.fillWidth: true
             Layout.maximumWidth: column.width
             spacing: 8
@@ -345,6 +404,7 @@ Panel {
             Layout.fillWidth: true
             Layout.maximumWidth: column.width
             spacing: 8
+            visible: !App.motorcycle
             Caption { text: "" }
             Switch {
                 text: "Central locking"

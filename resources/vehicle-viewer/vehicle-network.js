@@ -1,5 +1,5 @@
 import * as THREE from "./vendor/three.module.min.js";
-import { connectionsFromSnapshot, connectionStatus, harness, routeHarness } from "./vehicle-state.js";
+import { connectionsFromSnapshot, connectionStatus, harnessForProfile, routeHarness } from "./vehicle-state.js";
 
 // Schematic harness routing, not an OEM loom or a CAN packet capture. The TPMS paths are radio.
 export function createVehicleNetwork() {
@@ -28,10 +28,11 @@ export function createVehicleNetwork() {
     // Circuits follow the harness backbone; each wire keeps its own small lane inside the loom.
     function routeFor(edge) {
         if (edge.kind === "radio") return { links: [], points: null };
-        const path = routeHarness(edge.from, edge.to);
+        const layout = harnessForProfile(snapshot.vehicle?.profile);
+        const path = routeHarness(edge.from, edge.to, layout);
         const h = hash(edge.id);
         const lane = [((h & 15) / 15 - .5) * .016, (((h >> 4) & 15) / 15 - .5) * .016, (((h >> 8) & 15) / 15 - .5) * .016];
-        const nodes = path.map(id => harness.nodes[id].map((v, i) => v + lane[i]));
+        const nodes = path.map(id => layout.nodes[id].map((v, i) => v + lane[i]));
         const lift = ([x, y, z], toward) => [x + (toward[0] - x) * .15, y + .05, z + (toward[2] - z) * .15];
         const points = [edge.from, lift(edge.from, nodes[0]), ...nodes, lift(edge.to, nodes.at(-1)), edge.to];
         const links = path.slice(1).map((id, i) => [path[i], id].sort().join("|"));
@@ -52,7 +53,7 @@ export function createVehicleNetwork() {
         loomMeshes.clear();
         for (const record of records.values()) for (const link of record.links) {
             if (loomMeshes.has(link)) continue;
-            const [a, b] = link.split("|").map(id => new THREE.Vector3(...harness.nodes[id]));
+            const [a, b] = link.split("|").map(id => new THREE.Vector3(...harnessForProfile(snapshot.vehicle?.profile).nodes[id]));
             const mesh = new THREE.Mesh(new THREE.TubeGeometry(new THREE.LineCurve3(a, b), 4, .017, 8, false), loomMaterial);
             mesh.name = "loom:" + link; looms.add(mesh); loomMeshes.set(link, mesh);
         }
@@ -140,7 +141,7 @@ export function createVehicleNetwork() {
     function applyState(next) {
         snapshot = next;
         const edges = connectionsFromSnapshot(snapshot);
-        const key = edges.map(edge => edge.id).join("|");
+        const key = (snapshot.vehicle?.profile ?? "sedan") + ":" + edges.map(edge => edge.id).join("|");
         if (key !== topologyKey) {
             for (const record of records.values()) {
                 root.remove(record.group);

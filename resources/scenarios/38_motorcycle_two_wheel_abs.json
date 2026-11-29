@@ -1,0 +1,107 @@
+{
+  "name": "Motorcycle two wheel ABS",
+  "description": "Diagnose a rear wheel sensor open circuit using ABS live data and warning lamps. Repair the connection and clear stored codes.",
+  "profiles": [
+    "cbr650r"
+  ],
+  "lesson": "docs/lessons/vehicle-profiles.md",
+  "level": "Beginner",
+  "topics": [
+    "Motorcycle",
+    "ABS",
+    "Sensors",
+    "UDS"
+  ],
+  "steps": [
+    {
+      "action": "ignition",
+      "value": "on"
+    },
+    {
+      "action": "warmUp"
+    },
+    {
+      "action": "startEngine"
+    },
+    {
+      "action": "waitFor",
+      "signal": "EngineRunning",
+      "value": 1,
+      "timeout": 5000
+    },
+    {
+      "action": "wait",
+      "ms": 3500
+    },
+    {
+      "action": "input",
+      "name": "sideStand",
+      "value": false
+    },
+    {
+      "action": "manualGear",
+      "value": 1
+    },
+    {
+      "action": "throttle",
+      "value": 35
+    },
+    {
+      "action": "clutch",
+      "value": 50
+    },
+    {
+      "action": "wait",
+      "ms": 6000
+    },
+    {
+      "action": "inject",
+      "target": "wss_rl",
+      "fault": "open"
+    },
+    {
+      "action": "wait",
+      "ms": 700
+    },
+    {
+      "action": "expect",
+      "ecu": "ABS",
+      "dtc": "C0045-13",
+      "status": "confirmed"
+    },
+    {
+      "action": "expect",
+      "lamp": "abs",
+      "value": true
+    },
+    {
+      "action": "uds",
+      "ecu": "ABS",
+      "request": "22 30 03",
+      "expect": "62 30 03 00 00"
+    },
+    {
+      "action": "clearFault",
+      "target": "wss_rl"
+    },
+    {
+      "action": "wait",
+      "ms": 1500
+    },
+    {
+      "action": "uds",
+      "ecu": "ABS",
+      "request": "14 FF FF FF",
+      "expect": "54"
+    },
+    {
+      "action": "wait",
+      "ms": 500
+    },
+    {
+      "action": "expect",
+      "lamp": "abs",
+      "value": false
+    }
+  ]
+}

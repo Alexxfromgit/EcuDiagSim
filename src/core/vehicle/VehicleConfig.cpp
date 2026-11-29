@@ -2,9 +2,38 @@
 
 namespace ecusim {
 
+bool VehicleConfig::supports(Equipment item) const
+{
+    return !motorcycle() || item == Equipment::EngineObd;
+}
+
+void VehicleConfig::setProfile(VehicleProfile profile)
+{
+    m_profile = profile;
+    for (const EquipmentInfo &e : catalog())
+        if (!supports(e.item))
+            fit(e.item, false);
+}
+
+QString VehicleConfig::profileId() const
+{
+    switch (m_profile) {
+    case VehicleProfile::Civic: return QStringLiteral("civic");
+    case VehicleProfile::Motorcycle: return QStringLiteral("cbr650r");
+    default: return QStringLiteral("sedan");
+    }
+}
+
+VehicleProfile VehicleConfig::profileFromId(const QString &id)
+{
+    if (id == QLatin1String("civic")) return VehicleProfile::Civic;
+    if (id == QLatin1String("cbr650r")) return VehicleProfile::Motorcycle;
+    return VehicleProfile::Sedan;
+}
+
 void VehicleConfig::fit(Equipment item, bool fitted)
 {
-    if (fitted)
+    if (fitted && supports(item))
         m_bits |= bit(item);
     else
         m_bits &= ~bit(item);
@@ -42,6 +71,7 @@ VehicleConfig VehicleConfig::united(const VehicleConfig &other) const
 {
     VehicleConfig config;
     config.m_bits = m_bits | other.m_bits;
+    config.setProfile(m_profile);
     return config;
 }
 

@@ -182,7 +182,7 @@ Panel {
                     Layout.preferredWidth: 90
                     placeholderText: root.selectedType === "intermittent" ? "period ms"
                                    : root.selectedType === "misfire" ? "cylinder 1–4"
-                                   : root.selectedType === "leak" ? "tyre 1–4" : "value"
+                                   : root.selectedType === "leak" ? (App.motorcycle ? "1 front / 2 rear" : "tyre 1–4") : "value"
                     validator: DoubleValidator {}
                     selectByMouse: true
                 }

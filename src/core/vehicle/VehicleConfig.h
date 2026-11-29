@@ -9,6 +9,8 @@
 
 namespace ecusim {
 
+enum class VehicleProfile { Sedan, Civic, Motorcycle };
+
 /// Optional systems that can be fitted to the virtual vehicle, like the equipment list of a
 /// real car. The base car (engine, transmission, ABS, body, cluster) is always fitted.
 enum class Equipment {
@@ -36,6 +38,14 @@ class VehicleConfig
 public:
     VehicleConfig() = default;
 
+    VehicleProfile profile() const { return m_profile; }
+    void setProfile(VehicleProfile profile);
+    bool motorcycle() const { return m_profile == VehicleProfile::Motorcycle; }
+    bool manual() const { return m_profile != VehicleProfile::Sedan; }
+    bool supports(Equipment item) const;
+    QString profileId() const;
+    static VehicleProfile profileFromId(const QString &id);
+
     bool has(Equipment item) const { return (m_bits & bit(item)) != 0; }
     void fit(Equipment item, bool fitted = true);
     bool isEmpty() const { return m_bits == 0; }
@@ -53,12 +63,13 @@ public:
     static const EquipmentInfo *info(Equipment item);
     static std::optional<Equipment> fromId(const QString &id);
 
-    friend bool operator==(const VehicleConfig &a, const VehicleConfig &b) { return a.m_bits == b.m_bits; }
-    friend bool operator!=(const VehicleConfig &a, const VehicleConfig &b) { return a.m_bits != b.m_bits; }
+    friend bool operator==(const VehicleConfig &a, const VehicleConfig &b) { return a.m_bits == b.m_bits && a.m_profile == b.m_profile; }
+    friend bool operator!=(const VehicleConfig &a, const VehicleConfig &b) { return !(a == b); }
 
 private:
     static quint32 bit(Equipment item) { return 1u << static_cast<int>(item); }
     quint32 m_bits = 0;
+    VehicleProfile m_profile = VehicleProfile::Sedan;
 };
 
 } // namespace ecusim

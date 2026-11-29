@@ -3,6 +3,7 @@
 #include "ScannerViewModel.h"
 #include "TraceModel.h"
 #include "UpdateService.h"
+#include "addons/AddonRegistry.h"
 #include "sim/Simulation.h"
 
 #include <QElapsedTimer>
@@ -39,7 +40,17 @@ class AppController : public QObject
     Q_PROPERTY(bool reducedMotion READ reducedMotion WRITE setReducedMotion NOTIFY settingsChanged)
 
     // --- vehicle equipment ---
-    Q_PROPERTY(QVariantList equipmentCatalog READ equipmentCatalog CONSTANT)
+    Q_PROPERTY(QVariantList equipmentCatalog READ equipmentCatalog NOTIFY vehicleProfileChanged)
+    Q_PROPERTY(QVariantList vehicleCatalog READ vehicleCatalog NOTIFY addonsChanged)
+    Q_PROPERTY(QString vehicleProfile READ vehicleProfile WRITE setVehicleProfile NOTIFY vehicleProfileChanged)
+    Q_PROPERTY(QString vehicleName READ vehicleName NOTIFY vehicleProfileChanged)
+    Q_PROPERTY(bool manualTransmission READ manualTransmission NOTIFY vehicleProfileChanged)
+    Q_PROPERTY(bool motorcycle READ motorcycle NOTIFY vehicleProfileChanged)
+    Q_PROPERTY(QVariantList installedAddons READ installedAddons NOTIFY addonsChanged)
+    Q_PROPERTY(int installedAddonCount READ installedAddonCount NOTIFY addonsChanged)
+    Q_PROPERTY(QString addonsDirectory READ addonsDirectory CONSTANT)
+    Q_PROPERTY(QString modelAssetName READ modelAssetName NOTIFY vehicleProfileChanged)
+    Q_PROPERTY(qint64 modelAssetSize READ modelAssetSize NOTIFY vehicleProfileChanged)
     /// What the user has chosen in Settings.
     Q_PROPERTY(QStringList equipment READ equipment NOTIFY equipmentChanged)
     /// What the current vehicle has: the user's choice plus what a running lesson needs.
@@ -61,6 +72,12 @@ class AppController : public QObject
     Q_PROPERTY(bool seatBelt READ seatBelt WRITE setSeatBelt NOTIFY inputsChanged)
     Q_PROPERTY(double steering READ steering WRITE setSteering NOTIFY inputsChanged)
     Q_PROPERTY(int surface READ surface WRITE setSurface NOTIFY inputsChanged)
+    Q_PROPERTY(int manualGear READ manualGear WRITE setManualGear NOTIFY inputsChanged)
+    Q_PROPERTY(double clutch READ clutch WRITE setClutch NOTIFY inputsChanged)
+    Q_PROPERTY(double rearBrake READ rearBrake WRITE setRearBrake NOTIFY inputsChanged)
+    Q_PROPERTY(bool sideStand READ sideStand WRITE setSideStand NOTIFY inputsChanged)
+    Q_PROPERTY(bool engineStop READ engineStop WRITE setEngineStop NOTIFY inputsChanged)
+    Q_PROPERTY(bool tippedOver READ tippedOver WRITE setTippedOver NOTIFY inputsChanged)
 
     // --- vehicle state for the views ---
     Q_PROPERTY(QVariantMap cluster READ cluster NOTIFY frameUpdated)
@@ -75,7 +92,7 @@ class AppController : public QObject
     Q_PROPERTY(QVariantList activeFaults READ activeFaults NOTIFY faultsChanged)
 
     // --- scenarios and replay ---
-    Q_PROPERTY(QVariantList scenarios READ scenarios CONSTANT)
+    Q_PROPERTY(QVariantList scenarios READ scenarios NOTIFY vehicleProfileChanged)
     Q_PROPERTY(QVariantList scenarioLog READ scenarioLog NOTIFY scenarioChanged)
     Q_PROPERTY(QString scenarioState READ scenarioState NOTIFY scenarioChanged)
     Q_PROPERTY(QString scenarioName READ scenarioName NOTIFY scenarioChanged)
@@ -120,6 +137,35 @@ public:
     QStringList fitted() const { return m_sim->config().ids(); }
     /// Saves the choice and builds a new vehicle with it.
     Q_INVOKABLE void setEquipment(const QStringList &ids);
+    QVariantList vehicleCatalog() const;
+    QString vehicleProfile() const { return m_vehicleId; }
+    QString vehicleName() const;
+    bool manualTransmission() const { return m_userConfig.manual(); }
+    bool motorcycle() const { return m_userConfig.motorcycle(); }
+    void setVehicleProfile(const QString &id);
+    QVariantList installedAddons() const;
+    int installedAddonCount() const { return static_cast<int>(m_addons.addons().size()); }
+    QString addonsDirectory() const { return m_addons.directory(); }
+    Q_INVOKABLE void refreshAddons() { m_addons.rescan(); }
+    Q_INVOKABLE bool removeAddon(const QString &id);
+    QString modelAssetName() const;
+    qint64 modelAssetSize() const;
+    Q_INVOKABLE QString modelAssetChunk(const QString &profile, qint64 offset) const;
+    // Native viewer transport: only the currently selected vehicle may be read.
+    QString modelAssetFile(const QString &profile) const { return profile == vehicleProfile() ? modelAssetPath() : QString(); }
+
+    int manualGear() const { return m_sim->driver().manualGear; }
+    void setManualGear(int gear);
+    double clutch() const { return m_sim->driver().clutch * 100; }
+    void setClutch(double percent);
+    double rearBrake() const { return m_sim->driver().rearBrake * 100; }
+    void setRearBrake(double percent);
+    bool sideStand() const { return m_sim->driver().sideStand; }
+    void setSideStand(bool down);
+    bool engineStop() const { return m_sim->driver().engineStop; }
+    void setEngineStop(bool stop);
+    bool tippedOver() const { return m_sim->driver().tippedOver; }
+    void setTippedOver(bool tipped);
 
     int ignition() const { return m_sim->driver().ignition == ecusim::Ignition::Off ? 0 : 1; }
     void setIgnition(int on);
@@ -159,7 +205,7 @@ public:
     QVariantList faultTargets() const;
     QVariantList activeFaults() const;
 
-    QVariantList scenarios() const { return m_scenarios; }
+    QVariantList scenarios() const;
     QVariantList scenarioLog() const { return m_scenarioLog; }
     QString scenarioState() const;
     QString scenarioName() const;
@@ -198,9 +244,11 @@ public:
     Q_INVOKABLE void stopReplay();
 
 signals:
+    void addonsChanged();
     void runningChanged();
     void settingsChanged();
     void equipmentChanged();
+    void vehicleProfileChanged();
     void speedFactorChanged();
     void frameUpdated(); ///< after every batch of simulation steps (display rate)
     void slowUpdated();  ///< a few times per second
@@ -210,13 +258,21 @@ signals:
     void messageChanged();
 
 private:
+    void addonsUpdated();
+    ecusim::VehicleConfig configurationFor(const QString &id) const;
+    QStringList availableEquipment() const;
     void createSimulation(const ecusim::VehicleConfig &config);
     void rebuild(const ecusim::VehicleConfig &config);
     void onTimer();
     void advance(int steps);
     void setMessage(const QString &text);
+    QString modelAssetPath() const;
+    QString equipmentSettingsKey() const;
 
     std::unique_ptr<ecusim::Simulation> m_sim;
+    ecusim::AddonRegistry m_addons;
+    QString m_vehicleId = QStringLiteral("sedan");
+    QString m_vehicleRevision;
     QHash<QString, quint64> m_vehicleFrameCounts;
     TraceModel *m_trace;
     ScannerViewModel *m_scanner;

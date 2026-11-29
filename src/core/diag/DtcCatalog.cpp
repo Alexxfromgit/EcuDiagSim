@@ -1,4 +1,5 @@
 #include "diag/DtcCatalog.h"
+#include "diag/DtcManager.h"
 
 namespace ecusim {
 
@@ -6,6 +7,10 @@ const QList<DtcCatalogEntry> &dtcCatalog()
 {
     using namespace dtc;
     static const QList<DtcCatalogEntry> catalog = {
+        {makeDtc("P1601"), "ECM", "Training: side stand switch circuit", "Motorcycle switch input outside 0.2..4.8 V for 0.2 s. Simulator-defined code, not an OEM Honda code."},
+        {makeDtc("P1602"), "ECM", "Training: clutch lever switch circuit", "Motorcycle switch input outside 0.2..4.8 V for 0.2 s. Simulator-defined code."},
+        {makeDtc("P1603"), "ECM", "Training: engine stop switch circuit", "Motorcycle switch input outside 0.2..4.8 V for 0.2 s. Simulator-defined code."},
+        {makeDtc("P1604"), "ECM", "Training: tip-over sensor circuit", "Motorcycle tilt input outside 0.2..4.8 V for 0.2 s. Simulator-defined code."},
         {P0116, "ECM", "Engine coolant temperature sensor range/performance",
             "Signal jumps more than 10 degC within 100 ms, or does not move during warm-up. Two trips."},
         {P0117, "ECM", "Engine coolant temperature sensor circuit low",

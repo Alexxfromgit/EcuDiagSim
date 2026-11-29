@@ -5,6 +5,8 @@
 #include <QDateTime>
 #include <QDir>
 #include <QFile>
+#include <QFileInfo>
+#include <QCoreApplication>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -25,7 +27,9 @@ bool sameInputs(const DriverInputs &a, const DriverInputs &b)
         && a.selector == b.selector && a.headlamps == b.headlamps && a.highBeam == b.highBeam
         && a.turnLeft == b.turnLeft && a.turnRight == b.turnRight && a.hazard == b.hazard
         && a.doorLock == b.doorLock && a.doorAjar == b.doorAjar && a.parkBrake == b.parkBrake
-        && a.seatBelt == b.seatBelt && a.steering == b.steering && a.surface == b.surface;
+        && a.seatBelt == b.seatBelt && a.steering == b.steering && a.surface == b.surface
+        && a.manualGear == b.manualGear && a.clutch == b.clutch && a.rearBrake == b.rearBrake
+        && a.sideStand == b.sideStand && a.engineStop == b.engineStop && a.tippedOver == b.tippedOver;
 }
 
 /// Identifies the set of active faults, so a fault swapped for another one by a scenario
@@ -66,15 +70,22 @@ QString circuitText(CircuitState c)
 
 AppController::AppController(QObject *parent)
     : QObject(parent)
+    , m_addons(AddonRegistry::defaultDirectory(), QStringLiteral(ECUSIM_VERSION), this)
     , m_trace(new TraceModel(this))
     , m_scanner(new ScannerViewModel(this))
     , m_updates(new UpdateService(this))
 {
-    m_userConfig = VehicleConfig::fromIds(QSettings().value(QLatin1String(kEquipmentKey)).toStringList());
+    const QString saved = QSettings().value(QStringLiteral("vehicle/profile"), QStringLiteral("sedan")).toString();
+    if (m_addons.vehicle(saved)) {
+        m_vehicleId = saved;
+        m_vehicleRevision = m_addons.vehicle(saved)->revision;
+    }
+    m_userConfig = configurationFor(m_vehicleId);
     // The app opens paused unless the user asked otherwise: nothing moves before "Run".
     m_running = startOnLaunch();
     m_speed = defaultSpeed();
     createSimulation(m_userConfig);
+    connect(&m_addons, &AddonRegistry::changed, this, &AppController::addonsUpdated);
 
     const QDir dir(QStringLiteral(":/ecusim/scenarios"));
     for (const QString &file : dir.entryList({QStringLiteral("*.json")}, QDir::Files, QDir::Name)) {
@@ -83,6 +94,7 @@ AppController::AppController(QObject *parent)
             continue;
         const QJsonObject o = QJsonDocument::fromJson(f.readAll()).object();
         m_scenarios.append(QVariantMap{{QStringLiteral("path"), dir.filePath(file)},
+            {QStringLiteral("profiles"), o.value(QLatin1String("profiles")).toVariant()},
             {QStringLiteral("name"), o.value(QLatin1String("name")).toString(file)},
             {QStringLiteral("description"), o.value(QLatin1String("description")).toString()},
             {QStringLiteral("lesson"), o.value(QLatin1String("lesson")).toString()},
@@ -205,8 +217,9 @@ QVariantList AppController::equipmentCatalog() const
 {
     QVariantList list;
     for (const EquipmentInfo &e : VehicleConfig::catalog()) {
+        if (!m_userConfig.supports(e.item) || !availableEquipment().contains(e.id)) continue;
         QStringList lessons;
-        for (const QVariant &v : m_scenarios) {
+        for (const QVariant &v : scenarios()) {
             const QVariantMap s = v.toMap();
             for (const QVariant &item : s.value(QStringLiteral("equipment")).toList())
                 if (item.toMap().value(QStringLiteral("id")).toString() == e.id)
@@ -224,8 +237,11 @@ QVariantList AppController::equipmentCatalog() const
 
 void AppController::setEquipment(const QStringList &ids)
 {
-    const VehicleConfig config = VehicleConfig::fromIds(ids);
-    QSettings().setValue(QLatin1String(kEquipmentKey), config.ids());
+    QStringList accepted;
+    for (const auto &id : ids) if (availableEquipment().contains(id)) accepted.append(id);
+    VehicleConfig config = VehicleConfig::fromIds(accepted);
+    config.setProfile(m_userConfig.profile());
+    QSettings().setValue(equipmentSettingsKey(), config.ids());
     const bool choiceChanged = config != m_userConfig;
     m_userConfig = config;
     if (!choiceChanged && m_sim->config() == config)
@@ -340,6 +356,7 @@ void AppController::setBrake(double percent)
 
 void AppController::setSelector(int position)
 {
+    if (manualTransmission()) return;
     m_sim->driver().selector = static_cast<Selector>(std::clamp(position, 0, 3));
     emit inputsChanged();
 }
@@ -406,7 +423,7 @@ void AppController::setSeatBelt(bool on)
 
 void AppController::setSteering(double degrees)
 {
-    m_sim->driver().steering = std::clamp(degrees, -540.0, 540.0);
+    m_sim->driver().steering = std::clamp(degrees, motorcycle() ? -35.0 : -540.0, motorcycle() ? 35.0 : 540.0);
     emit inputsChanged();
 }
 
@@ -434,7 +451,7 @@ void AppController::replaceAirbags()
 void AppController::refuel(double litres)
 {
     VehicleModel &v = m_sim->vehicle();
-    v.setFuelLevel(litres < 0.0 ? VehicleModel::kTankLitres : litres);
+    v.setFuelLevel(litres < 0.0 ? v.tankLitres() : litres);
     setMessage(QStringLiteral("Tank filled to %1 l").arg(v.fuelLevel(), 0, 'f', 1));
     emit frameUpdated(); // the tank is plant state: show it at once, also while paused
 }
@@ -462,6 +479,7 @@ QVariantMap AppController::cluster() const
     QString gear = QString::fromLatin1(kSelector[std::clamp(c.selector, 0, 3)]);
     if (c.selector == 3 && c.gear >= 1 && c.gear <= 6)
         gear += QString::number(c.gear);
+    if (manualTransmission()) gear = c.gear == 7 ? QStringLiteral("R") : c.gear == 0 ? QStringLiteral("N") : QString::number(c.gear);
     return {{QStringLiteral("powered"), c.powered},
         {QStringLiteral("speed"), c.speedKph},
         {QStringLiteral("rpm"), c.rpm},
@@ -496,7 +514,7 @@ QVariantMap AppController::cluster() const
         {QStringLiteral("consumption"), c.consumption},
         {QStringLiteral("averageConsumption"), c.averageConsumption},
         {QStringLiteral("range"), c.rangeKm},
-        {QStringLiteral("tankLitres"), VehicleModel::kTankLitres}};
+        {QStringLiteral("tankLitres"), m_sim->vehicle().tankLitres()}};
 }
 
 QVariantMap AppController::vehicle() const
@@ -515,7 +533,14 @@ QVariantMap AppController::vehicle() const
         {QStringLiteral("airbag_passenger"), squibCircuit(1)},
         {QStringLiteral("belt_switch"), v.beltSwitchOpen ? QStringLiteral("open") : QStringLiteral("ok")},
         {QStringLiteral("bulb_low_left"), v.bulbLowLeftOpen ? QStringLiteral("open") : QStringLiteral("ok")}};
-    return {{QStringLiteral("speed"), v.speedKph()},
+    return {{QStringLiteral("profile"), m_userConfig.profileId()},
+        {QStringLiteral("name"), vehicleName()},
+        {QStringLiteral("manual"), manualTransmission()}, {QStringLiteral("motorcycle"), motorcycle()},
+        {QStringLiteral("manualGear"), manualGear()}, {QStringLiteral("clutch"), clutch()},
+        {QStringLiteral("sideStand"), sideStand()}, {QStringLiteral("engineStop"), engineStop()},
+        {QStringLiteral("tippedOver"), tippedOver()}, {QStringLiteral("starterAllowed"), v.starterAllowed},
+        {QStringLiteral("runAllowed"), v.runAllowed}, {QStringLiteral("rearBrake"), rearBrake()},
+        {QStringLiteral("speed"), v.speedKph()},
         {QStringLiteral("velocity"), v.velocityKph()},
         {QStringLiteral("rpm"), v.engineRpm()},
         {QStringLiteral("engineRunning"), v.engineRunning()},
@@ -723,6 +748,7 @@ QString AppController::faultHint(const QString &targetId, const QString &faultTy
     case FaultType::BadChecksum: return QStringLiteral("Data corrupted between application and bus: CRC does not match.");
     case FaultType::BusShort: return QStringLiteral("CAN-H shorted to CAN-L: no frame gets through.");
     case FaultType::Leak:
+        if (motorcycle()) return QStringLiteral("Slow puncture: about 0.6 bar/min. Tyre 1 front, 2 rear (empty = 1). Repair plugs and inflates it.");
         return QStringLiteral("A nail in the tread: the tyre loses about 0.6 bar a minute. Tyre 1 FL, 2 FR, 3 RL, 4 RR "
                               "(empty = 1). Repair = plugged and inflated.");
     case FaultType::Misfire:
@@ -768,7 +794,22 @@ void AppController::runScenario(const QString &path)
     }
     const QByteArray json = file.readAll();
     // A lesson always starts from a known state, with the equipment it needs fitted.
-    const QJsonArray needed = QJsonDocument::fromJson(json).object().value(QLatin1String("equipment")).toArray();
+    const QJsonObject lesson = QJsonDocument::fromJson(json).object();
+    const QJsonArray profiles = lesson.value(QLatin1String("profiles")).toArray();
+    const auto *selected = m_addons.vehicle(m_vehicleId);
+    const bool packagedLesson = selected && selected->lessons.contains(QFileInfo(path).absoluteFilePath());
+    if ((profiles.isEmpty() && vehicleProfile() != QLatin1String("sedan") && !packagedLesson)
+        || (!profiles.isEmpty() && !profiles.contains(vehicleProfile()) && !profiles.contains(m_userConfig.profileId()))) {
+        setMessage(QStringLiteral("This lesson is for another vehicle. Choose a lesson for ") + vehicleName());
+        return;
+    }
+    const QJsonArray needed = lesson.value(QLatin1String("equipment")).toArray();
+    for (const auto &equipment : needed) {
+        if (!availableEquipment().contains(equipment.toString())) {
+            setMessage(QStringLiteral("This lesson requires equipment unavailable on the selected vehicle."));
+            return;
+        }
+    }
     rebuild(m_userConfig.united(VehicleConfig::fromJson(needed)));
     QString error;
     if (!m_sim->scenario().loadJson(json, &error)) {
@@ -830,3 +871,161 @@ void AppController::stopReplay()
     setMessage(QStringLiteral("Replay stopped"));
     emit slowUpdated();
 }
+
+QString AppController::equipmentSettingsKey() const
+{
+    return vehicleProfile() == QLatin1String("sedan") ? QLatin1String(kEquipmentKey)
+        : QStringLiteral("vehicle/%1/equipment").arg(vehicleProfile());
+}
+
+QVariantList AppController::vehicleCatalog() const
+{
+    QVariantList list{QVariantMap{{"id", "sedan"}, {"name", "Original sedan"}, {"description", "6-speed automatic · existing diagnostics"}}};
+    for (const auto &addon : m_addons.addons()) for (const auto &vehicle : addon.vehicles)
+        list.append(QVariantMap{{"id", vehicle.id}, {"name", vehicle.name}, {"description", vehicle.description}, {"addon", addon.name}});
+    return list;
+}
+
+QStringList AppController::availableEquipment() const
+{
+    if (const auto *vehicle = m_addons.vehicle(m_vehicleId)) return vehicle->equipmentOptions;
+    QStringList ids;
+    for (const auto &item : VehicleConfig::catalog()) if (item.implemented) ids.append(item.id);
+    return ids;
+}
+
+VehicleConfig AppController::configurationFor(const QString &id) const
+{
+    const auto *vehicle = m_addons.vehicle(id);
+    const QString key = id == QLatin1String("sedan") ? QLatin1String(kEquipmentKey) : QStringLiteral("vehicle/%1/equipment").arg(id);
+    const QStringList defaults = vehicle ? vehicle->defaultEquipment : QStringList();
+    QStringList equipment = QSettings().value(key, defaults).toStringList();
+    if (vehicle) equipment.removeIf([&](const auto &item) { return !vehicle->equipmentOptions.contains(item); });
+    auto config = VehicleConfig::fromIds(equipment);
+    config.setProfile(vehicle ? vehicle->simulation : VehicleProfile::Sedan);
+    return config;
+}
+
+QVariantList AppController::installedAddons() const
+{
+    QVariantList list;
+    for (const auto &addon : m_addons.addons())
+        list.append(QVariantMap{{"id", addon.id}, {"name", addon.name}, {"version", addon.version},
+            {"publisher", addon.publisher}, {"description", addon.description}, {"license", addon.license},
+            {"error", addon.error}, {"active", addon.valid()}, {"vehicleCount", addon.vehicles.size()}});
+    return list;
+}
+
+void AppController::addonsUpdated()
+{
+    const auto *selected = m_addons.vehicle(m_vehicleId);
+    if (m_vehicleId != QLatin1String("sedan") && !selected) {
+        setVehicleProfile(QStringLiteral("sedan"));
+        setMessage(QStringLiteral("The selected add-on is unavailable. Returned to the original sedan."));
+    } else if (selected && selected->revision != m_vehicleRevision) {
+        m_vehicleRevision = selected->revision;
+        m_userConfig = configurationFor(m_vehicleId);
+        setRunning(false); rebuild(m_userConfig);
+        emit vehicleProfileChanged(); emit equipmentChanged();
+        setMessage(QStringLiteral("Vehicle add-on updated. Simulation reset and paused."));
+    }
+    emit addonsChanged();
+}
+
+bool AppController::removeAddon(const QString &id)
+{
+    if (const auto *selected = m_addons.vehicle(m_vehicleId); selected && selected->addonId == id)
+        setVehicleProfile(QStringLiteral("sedan"));
+    const QString error = m_addons.uninstall(id);
+    setMessage(error.isEmpty() ? QStringLiteral("Add-on removed. The built-in vehicle remains available.") : error);
+    return error.isEmpty();
+}
+
+QString AppController::vehicleName() const
+{
+    for (const auto &v : vehicleCatalog())
+        if (v.toMap().value(QStringLiteral("id")).toString() == vehicleProfile()) return v.toMap().value(QStringLiteral("name")).toString();
+    return QStringLiteral("Original sedan");
+}
+
+void AppController::setVehicleProfile(const QString &id)
+{
+    if (id != QLatin1String("sedan") && !m_addons.vehicle(id)) return;
+    if (vehicleProfile() == id) return;
+    m_vehicleId = id;
+    const auto *vehicle = m_addons.vehicle(id);
+    m_vehicleRevision = vehicle ? vehicle->revision : QString();
+    m_userConfig = configurationFor(id);
+    QSettings().setValue(QStringLiteral("vehicle/profile"), id);
+    setRunning(false);
+    rebuild(m_userConfig);
+    emit vehicleProfileChanged();
+    emit equipmentChanged();
+    setMessage(vehicleName() + QStringLiteral(" selected — fresh simulation, paused"));
+}
+
+QVariantList AppController::scenarios() const
+{
+    QVariantList list;
+    if (vehicleProfile() == QLatin1String("sedan")) {
+        for (const auto &v : m_scenarios)
+            if (v.toMap().value(QStringLiteral("profiles")).toStringList().isEmpty()) list.append(v);
+    } else if (const auto *vehicle = m_addons.vehicle(m_vehicleId)) {
+        for (const auto &path : vehicle->lessons) {
+            QFile file(path);
+            if (!file.open(QIODevice::ReadOnly) || file.size() > 1024 * 1024) continue;
+            const auto o = QJsonDocument::fromJson(file.readAll()).object();
+            list.append(QVariantMap{{"path", path}, {"profiles", o.value(QLatin1String("profiles")).toVariant()},
+                {"name", o.value(QLatin1String("name")).toString()}, {"description", o.value(QLatin1String("description")).toString()},
+                {"lesson", o.value(QLatin1String("lesson")).toString()}, {"level", o.value(QLatin1String("level")).toString()},
+                {"topics", o.value(QLatin1String("topics")).toVariant()}, {"equipment", equipmentNames(o.value(QLatin1String("equipment")).toArray())},
+                {"steps", o.value(QLatin1String("steps")).toArray().size()}});
+        }
+    }
+    return list;
+}
+
+QString AppController::modelAssetPath() const
+{
+    if (vehicleProfile() == QLatin1String("sedan")) return {};
+    const auto *vehicle = m_addons.vehicle(m_vehicleId);
+    return vehicle ? vehicle->modelPath : QString();
+}
+
+QString AppController::modelAssetName() const
+{
+    const QFileInfo f(modelAssetPath());
+    return f.isFile() ? f.fileName() : QString();
+}
+
+qint64 AppController::modelAssetSize() const
+{
+    const QFileInfo f(modelAssetPath());
+    return f.isFile() && f.size() <= 150 * 1024 * 1024 ? f.size() : 0;
+}
+
+QString AppController::modelAssetChunk(const QString &profile, qint64 offset) const
+{
+    if (profile != vehicleProfile() || offset < 0 || offset >= modelAssetSize()) return {};
+    QFile f(modelAssetPath());
+    if (!f.open(QIODevice::ReadOnly) || !f.seek(offset)) return {};
+    return QString::fromLatin1(f.read(1024 * 1024).toBase64());
+}
+
+void AppController::setManualGear(int gear)
+{
+    if (!manualTransmission()) return;
+    gear = std::clamp(gear, motorcycle() ? 0 : -1, 6);
+    auto &d = m_sim->driver();
+    if (gear == d.manualGear) return;
+    if (d.clutch < .8) { setMessage(QStringLiteral("Pull the clutch fully before changing gear.")); return; }
+    if ((gear < 0 || d.manualGear < 0) && m_sim->vehicle().speedKph() > 1) { setMessage(QStringLiteral("Stop before selecting reverse.")); return; }
+    d.manualGear = gear;
+    d.selector = gear < 0 ? Selector::R : gear > 0 ? Selector::D : Selector::N;
+    emit inputsChanged();
+}
+void AppController::setClutch(double value) { m_sim->driver().clutch = std::clamp(value, 0.0, 100.0) / 100; emit inputsChanged(); }
+void AppController::setRearBrake(double value) { m_sim->driver().rearBrake = std::clamp(value, 0.0, 100.0) / 100; emit inputsChanged(); }
+void AppController::setSideStand(bool value) { m_sim->driver().sideStand = value; emit inputsChanged(); }
+void AppController::setEngineStop(bool value) { m_sim->driver().engineStop = value; emit inputsChanged(); }
+void AppController::setTippedOver(bool value) { m_sim->driver().tippedOver = value; emit inputsChanged(); }
