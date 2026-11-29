@@ -2,61 +2,208 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/Alexxfromgit/EcuDiagSim/blob/main/docs/addon.schema.json",
   "title": "EcuDiagSim vehicle add-on manifest (addon.json), schema 1",
-  "description": "Structure of a package manifest. The application and scripts/package-addon.py also check what a schema cannot express: file hashes and sizes, GLB headers, equipment per simulation, and lesson contents. See docs/addons.md.",
+  "description": "Structure of a package manifest. The application and scripts/package-addon.py also check what a schema cannot express: file hashes and sizes, GLB headers, lesson contents, references between fields (license file, models, lessons, default equipment) and unique vehicle IDs. See docs/addons.md.",
   "type": "object",
-  "required": ["schemaVersion", "id", "name", "version", "publisher", "license", "licenseFile", "vehicles"],
+  "required": [
+    "schemaVersion",
+    "id",
+    "name",
+    "version",
+    "publisher",
+    "license",
+    "licenseFile",
+    "vehicles"
+  ],
   "properties": {
-    "schemaVersion": { "const": 1 },
-    "id": { "$ref": "#/$defs/id", "description": "Equals the installation folder name." },
-    "name": { "$ref": "#/$defs/text" },
-    "version": { "$ref": "#/$defs/version" },
-    "minAppVersion": { "$ref": "#/$defs/version", "description": "Optional lowest application version." },
-    "maxAppVersion": { "$ref": "#/$defs/version", "description": "Optional highest application version, inclusive." },
-    "publisher": { "$ref": "#/$defs/text" },
-    "description": { "$ref": "#/$defs/description" },
-    "license": { "$ref": "#/$defs/text", "description": "The packaged assets' actual license." },
-    "licenseFile": { "$ref": "#/$defs/path" },
+    "schemaVersion": {
+      "const": 1
+    },
+    "id": {
+      "$ref": "#/$defs/id",
+      "description": "Equals the installation folder name."
+    },
+    "name": {
+      "$ref": "#/$defs/text"
+    },
+    "version": {
+      "$ref": "#/$defs/version"
+    },
+    "minAppVersion": {
+      "$ref": "#/$defs/version",
+      "description": "Optional lowest application version."
+    },
+    "maxAppVersion": {
+      "$ref": "#/$defs/version",
+      "description": "Optional highest application version, inclusive."
+    },
+    "publisher": {
+      "$ref": "#/$defs/text"
+    },
+    "description": {
+      "$ref": "#/$defs/description"
+    },
+    "license": {
+      "$ref": "#/$defs/text",
+      "description": "The packaged assets' actual license."
+    },
+    "licenseFile": {
+      "$ref": "#/$defs/path"
+    },
     "files": {
       "description": "Written by the packager: every payload file except addon.json.",
-      "type": "array", "minItems": 1, "maxItems": 256,
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 256,
       "items": {
-        "type": "object", "required": ["path", "size", "sha256"], "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "path",
+          "size",
+          "sha256"
+        ],
+        "additionalProperties": false,
         "properties": {
-          "path": { "$ref": "#/$defs/path" },
-          "size": { "type": "integer", "minimum": 1, "maximum": 157286400 },
-          "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+          "path": {
+            "$ref": "#/$defs/path"
+          },
+          "size": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 157286400
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          }
         }
       }
     },
     "vehicles": {
-      "type": "array", "minItems": 1, "maxItems": 32,
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 32,
       "items": {
-        "type": "object", "required": ["id", "name", "simulation", "model"],
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "simulation",
+          "model"
+        ],
         "properties": {
-          "id": { "allOf": [{ "$ref": "#/$defs/id" }, { "not": { "const": "sedan" } }], "description": "Unique across installed add-ons." },
-          "name": { "$ref": "#/$defs/text" },
-          "description": { "$ref": "#/$defs/description" },
-          "simulation": { "enum": ["automatic-car", "manual-car", "motorcycle"] },
-          "model": { "$ref": "#/$defs/path", "pattern": "\\.glb$" },
-          "equipmentOptions": { "$ref": "#/$defs/equipment" },
-          "defaultEquipment": { "$ref": "#/$defs/equipment" },
+          "id": {
+            "allOf": [
+              {
+                "$ref": "#/$defs/id"
+              },
+              {
+                "not": {
+                  "const": "sedan"
+                }
+              }
+            ],
+            "description": "Unique across installed add-ons."
+          },
+          "name": {
+            "$ref": "#/$defs/text"
+          },
+          "description": {
+            "$ref": "#/$defs/description"
+          },
+          "simulation": {
+            "enum": [
+              "automatic-car",
+              "manual-car",
+              "motorcycle"
+            ]
+          },
+          "model": {
+            "$ref": "#/$defs/path",
+            "pattern": "\\.glb$"
+          },
+          "equipmentOptions": {
+            "$ref": "#/$defs/equipment"
+          },
+          "defaultEquipment": {
+            "$ref": "#/$defs/equipment"
+          },
           "lessons": {
-            "type": "array", "maxItems": 128, "uniqueItems": true,
-            "items": { "$ref": "#/$defs/path", "pattern": "\\.json$" }
+            "type": "array",
+            "maxItems": 128,
+            "uniqueItems": true,
+            "items": {
+              "$ref": "#/$defs/path",
+              "pattern": "\\.json$"
+            }
+          }
+        },
+        "if": {
+          "properties": {
+            "simulation": {
+              "const": "motorcycle"
+            }
+          },
+          "required": [
+            "simulation"
+          ]
+        },
+        "then": {
+          "description": "A motorcycle carries the engine OBD pack only.",
+          "properties": {
+            "equipmentOptions": {
+              "items": {
+                "const": "engine_obd"
+              }
+            },
+            "defaultEquipment": {
+              "items": {
+                "const": "engine_obd"
+              }
+            }
           }
         }
       }
     }
   },
   "$defs": {
-    "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,63}$", "not": { "pattern": "^(con|prn|aux|nul|com[0-9]|lpt[0-9])$" } },
-    "version": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$" },
-    "text": { "type": "string", "minLength": 1, "maxLength": 200, "pattern": "^[^\\u0000-\\u001f]*$" },
-    "description": { "type": "string", "maxLength": 2000, "pattern": "^[^\\u0000-\\u0009\\u000b-\\u001f]*$" },
-    "path": { "type": "string", "maxLength": 200, "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*(/[A-Za-z0-9][A-Za-z0-9._-]*)*\\.(glb|json|txt|md)$" },
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+      "not": {
+        "pattern": "^(con|prn|aux|nul|com[0-9]|lpt[0-9])$"
+      }
+    },
+    "version": {
+      "type": "string",
+      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
+    },
+    "text": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "pattern": "^[^\\u0000-\\u001f]*$"
+    },
+    "description": {
+      "type": "string",
+      "maxLength": 2000,
+      "pattern": "^[^\\u0000-\\u0009\\u000b-\\u001f]*$"
+    },
+    "path": {
+      "type": "string",
+      "maxLength": 200,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*(/[A-Za-z0-9][A-Za-z0-9._-]*)*\\.(glb|json|txt|md)$"
+    },
     "equipment": {
-      "type": "array", "uniqueItems": true,
-      "items": { "enum": ["engine_obd", "tpms", "srs", "esc"] }
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "enum": [
+          "engine_obd",
+          "tpms",
+          "srs",
+          "esc"
+        ]
+      }
     }
   }
 }

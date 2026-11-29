@@ -1,5 +1,5 @@
 {
-  "$comment": "Shared by tests/test_addon_packaging.py (packager) and tests/tst_addons.cpp (registry). A case patches the base package (JSON merge patch; null removes a key; 'vehicle' patches vehicles[0]). File content '@glb' is a minimal valid binary glTF 2.0; '@glb-v1' declares version 1; '@glb-truncated' declares more bytes than the file has. 'skipOnWindows' cases cannot be created through the Win32 API.",
+  "$comment": "Shared by tests/test_addon_packaging.py (packager) and tests/tst_addons.cpp (registry). A case patches the base package (JSON merge patch; null removes a key; 'vehicle' patches vehicles[0]). File content '@glb' is a minimal valid binary glTF 2.0; '@glb-v1' declares version 1; '@glb-truncated' declares more bytes than the file has. 'skipOnWindows' cases cannot be created through the Win32 API. 'schemaRejects' marks invalid cases docs/addon.schema.json must reject on its own; the rest need file contents or cross-field checks.",
   "base": {
     "manifest": {
       "schemaVersion": 1,
@@ -109,56 +109,64 @@
       "valid": false,
       "manifest": {
         "schemaVersion": 2
-      }
+      },
+      "schemaRejects": true
     },
     {
       "name": "uppercase package id",
       "valid": false,
       "manifest": {
         "id": "Bad_Id"
-      }
+      },
+      "schemaRejects": true
     },
     {
       "name": "reserved device name id",
       "valid": false,
       "manifest": {
         "id": "con"
-      }
+      },
+      "schemaRejects": true
     },
     {
       "name": "two-part version",
       "valid": false,
       "manifest": {
         "version": "1.0"
-      }
+      },
+      "schemaRejects": true
     },
     {
       "name": "malformed minimum app version",
       "valid": false,
       "manifest": {
         "minAppVersion": "latest"
-      }
+      },
+      "schemaRejects": true
     },
     {
       "name": "missing publisher",
       "valid": false,
       "manifest": {
         "publisher": null
-      }
+      },
+      "schemaRejects": true
     },
     {
       "name": "control character in name",
       "valid": false,
       "manifest": {
         "name": "Bad\u0007name"
-      }
+      },
+      "schemaRejects": true
     },
     {
       "name": "name longer than 200",
       "valid": false,
       "manifest": {
         "name": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
-      }
+      },
+      "schemaRejects": true
     },
     {
       "name": "missing license file",
@@ -172,7 +180,8 @@
       "valid": false,
       "manifest": {
         "vehicles": []
-      }
+      },
+      "schemaRejects": true
     },
     {
       "name": "duplicate vehicle ids",
@@ -199,14 +208,16 @@
       "valid": false,
       "vehicle": {
         "id": "sedan"
-      }
+      },
+      "schemaRejects": true
     },
     {
       "name": "unknown simulation",
       "valid": false,
       "vehicle": {
         "simulation": "tractor"
-      }
+      },
+      "schemaRejects": true
     },
     {
       "name": "TPMS on a motorcycle",
@@ -216,7 +227,8 @@
           "engine_obd",
           "tpms"
         ]
-      }
+      },
+      "schemaRejects": true
     },
     {
       "name": "unknown equipment",
@@ -228,7 +240,8 @@
         ],
         "defaultEquipment": [],
         "lessons": []
-      }
+      },
+      "schemaRejects": true
     },
     {
       "name": "default outside options",
@@ -246,7 +259,8 @@
           "engine_obd",
           "engine_obd"
         ]
-      }
+      },
+      "schemaRejects": true
     },
     {
       "name": "model is not a GLB",

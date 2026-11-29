@@ -99,14 +99,16 @@ class AddonPackaging(unittest.TestCase):
             self.skipTest("jsonschema is not installed")
         schema = json.loads((ROOT / "docs/addon.schema.json").read_text(encoding="utf-8"))
         jsonschema.Draft202012Validator.check_schema(schema)
+        validator = jsonschema.Draft202012Validator(schema)
         for case in CONFORMANCE["cases"]:
-            if not case["valid"]:
-                continue
             with self.subTest(case["name"]):
                 source = Path(tempfile.mkdtemp(dir=self.root))
-                write_case(source, case)
-                _, manifest = pack.stage(source, Path(tempfile.mkdtemp(dir=self.root)))
-                jsonschema.validate(manifest, schema)
+                manifest = write_case(source, case)
+                if case["valid"]:
+                    _, staged = pack.stage(source, Path(tempfile.mkdtemp(dir=self.root)))
+                    validator.validate(staged)
+                elif case.get("schemaRejects"):
+                    self.assertTrue(list(validator.iter_errors(manifest)), "the schema accepts this mistake")
 
     def test_inventory_and_data_only_policy(self):
         payload, manifest = pack.stage(self.source, self.root / "stage")
