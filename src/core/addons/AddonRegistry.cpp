@@ -234,6 +234,7 @@ void AddonRegistry::rescan()
     QMap<QString, int> ids;
     for (const auto &directory : root.entryInfoList(QDir::Dirs | QDir::NoDotAndDotDot, QDir::Name)) {
         if (!validId(directory.fileName())) continue; // installers' hidden staging/backup folders
+        if (!QFileInfo::exists(QDir(directory.absoluteFilePath()).filePath(QStringLiteral("addon.json")))) continue;
         auto addon = readAddon(directory.absoluteFilePath());
         if (addon.valid()) for (const auto &vehicle : addon.vehicles) ++ids[vehicle.id];
         m_addons.append(addon);
@@ -259,6 +260,7 @@ QString AddonRegistry::inventory() const
     QString result;
     for (const auto &dir : QDir(m_directory).entryInfoList(QDir::Dirs | QDir::NoDotAndDotDot, QDir::Name)) {
         if (!validId(dir.fileName())) continue;
+        if (!QFileInfo::exists(QDir(dir.absoluteFilePath()).filePath(QStringLiteral("addon.json")))) continue;
         result += dir.fileName() + QLatin1Char(';');
         if (dir.isSymLink()) { result += QLatin1String("link;"); continue; }
         QDirIterator it(dir.absoluteFilePath(), QDir::Files | QDir::Hidden | QDir::System, QDirIterator::Subdirectories);

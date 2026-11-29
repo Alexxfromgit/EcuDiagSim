@@ -15,7 +15,7 @@ int main(void)
         [choice addButtonWithTitle:@"Cancel"];
         [application activateIgnoringOtherApps:YES];
         NSModalResponse response = [choice runModal];
-        if (response == NSAlertThirdButtonReturn) return 0;
+        if (response != NSAlertFirstButtonReturn && response != NSAlertSecondButtonReturn) return 0;
         NSURL *script = [[NSBundle mainBundle] URLForResource:@"install" withExtension:@"run"];
         NSTask *task = [[NSTask alloc] init];
         task.executableURL = [NSURL fileURLWithPath:@"/bin/sh"];

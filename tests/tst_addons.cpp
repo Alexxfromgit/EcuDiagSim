@@ -20,6 +20,11 @@ void tst_Addons::discoveryIntegrityAndRemoval()
     QTemporaryDir root;
     AddonRegistry registry(root.path(), QStringLiteral("0.4.0"));
     QCOMPARE(registry.installedCount(), 0);
+    QVERIFY(QDir(root.path()).mkdir(QStringLiteral("unrelated-notes")));
+    registry.rescan();
+    QVERIFY(registry.addons().isEmpty());
+    QVERIFY(!registry.uninstall(QStringLiteral("unrelated-notes")).isEmpty());
+    QVERIFY(QDir(root.path()).exists(QStringLiteral("unrelated-notes")));
     const auto directory = writeAddonFixture(root.path(), "test-bike", "road-bike", "motorcycle");
     registry.rescan();
     QCOMPARE(registry.installedCount(), 1);
