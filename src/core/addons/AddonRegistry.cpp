@@ -16,6 +16,7 @@
 #include <QRegularExpression>
 #include <QSet>
 #include <QStandardPaths>
+#include <QVersionNumber>
 #include <QtConcurrent/QtConcurrentRun>
 #include <QtEndian>
 

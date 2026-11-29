@@ -1,10 +1,17 @@
 #include "AddonTestUtil.h"
 #include "addons/AddonRegistry.h"
 
+#include <QDir>
 #include <QElapsedTimer>
+#include <QFile>
+#include <QFileInfo>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QSignalSpy>
 #include <QTemporaryDir>
 #include <QTest>
+#include <QVersionNumber>
 
 using namespace ecusim;
 

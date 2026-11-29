@@ -14,6 +14,7 @@
 #include <QUrl>
 
 #include <algorithm>
+#include <utility>
 #include <cmath>
 
 using namespace ecusim;

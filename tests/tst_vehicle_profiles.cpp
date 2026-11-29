@@ -5,6 +5,11 @@
 #include "sim/ScenarioRunner.h"
 #include "vehicle/VehicleParameters.h"
 
+#include <QDir>
+#include <QFile>
+#include <QJsonDocument>
+#include <QJsonObject>
+
 using namespace ecusim;
 using namespace testutil;
 
@@ -452,7 +457,7 @@ void tst_VehicleProfiles::motorcycleDiagnosticNames()
     Simulation sim(kind(VehicleKind::Motorcycle));
     QCOMPARE(sim.sensors().wss[0].config().name, QStringLiteral("Front wheel speed sensor"));
     QVERIFY(sim.faultTarget(QStringLiteral("bulb_low_left"))->name.contains(QStringLiteral("Headlamp")));
-    for (const QString &id : {"side_stand", "clutch_switch", "engine_stop", "tilt"})
+    for (const QString &id : QStringList{"side_stand", "clutch_switch", "engine_stop", "tilt"})
         QVERIFY2(sim.sensors().byId(id), qPrintable(id));
     Simulation car(kind(VehicleKind::ManualCar));
     QVERIFY(!car.sensors().byId(QStringLiteral("side_stand"))); // rider switches only on the bike
