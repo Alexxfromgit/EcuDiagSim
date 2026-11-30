@@ -35,6 +35,9 @@ class AppController : public QObject
     Q_PROPERTY(QString errorText READ errorText CONSTANT)
     Q_PROPERTY(QVariantMap electrical READ electrical NOTIFY frameUpdated)
     Q_PROPERTY(QVariantList electricalNodes READ electricalNodes NOTIFY vehicleChanged)
+    // Small per-frame view of the circuit, for panels that do not need every branch.
+    Q_PROPERTY(bool electricalFitted READ electricalFitted NOTIFY frameUpdated)
+    Q_PROPERTY(QVariantMap electricalBattery READ electricalBattery NOTIFY frameUpdated)
 
     // --- settings (saved between runs) ---
     Q_PROPERTY(bool startOnLaunch READ startOnLaunch WRITE setStartOnLaunch NOTIFY settingsChanged)
@@ -93,6 +96,8 @@ class AppController : public QObject
     // --- vehicle state for the views ---
     Q_PROPERTY(QVariantMap cluster READ cluster NOTIFY frameUpdated)
     Q_PROPERTY(QVariantMap vehicle READ vehicle NOTIFY frameUpdated)
+    /// The vehicle's profile document; large, so kept out of the per-frame vehicle map.
+    Q_PROPERTY(QVariantMap vehicleProfile READ vehicleProfile NOTIFY vehicleChanged)
     Q_PROPERTY(QVariantList ecus READ ecus NOTIFY slowUpdated)
     Q_PROPERTY(QVariantList sensors READ sensors NOTIFY slowUpdated)
     /// Ids of the fitted sensors; changes only with the equipment, so views can use it as a stable model.
@@ -119,6 +124,10 @@ class AppController : public QObject
 public:
     QVariantMap electrical() const;
     QVariantList electricalNodes() const { return electrical().value(QStringLiteral("nodes")).toList(); }
+    bool electricalFitted() const;
+    QVariantMap electricalBattery() const;
+    /// One circuit branch as in electrical().branches; empty for an unknown ID.
+    Q_INVOKABLE QVariantMap electricalBranch(const QString &id) const;
     Q_INVOKABLE QVariantMap measureVoltage(const QString &positive, const QString &negative) const;
     explicit AppController(QObject *parent = nullptr);
     ~AppController() override;
@@ -223,6 +232,7 @@ public:
 
     QVariantMap cluster() const;
     QVariantMap vehicle() const;
+    QVariantMap vehicleProfile() const;
     QVariantList ecus() const;
     QVariantList sensors() const;
     QStringList sensorIds() const;
@@ -301,6 +311,11 @@ private:
     QString m_pendingVehicleId; ///< requested before the first add-on scan finished
     int m_modelRevision = 0;
     QVariantList m_builtinLessons;
+    // faultTargets() is read from QML far more often than it changes (equipmentChanged): built once.
+    mutable QVariantList m_faultTargets;
+    mutable bool m_faultTargetsValid = false;
+    mutable QVariantMap m_vehicleProfile;
+    mutable bool m_vehicleProfileValid = false;
     QHash<QString, quint64> m_vehicleFrameCounts;
     TraceModel *m_trace;
     ScannerViewModel *m_scanner;
