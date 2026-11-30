@@ -76,6 +76,10 @@ private slots:
     void documentedSensorThresholds();
     void lampFusesAndGrounds();
     void serviceSpecifications();
+    void crankSensorCircuit();
+    void chatteringDriverSettles();
+    void oilPressureSwitch();
+    void radiatorCoolantSensor();
     void packagedLessons_data();
     void packagedLessons();
     void rejectsInvalidCircuits();
@@ -590,10 +594,11 @@ void tst_HondaElectrical::sensorsFollowTheirCharacteristics()
     Simulation sim(hondaObdConfig());
     testutil::startEngine(sim);
     sim.driver().throttlePedal = .3; sim.run(3000);
-    QCOMPARE(sim.electrical().sensorIds().size(), 8);
+    QCOMPARE(sim.electrical().sensorIds().size(), 10);
     for (const QString &id : sim.electrical().sensorIds()) {
         Sensor *s = sim.sensors().circuitSensor(id);
         QVERIFY2(s && s->config().wired, qPrintable(id));
+        if (s->config().digital) continue; // a pulse train's average shifts with the PCM pull-up
         QVERIFY2(std::abs(s->voltage() - s->nominalVoltage()) < .03,
             qPrintable(QStringLiteral("%1: %2 V at the PCM, %3 V nominal").arg(id).arg(s->voltage()).arg(s->nominalVoltage())));
     }
@@ -746,7 +751,7 @@ void tst_HondaElectrical::wiredSensorsOfferElementFaultsOnly()
 {
     // Wiring faults belong to the circuit branches; the sensor itself can still drift or stick.
     Simulation sim(hondaConfig());
-    for (const char *id : {"ect", "iat", "map", "tps", "tps_b", "app_a", "app_b"}) {
+    for (const char *id : {"ect", "ect2", "iat", "map", "tps", "tps_b", "app_a", "app_b"}) {
         const FaultTarget *target = sim.faultTarget(QString::fromLatin1(id));
         QVERIFY2(target, id);
         QVERIFY2(!target->faultTypes.contains(FaultType::OpenCircuit), id);
@@ -840,12 +845,99 @@ void tst_HondaElectrical::serviceSpecifications()
     }
 }
 
+void tst_HondaElectrical::chatteringDriverSettles()
+{
+    // With the PCM ground open its wake input and the A7 driver feed back on each other; the
+    // driver must drop out (chatter) instead of leaving the whole network without a solution.
+    Simulation sim(hondaConfig());
+    testutil::startEngine(sim); sim.run(3000);
+    QVERIFY(sim.injectFault("el_pcm_ground", openCircuit()));
+    for (int i = 0; i < 1500; ++i) {
+        sim.run(1);
+        QVERIFY2(sim.electrical().voltage("pcm_gnd"), qPrintable(QString::number(i)));
+    }
+    QVERIFY(!sim.electrical().supplied("ECM"));
+    QVERIFY(*sim.electrical().voltage("pcm_gnd") > 5); // inputs pull it up; the oil switch pull-up partly down
+}
+
+void tst_HondaElectrical::crankSensorCircuit()
+{
+    // ESM P0335: CKP pin 3 is supplied from PGM-FI main relay 1; pin 1 reads the PCM's 5 V pull-up.
+    Simulation sim(hondaConfig());
+    testutil::startEngine(sim); sim.run(2000);
+    QVERIFY(sim.vehicle().engineRunning());
+    const double average = *sim.electrical().voltage("ckp_pcm", "pcm_gnd");
+    QVERIFY2(average > 2.2 && average < 2.8, qPrintable(QString::number(average)));
+    // A grounded signal wire: no pulses, the engine stalls and P0335 sets.
+    QVERIFY(sim.injectFault("el_ckp_wire", {FaultType::ShortToGround}));
+    sim.run(3000);
+    QVERIFY(!sim.vehicle().engineRunning());
+    QVERIFY(sim.ecm().dtcs().testFailed(dtc::P0335));
+    sim.clearFault("el_ckp_wire");
+    // An open supply: the starter cranks but the PCM sees only its pull-up, so there is no start.
+    QVERIFY(sim.injectFault("el_ckp_ig_wire", openCircuit()));
+    sim.driver().ignition = Ignition::Off; sim.run(100);
+    sim.requestEngineStart(); sim.run(400);
+    QVERIFY(sim.vehicle().starterEngaged());
+    QVERIFY(*sim.electrical().voltage("ckp_pcm", "pcm_gnd") > 4.0);
+    sim.run(3000);
+    QVERIFY(!sim.vehicle().engineRunning());
+    QVERIFY(sim.ecm().dtcs().testFailed(dtc::P0335));
+    QCOMPARE(sim.sensors().ckp.circuit(), CircuitState::Open);
+}
+
+void tst_HondaElectrical::oilPressureSwitch()
+{
+    // ESM: the switch grounds B7 (12 V pull-up in the PCM) when the pressure is lost.
+    Simulation sim(hondaConfig());
+    QVERIFY(!sim.faultTarget(QStringLiteral("eop"))); // the switch replaces the generic sensor
+    QVERIFY(!sim.ecm().dtcs().find(dtc::P0522));
+    sim.driver().ignition = Ignition::On; sim.run(500);
+    QVERIFY(*sim.electrical().voltage("opsw_pcm", "pcm_gnd") < .5);
+    QVERIFY(sim.ecm().oilWarning());
+    testutil::startEngine(sim); sim.run(2000);
+    QVERIFY(*sim.electrical().voltage("opsw_pcm", "pcm_gnd") > 11);
+    QVERIFY(!sim.ecm().oilWarning());
+    // A failing pump closes the switch: the lamp comes on while running.
+    QVERIFY(sim.injectFault("oil_pump", {FaultType::Failure}));
+    sim.run(3000);
+    QVERIFY(sim.ecm().oilWarning());
+    sim.clearFault("oil_pump"); sim.run(3000);
+    QVERIFY(!sim.ecm().oilWarning());
+    // A grounded B7 wire keeps the lamp on; an open one hides it even with the engine stopped.
+    QVERIFY(sim.injectFault("el_opsw_wire", {FaultType::ShortToGround})); sim.run(500);
+    QVERIFY(sim.ecm().oilWarning());
+    sim.clearFault("el_opsw_wire");
+    QVERIFY(sim.injectFault("el_opsw_wire", openCircuit()));
+    sim.driver().ignition = Ignition::Off; sim.run(200);
+    sim.driver().ignition = Ignition::On; sim.run(500);
+    QVERIFY(!sim.ecm().oilWarning());
+}
+
+void tst_HondaElectrical::radiatorCoolantSensor()
+{
+    // ECT sensor 2 at the radiator outlet (A34 / SG6): codes P2184/P2185 from the ESM.
+    Simulation sim(hondaConfig());
+    sim.driver().ignition = Ignition::On; sim.run(500);
+    QVERIFY(sim.sensors().ect2.config().wired);
+    QVERIFY(std::abs(sim.ecm().radiatorCoolantUsed() - sim.vehicle().radiatorOutletTemp()) < 2.0);
+    QVERIFY(pinNear(sim, "ect2_pcm", 3.1, .1).isEmpty()); // 20 degC on the shared ECT characteristic
+    QVERIFY(sim.injectFault("el_sg6_wire", openCircuit()));
+    sim.run(2500);
+    QVERIFY(sim.ecm().dtcs().testFailed(dtc::P2185));
+    QVERIFY(!sim.ecm().dtcs().testFailed(dtc::P0118)); // ECT1 returns through SG2
+    sim.clearFault("el_sg6_wire");
+    QVERIFY(sim.injectFault("el_ect2_wire", {FaultType::ShortToGround}));
+    sim.run(2500);
+    QVERIFY(sim.ecm().dtcs().testFailed(dtc::P2184));
+}
+
 void tst_HondaElectrical::packagedLessons_data()
 {
     QTest::addColumn<QString>("file");
     for (const char *name : {"02-prime-and-ground-drop", "03-starting-and-pcm-ground", "04-pump-short-and-fuse", "05-charging-circuit",
                              "06-charging-signals-and-eld", "07-battery-and-lighting-load", "08-sensor-supplies-and-returns",
-                             "09-pedal-and-throttle-tracks"})
+                             "09-pedal-and-throttle-tracks", "10-crank-sensor-oil-switch-and-ect2"})
         QTest::newRow(name) << QString::fromLatin1(name) + QStringLiteral(".json");
 }
 

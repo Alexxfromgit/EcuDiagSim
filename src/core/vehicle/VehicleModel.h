@@ -79,6 +79,9 @@ public:
         /// The ELD input as the PCM sees it: floating reads its 5 V pull-up.
         double eldVolts() const { return eld.value_or(5.0); }
     } chargingSignals;
+    /// Engine oil pressure switch input (PCM B7 on the Honda), when the vehicle's circuit wires it.
+    bool oilSwitchWired = false;
+    std::optional<double> oilSwitchVolts;
     bool runAllowed = true;     ///< ECM: run interlock (motorcycle engine stop / stand / tip-over)
     static constexpr double kAmbientTemp = 20.0;
     // Reference values of the car (VehicleParameters::of() has those of every kind).
@@ -166,6 +169,14 @@ public:
         return m_running || m_starter ? kBarometricKpa * (0.30 + 0.70 * std::clamp(m_throttle, 0.0, 1.0)) : kBarometricKpa;
     }
     static constexpr double kBarometricKpa = 101.3;
+    /// Radiator outlet coolant: close to ambient while the thermostat is shut, about 10 K below the
+    /// engine once it opens near 80 degC (estimated thermostat behaviour).
+    double radiatorOutletTemp() const
+    {
+        const double open = std::clamp((m_coolant - 76.0) / 8.0, 0.0, 1.0);
+        const double shut = kAmbientTemp + 0.15 * std::max(0.0, m_coolant - kAmbientTemp);
+        return shut + open * (m_coolant - 10.0 - shut);
+    }
     double transTemp() const { return m_transTemp; }
     double batteryVoltage() const { return m_voltage; }
     double brakePressureBar() const { return m_brake * 150.0; }

@@ -108,6 +108,8 @@ public:
     CircuitState circuit() const { return m_circuit; }
 
     /// The voltage the wiring delivers to the ECU pin (wired sensors), replacing the nominal one.
+    /// A digital sensor's pulses arrive only while that voltage (the pulse train's average) lies
+    /// inside its range limits; otherwise the line is open or shorted and the ECU sees none.
     void setCircuitVoltage(double volts);
     /// What a healthy circuit would deliver: the characteristic applied to the (faulted) value.
     double nominalVoltage() const { return m_nominal; }
@@ -150,6 +152,7 @@ struct SensorSet
 
     std::array<Sensor, 4> wss; ///< wheel speed FL, FR, RL, RR (ABS)
     Sensor ect;                ///< engine coolant temperature (ECM)
+    Sensor ect2;               ///< radiator outlet coolant temperature (ECM; only when a circuit wires it)
     Sensor tps;                ///< throttle position (ECM); track A where the body has two
     Sensor ckp;                ///< crankshaft position / engine speed (ECM)
     Sensor tft;                ///< transmission fluid temperature (TCM)
@@ -182,6 +185,8 @@ struct SensorSet
     /// Marks the sensors a vehicle circuit wires (its "sensors" section): fitted, read through
     /// the circuit, with an optional characteristic. An unfitted MAF stays unfitted.
     void fitCircuit(const QJsonObject &sensors);
+    /// A vehicle that reads oil pressure through a switch has no oil pressure sensor.
+    void fitOilPressureSensor(bool fitted);
     /// The sensor behind a circuit sensor id ("ect", "tps_b", ...), fitted or not.
     Sensor *circuitSensor(const QString &id);
     std::array<TpmsSensor, 4> tpms{{{0x1A2B3C11, 0x1A2B3C11, 0x1A2B3C11}, {0x1A2B3C22, 0x1A2B3C22, 0x1A2B3C22},

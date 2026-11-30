@@ -175,7 +175,7 @@ battery with an EMF behind its internal resistance whose state of charge and pol
 with the circuit current; the result becomes the vehicle's battery voltage. Optional `signals`
 (`eld`, `alt_l`, `alt_f`, `alt_c`) name node pairs the engine controller reads as charging-system
 inputs, which enables its charge-lamp request and ELD codes P1297/P1298.
-Optional `sensors` (`ect`, `iat`, `map`, `maf`, `tps`, `tps_b`, `app_a`, `app_b`) name the node pair
+Optional `sensors` (`ect`, `ect2`, `iat`, `map`, `maf`, `tps`, `tps_b`, `app_a`, `app_b`, `ckp`) name the node pair
 each sensor is read at, with evidence and an optional monotonic `curve` of 2–16 `[physical, volts]`
 points that replaces the generic characteristic, and optional `lowV` / `highV` range limits (inclusive;
 default 0.08 / 4.92 V) beyond which the input counts as a circuit fault. A branch `sensor` (`id`, `role`) makes it follow
@@ -184,7 +184,12 @@ halves of a potentiometer track, `ohms` being the whole track) or `output` (a so
 nominal voltage). Every listed sensor needs such an element. The engine controller then reads the
 solved pin voltage, so open supplies, returns and signals, shorts and shared references act through
 the wiring; it defines the matching circuit codes only for wired sensors. Wired sensors offer only
-element faults (stuck, offset, gain, noise, erratic); their wiring faults are branch faults.
+element faults (stuck, offset, gain, noise, erratic); their wiring faults are branch faults. A digital
+sensor (`ckp`) is wired as an `output` whose EMF is its pulse train's average (2.5 V while turning);
+the ECU sees pulses only while its input lies inside `lowV`..`highV`. The `oil_pressure` signal reads
+an oil pressure switch (closed by the `oil_pressure_low` control); it replaces the generic oil
+pressure sensor and its codes. A relay or source that reverses four times in one solve (it switches
+its own coil current) is held released for that solve, like a chattering relay.
 Consumers (`ECM`, `TCM`, `starter`, `fuel_pump`, `alternator`) bind both terminals, a matching branch
 (a load, or the source for `alternator`) and minimum voltage/current; unbound consumers retain the
 original training behavior. See the published schema and Honda

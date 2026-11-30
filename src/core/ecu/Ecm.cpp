@@ -59,13 +59,16 @@ Ecm::Ecm(SimContext &ctx)
     if (circuitWired(ctx.sensors.appA)) { d.define(dtcDef(P2122, 20, true)); d.define(dtcDef(P2123, 20, true)); }
     if (circuitWired(ctx.sensors.appB)) { d.define(dtcDef(P2127, 20, true)); d.define(dtcDef(P2128, 20, true)); }
     if (circuitWired(ctx.sensors.appA) && circuitWired(ctx.sensors.appB)) d.define(dtcDef(P2138, 50, true));
+    if (circuitWired(ctx.sensors.ect2)) { d.define(dtcDef(P2184, 20, true)); d.define(dtcDef(P2185, 20, true)); }
     if (!ctx.config.manual()) d.define(dtcDef(P0700, 3, true));
     d.define(dtcDef(P2176, 20, true));
     d.define(dtcDef(P0462, 20, true));
     d.define(dtcDef(P0463, 20, true));
-    d.define(dtcDef(P0522, 20));
-    d.define(dtcDef(P0523, 20));
-    d.define(dtcDef(P0524, 20));
+    if (ctx.sensors.eop.config().fitted) { // a wired oil pressure switch has no circuit codes
+        d.define(dtcDef(P0522, 20));
+        d.define(dtcDef(P0523, 20));
+        d.define(dtcDef(P0524, 20));
+    }
     if (!ctx.config.manual()) d.define(networkDtc(U0101));
     d.define(networkDtc(U0121));
     d.define(networkDtc(U0140));
@@ -167,6 +170,12 @@ Ecm::Ecm(SimContext &ctx)
             s.addObdPid(0x0B, [this] { return encU8(m_mapKpa); });
         }
         if (sn.tpsB.config().wired) s.addDid(0x1037, pin(&SensorSet::tpsB));
+        if (sn.ect2.config().wired) s.addDid(0x103C, pin(&SensorSet::ect2));
+        if (sn.ckp.config().wired) s.addDid(0x103D, pin(&SensorSet::ckp));
+        if (ctx.vehicle.oilSwitchWired) {
+            s.addDid(0x103A, [this] { return encU16(std::max(0.0, m_ctx.vehicle.oilSwitchVolts.value_or(0.0)) * 1000.0); });
+            s.addDid(0x103B, [this] { return encU8(m_oilSwitchClosed ? 1 : 0); });
+        }
         if (sn.appA.config().wired) {
             s.addDid(0x1038, pin(&SensorSet::appA));
             s.addObdPid(0x49, [this] { return encU8(m_ctx.sensors.appA.voltage() / 5.0 * 255.0); });
@@ -697,18 +706,36 @@ void Ecm::task100ms()
         m_haveFuel = true;
     }
 
+    // --- coolant temperature sensor 2 (radiator outlet, wired sensor input) ------
+    if (sensors.ect2.config().wired) {
+        const bool ect2Low = rangeLow(sensors.ect2), ect2High = rangeHigh(sensors.ect2);
+        dtcs().report(P2184, ect2Low);
+        dtcs().report(P2185, ect2High);
+        const bool fault = ect2Low || ect2High || dtcs().testFailed(P2184) || dtcs().testFailed(P2185);
+        m_ect2 = fault ? m_coolant : sensors.ect2.value();
+    }
+
     // --- oil pressure -------------------------------------------------------------
-    const double oilVolts = sensors.eop.voltage();
-    const bool eopLow = oilVolts < 0.2;
-    const bool eopHigh = oilVolts > 4.8;
-    dtcs().report(P0522, eopLow);
-    dtcs().report(P0523, eopHigh);
-    const bool eopOk = !eopLow && !eopHigh && !dtcs().testFailed(P0522) && !dtcs().testFailed(P0523);
-    m_oilBar = eopOk ? sensors.eop.value() : 0.0;
-    if (m_running && m_runMs > 3000 && eopOk)
-        dtcs().report(P0524, m_oilBar < 0.4);
-    // The lamp is lit with the engine stopped (no pressure) and, fail-safe, with a sensor fault.
-    m_oilWarn = !eopOk || m_oilBar < 0.4;
+    if (m_ctx.vehicle.oilSwitchWired) {
+        // Honda B7: the switch grounds the PCM's 12 V pull-up when the pressure is lost (about 0 V
+        // with the ignition ON, battery voltage running). The PCM requests the lamp over CAN; an
+        // open input therefore hides the key-on lamp, a grounded one keeps it on. No pressure value.
+        m_oilSwitchClosed = m_ctx.vehicle.oilSwitchVolts.value_or(0.0) < 6.0;
+        m_oilBar = 0.0;
+        m_oilWarn = m_oilSwitchClosed;
+    } else {
+        const double oilVolts = sensors.eop.voltage();
+        const bool eopLow = oilVolts < 0.2;
+        const bool eopHigh = oilVolts > 4.8;
+        dtcs().report(P0522, eopLow);
+        dtcs().report(P0523, eopHigh);
+        const bool eopOk = !eopLow && !eopHigh && !dtcs().testFailed(P0522) && !dtcs().testFailed(P0523);
+        m_oilBar = eopOk ? sensors.eop.value() : 0.0;
+        if (m_running && m_runMs > 3000 && eopOk)
+            dtcs().report(P0524, m_oilBar < 0.4);
+        // The lamp is lit with the engine stopped (no pressure) and, fail-safe, with a sensor fault.
+        m_oilWarn = !eopOk || m_oilBar < 0.4;
+    }
 
     if (m_obdPack)
         obdMonitors100ms();

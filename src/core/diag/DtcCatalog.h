@@ -76,6 +76,8 @@ constexpr quint32 P2127 = saeDtc('P', 0x2127); ///< pedal position sensor B circ
 constexpr quint32 P2128 = saeDtc('P', 0x2128); ///< pedal position sensor B circuit high
 constexpr quint32 P2135 = saeDtc('P', 0x2135); ///< throttle position sensor A/B correlation
 constexpr quint32 P2138 = saeDtc('P', 0x2138); ///< pedal position sensor A/B correlation
+constexpr quint32 P2184 = saeDtc('P', 0x2184); ///< engine coolant temperature sensor 2 circuit low
+constexpr quint32 P2185 = saeDtc('P', 0x2185); ///< engine coolant temperature sensor 2 circuit high
 // ABS: wheel speed sensors FL, FR, RL, RR with a failure type byte
 constexpr quint32 kWheelBase[4] = {0x0035, 0x0040, 0x0045, 0x0050};
 constexpr quint8 FtbShortGround = 0x11;
