@@ -86,7 +86,7 @@ public:
         bool fitted = true;     ///< false: optional equipment that this vehicle does not have
         /// Optional characteristic, (physical, volts) points with rising physical values; it
         /// replaces the linear voltsAtMin..voltsAtMax map.
-        QList<QPointF> curve;
+        QList<QPointF> curve{};
         /// Read through a vehicle circuit: the ECU pin voltage comes from the wiring, and
         /// wiring faults are injected on the circuit branches instead of the sensor.
         bool wired = false;
