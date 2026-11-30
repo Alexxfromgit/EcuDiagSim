@@ -42,7 +42,10 @@ public:
     bool contains(const QString &id) const { return m_branchIndex.contains(id); }
     QList<FaultType> faultTypes(const QString &id) const;
     QStringList blownFuses() const;
+    /// Every node and branch, for display. Cached until the circuit next changes.
     QVariantMap snapshot() const;
+    /// One branch as it appears in snapshot(); empty for an unknown ID.
+    QVariantMap branchSnapshot(const QString &id) const;
     std::optional<double> voltage(const QString &positive, const QString &negative = QStringLiteral("ground")) const;
     bool supplied(const QString &consumer) const;
     /// A named signal input (for example a PCM terminal) measured between its two nodes.
@@ -70,6 +73,7 @@ private:
     };
     double resistance(const Branch &branch) const;
     void updateEmfs();
+    QVariantMap branchState(int index) const;
     void solve(double batteryV);
     QJsonObject m_definition;
     QStringList m_nodes;
@@ -81,6 +85,8 @@ private:
     int m_primeMs = 2000;
     double m_batteryOhms = 0, m_capacityAh = 0, m_initialSoc = 1, m_batteryEmf = 0;
     bool m_dirty = true;
+    mutable QVariantMap m_snapshot;
+    mutable bool m_snapshotValid = false;
 };
 
 } // namespace ecusim
