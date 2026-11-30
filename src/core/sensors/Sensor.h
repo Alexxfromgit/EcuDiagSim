@@ -90,6 +90,10 @@ public:
         /// Read through a vehicle circuit: the ECU pin voltage comes from the wiring, and
         /// wiring faults are injected on the circuit branches instead of the sensor.
         bool wired = false;
+        /// Circuit-range limits of a wired sensor: below lowVolts or above highVolts the input
+        /// is out of range (a circuit fault).
+        double lowVolts = 0.08;
+        double highVolts = 4.92;
     };
 
     Sensor() = default;

@@ -149,7 +149,10 @@ def validate_electrical(circuit, evidence):
         require(isinstance(sensors, dict) and bool(sensors), "Invalid circuit sensors")
         for name, s in sensors.items():
             require(name in SENSORS and isinstance(s, dict)
-                    and {"positive", "negative", "evidence"} <= set(s) <= {"positive", "negative", "curve", "evidence"}
+                    and {"positive", "negative", "evidence"} <= set(s)
+                    <= {"positive", "negative", "curve", "lowV", "highV", "evidence"}
+                    and all(k not in s or (number(s[k]) and 0 <= s[k] <= 5) for k in ("lowV", "highV"))
+                    and s.get("lowV", 0) < s.get("highV", 5)
                     and isinstance(s["positive"], str) and s["positive"] in nodes
                     and isinstance(s["negative"], str) and s["negative"] in nodes and s["positive"] != s["negative"]
                     and evidence(s["evidence"]) and ("curve" not in s or curve(s["curve"])),

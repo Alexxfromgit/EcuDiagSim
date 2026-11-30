@@ -326,6 +326,9 @@ void SensorSet::fitCircuit(const QJsonObject &sensors)
         if (!s || (s == &maf && !maf.config().fitted)) continue;
         Sensor::Config c = s->config();
         c.fitted = c.wired = true;
+        const auto input = it.value().toObject();
+        c.lowVolts = input.value(QLatin1String("lowV")).toDouble(0.08);
+        c.highVolts = input.value(QLatin1String("highV")).toDouble(4.92);
         c.curve.clear();
         for (const auto &point : it.value().toObject().value(QLatin1String("curve")).toArray())
             c.curve.append({point.toArray().at(0).toDouble(), point.toArray().at(1).toDouble()});

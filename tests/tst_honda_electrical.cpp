@@ -73,6 +73,9 @@ private slots:
     void mafSupplyAndOutput();
     void wiredSensorsOfferElementFaultsOnly();
     void genericVehicleKeepsItsSensors();
+    void documentedSensorThresholds();
+    void lampFusesAndGrounds();
+    void serviceSpecifications();
     void packagedLessons_data();
     void packagedLessons();
     void rejectsInvalidCircuits();
@@ -271,11 +274,11 @@ void tst_HondaElectrical::chargingCircuit()
     testutil::startEngine(sim);
     sim.run(2000);
     QVERIFY(sim.electrical().supplied("alternator"));
-    // Printed 243: 13.9-15.1 V regulated at the alternator output, measured with the headlights on.
-    sim.driver().headlamps = 2; sim.run(2000);
+    // ESM charging check: 13.9-15.1 V at the alternator with the high beams on.
+    sim.driver().headlamps = 2; sim.driver().highBeam = true; sim.run(2000);
     const double b = *sim.electrical().voltage("alt_b", "engine_ground");
     QVERIFY2(b > 13.9 && b < 15.1, qPrintable(QString::number(b)));
-    sim.driver().headlamps = 0; sim.run(2000);
+    sim.driver().headlamps = 0; sim.driver().highBeam = false; sim.run(2000);
     QVERIFY(sim.vehicle().batteryVoltage() > 13.9);
 
     QVERIFY(sim.injectFault(target, openCircuit()));
@@ -564,9 +567,9 @@ void tst_HondaElectrical::sensorTerminalVoltages()
         QVERIFY2(error.isEmpty(), qPrintable(error));
     }
     for (const auto &[node, volts] : std::initializer_list<std::pair<const char *, double>>{
-             {"tpsa_pcm", .8}, {"tpsb_pcm", 1.7}, {"appa_pcm", 1.0}, {"appb_pcm", .5}, {"map_pcm", 3.0},
+             {"tpsa_pcm", .8}, {"tpsb_pcm", 1.7}, {"appa_pcm", 1.0}, {"appb_pcm", .5}, {"map_pcm", 2.9},
              {"ect_pcm", 3.1}, {"iat_pcm", 2.5}}) {
-        const QString error = pinNear(sim, node, volts);
+        const QString error = pinNear(sim, node, volts, .06);
         QVERIFY2(error.isEmpty(), qPrintable(error));
     }
     sim.driver().throttlePedal = 1.0; sim.run(600); // the throttle follows the pedal at key-on
@@ -768,6 +771,73 @@ void tst_HondaElectrical::genericVehicleKeepsItsSensors()
     QVERIFY(!sim.ecm().dtcs().find(dtc::P0107));
     QVERIFY(!sim.ecm().dtcs().find(dtc::P2138));
     QVERIFY(!sim.faultTarget(QStringLiteral("app_a")));
+}
+
+void tst_HondaElectrical::documentedSensorThresholds()
+{
+    // ESM DTC troubleshooting readings become each input's range limits.
+    Simulation sim(hondaObdConfig());
+    const auto limits = [&](const Sensor &s) { return std::pair(s.config().lowVolts, s.config().highVolts); };
+    QCOMPARE(limits(sim.sensors().map), std::pair(.23, 4.49));
+    QCOMPARE(limits(sim.sensors().ect), std::pair(.08, 4.9));
+    QCOMPARE(limits(sim.sensors().tpsB), std::pair(.3, 4.8));
+    QCOMPARE(limits(sim.sensors().appB), std::pair(.2, 4.0));
+    QCOMPARE(limits(sim.sensors().maf), std::pair(.1, 4.89));
+    // The MAP scale runs through 3 kPa / 0.23 V and 160 kPa / 4.49 V.
+    QVERIFY(std::abs(sim.sensors().map.toVoltage(101.3) - 2.90) < .01);
+    QVERIFY(std::abs(sim.sensors().map.toPhysical(1.0) - 31.4) < .2);
+    // Pedal B tops out at 2.4 V, so its high limit of 4.0 V catches an open SG5 return early.
+    testutil::startEngine(sim); sim.run(1000);
+    QVERIFY(sim.injectFault("el_sg5_wire", openCircuit()));
+    sim.run(500);
+    QVERIFY(sim.sensors().appB.voltage() >= 4.0);
+    QVERIFY(sim.ecm().dtcs().testFailed(dtc::P2128));
+}
+
+void tst_HondaElectrical::lampFusesAndGrounds()
+{
+    // ESM headlight diagram: each lamp has its own MICU output fuse and its side's ground.
+    Simulation sim(hondaConfig());
+    sim.driver().ignition = Ignition::On; sim.driver().headlamps = 2; sim.run(200);
+    for (const char *load : {"el_hl_lo_l", "el_hl_lo_r", "el_park_lamps", "el_park_r", "el_rear_lamps"})
+        QVERIFY2(sim.electrical().branchCurrent(load) > .3, load);
+    // An open G302 kills the left headlight and left position light only.
+    QVERIFY(sim.injectFault("el_g302", openCircuit())); sim.run(50);
+    QVERIFY(sim.electrical().branchCurrent("el_hl_lo_l") < .01);
+    QVERIFY(sim.electrical().branchCurrent("el_park_lamps") < .01);
+    QVERIFY(sim.electrical().branchCurrent("el_hl_lo_r") > 3);
+    QVERIFY(sim.electrical().branchCurrent("el_rear_lamps") > 1); // G901 returns the rear lamps
+    sim.clearFault("el_g302"); sim.run(50);
+    // A short on the left low-beam feed blows No.30 (15 A) alone; the high beam stays available.
+    QVERIFY(sim.injectFault("el_hl_lo_l_drv", {FaultType::ShortToGround})); sim.run(50);
+    QCOMPARE(sim.electrical().blownFuses(), QStringList{QStringLiteral("el_dr_f30")});
+    sim.driver().highBeam = true; sim.run(50);
+    QVERIFY(sim.electrical().branchCurrent("el_hl_hi_l") > 3);
+    QVERIFY(sim.electrical().branchCurrent("el_hl_lo_r") > 3);
+}
+
+void tst_HondaElectrical::serviceSpecifications()
+{
+    // ESM design specifications and service data now in the profile.
+    const auto config = hondaConfig();
+    const auto &p = config.parameters();
+    QCOMPARE(p.massKg, 1607.0);
+    QCOMPARE(p.idleRpm, 800.0);
+    QCOMPARE(p.redlineRpm, 7300.0);
+    QCOMPARE(p.finalDrive, 4.437);
+    Simulation sim(config);
+    QCOMPARE(sim.electrical().batteryCapacityAh(), 45.0);
+    // Alternator: 105 A rated at 13.5 V, at least 87.5 A in the service check.
+    const auto branches = config.profile()->document.value("electrical").toObject().value("branches").toArray();
+    for (const auto &value : branches) {
+        const auto b = value.toObject();
+        if (b.value("id") == QLatin1String("el_alternator")) {
+            const double amps = (b.value("volts").toDouble() - 13.5) / b.value("ohms").toDouble();
+            QVERIFY2(std::abs(amps - 105) < 1 && amps >= 87.5, qPrintable(QString::number(amps)));
+            QCOMPARE(b.value("maxA").toDouble(), 105.0);
+        }
+        if (b.value("id") == QLatin1String("el_acg_f7")) QCOMPARE(b.value("ratingA").toDouble(), 15.0);
+    }
 }
 
 void tst_HondaElectrical::packagedLessons_data()

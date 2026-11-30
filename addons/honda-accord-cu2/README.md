@@ -1,4 +1,4 @@
-# Honda Accord CU2, personal package 0.5.0
+# Honda Accord CU2, personal package 0.5.1
 
 Target: 2009 European saloon, Type S, K24Z3 2.4 petrol, five-speed automatic,
 left-hand drive. The owner accepts the supplied 2011 exterior as the visual model.
@@ -9,8 +9,9 @@ This is an initial simulation profile, not a complete reproduction of Honda cont
 - Owner-manual dimensions, fuel capacity and displacement drive the plant and GLB scale.
 - Five forward ratios and reverse use a provisional Honda Japan CU2 reference. Their European
   MM7A applicability is not established. All such values are explicitly marked estimated.
-- Kerb mass is provisionally 1560 kg within the owner's manual range; tyres are provisionally
-  235/45R18. Exact loaded radius, mass, engine curve and redline need more evidence.
+- Honda's 2009 European service manual (ESM) supplies the K24Z3 automatic's kerb mass (1,607 kg),
+  MM7A ratios and final drive, 800 rpm idle and 7,300 rpm fuel cutoff. Tyres remain provisionally
+  235/45R18; loaded radius and the engine torque curve still need evidence.
 - PCM, VSA, driver Multiplex and cluster markers follow service-manual assembly locations.
   Coordinates are estimated from drawings, not measured CAD. Wheel markers use nominal track
   and wheelbase. Markers without a supported location are omitted from 3D, still accessible in
@@ -25,23 +26,27 @@ This is an initial simulation profile, not a complete reproduction of Honda cont
   (which also feeds PCM C10 IG1), FI MAIN 17, PGM-FI relays 1 and 2, PCM A7/A16 drivers, the
   inertia cutoff upstream of relay 2, and the G101/G603 returns. G101 is shared by the P/N
   starter return and the PCM grounds. Both logical ECM/TCM nodes share the physical PCM supply.
-- Battery: an estimated 60 Ah battery behind 0.010 Ohm with state of charge and polarization.
+- Battery: the documented 45 Ah battery behind an estimated 0.010 Ohm with state of charge and polarization.
   Cranking sags the terminal to about 10.5 V, lamps drain it with the engine stopped, and the
   cluster, BCM and PCM all see the resulting voltage.
 - Charging: ACG 7 feeds the alternator IG terminal and the ELD; the alternator B output joins the
-  No.1 100 A junction. The alternator is a 14.5 V / 0.0114 Ohm source derived from the documented
-  13.9-15.1 V regulated voltage and 87.5 A at 13.5 V, with an estimated 12.7 V low set-point while
-  its C input is held low. A resistive B cable now lowers the charging voltage.
+  No.1 100 A junction. The alternator is a 14.5 V / 0.0095 Ohm source from the ESM's rated 105 A at
+  13.5 V, limited to 105 A, regulating inside the documented 13.9-15.1 V (checked with the high beams
+  on); its 12.7 V low set-point while C is held low is estimated. A resistive B cable lowers the
+  charging voltage.
 - PCM charging inputs: ALTL (B46) drives the charge lamp over CAN, ALTC (B45) holds the regulator
   at its standard set-point, ALTF (B47) falls with field duty, and the ELD (A24) falls with load.
   Their key-on and running voltages match the PCM terminal table. ELD circuit faults set P1297/P1298.
-- Lighting: AS LT MAIN 50 A and DR LT MAIN 40 A behind the ELD feed the Multiplex lamp drivers for
-  55 W low beams, 60 W high beams and 30 W of small lamps, following the driver's light switch.
+- Lighting: AS LT MAIN 50 A and DR LT MAIN 40 A behind the ELD feed the MICU lamp outputs through
+  their own fuses (driver's 30/28/27, passenger's 4/1/2) to 55 W low beams, 60 W high beams and 5 W
+  small lamps, returning through G302 (left front), G201 (right front) and G901 (rear).
 - Engine sensors on the PCM 5 V supplies: VCC1/SG1 (C13/C14) feed the MAP sensor (C11) and the
   output shaft speed sensor supply; SG2 (B34) returns ECT1 (B24) and IAT (B32) against PCM
   pull-ups; VCC3/SG3 (C12/C43) feed both throttle position tracks (C20, C21); the pedal sensor
   has independent tracks on VCC4/SG4 (A26/A36, A18) and VCC5/SG5 (A25/A35, A19); the MAF (B31/B33)
-  is supplied from PGM-FI main relay 1. Key-on and idle pin voltages follow the terminal table.
+  is supplied from PGM-FI main relay 1. Key-on and idle pin voltages follow the terminal table,
+  and each input's fault limits are the ESM troubleshooting readings. ECT1, MAP, MAF/IAT, the
+  throttle body and the pedal module have 3D markers from the ESM location drawings.
   Each VCC output is separately current-limited and drops with the PCM supply. Circuit codes
   P0107/P0108, P0112/P0113, P0117/P0118, P0122/P0123, P0222/P0223, P2122/P2123, P2127/P2128,
   P2135 and P2138 (and P0102/P0103 with the engine-OBD pack) follow the wiring; DIDs 0x1035-0x1039
@@ -68,8 +73,8 @@ network. DTCs other than P0562, P1297/P1298 and the sensor circuit codes listed 
 services, CAN IDs and wiring paths remain the simulator's training definitions. D/S paddle
 logic, EPS, immobilizer, HVAC, the A/F and secondary oxygen sensors, knock, cam/crank sensor
 wiring, ECT2 and the transmission sensors are not yet implemented. Sensor characteristics
-between documented points, pull-up/pull-down and track resistances, the 50 mA VCC limit, DTC
-thresholds and the limp reactions are estimates. The viewer's animated harness is schematic;
+between documented points, pull-up/pull-down and track resistances, the 50 mA VCC limit, DTC debounce
+and the limp reactions are estimates. The viewer's animated harness is schematic;
 electrical branches use the separate extracted functional circuit and do not acquire invented 3D
 wire routes.
 

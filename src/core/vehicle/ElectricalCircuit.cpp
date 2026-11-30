@@ -101,7 +101,10 @@ bool ElectricalCircuit::validate(const QJsonObject &json,
         for (auto it = sensors.begin(); it != sensors.end(); ++it) {
             const auto s = it.value().toObject();
             if (!knownSensors().contains(it.key()) || !it.value().isObject()
-                || !keys(s, {"positive", "negative", "curve", "evidence"})
+                || !keys(s, {"positive", "negative", "curve", "lowV", "highV", "evidence"})
+                || (s.contains("lowV") && !number(s.value("lowV"), 0, 5))
+                || (s.contains("highV") && !number(s.value("highV"), 0, 5))
+                || s.value("lowV").toDouble(0) >= s.value("highV").toDouble(5)
                 || !nodes.contains(s.value("positive").toString()) || !nodes.contains(s.value("negative").toString())
                 || s.value("positive") == s.value("negative") || !evidence(s.value("evidence").toObject())
                 || (s.contains("curve") && !curve(s.value("curve"))))

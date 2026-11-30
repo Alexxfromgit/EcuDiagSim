@@ -775,5 +775,26 @@
       "maxA"
     ],
     "value": 0.0005
+  },
+  {
+    "name": "sensor low threshold above 5 V",
+    "path": [
+      "electrical",
+      "sensors",
+      "map",
+      "lowV"
+    ],
+    "value": 5.5
+  },
+  {
+    "name": "sensor thresholds reversed",
+    "path": [
+      "electrical",
+      "sensors",
+      "map",
+      "highV"
+    ],
+    "value": 0.1,
+    "schemaRejects": false
   }
 ]

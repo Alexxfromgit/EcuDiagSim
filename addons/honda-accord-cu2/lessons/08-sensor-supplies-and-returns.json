@@ -93,8 +93,8 @@
       "voltage": "map_pcm",
       "reference": "pcm_gnd",
       "op": ">",
-      "value": 2.9,
-      "note": "Printed 231: C11 MAP about 3.0 V with the ignition ON (atmospheric)."
+      "value": 2.8,
+      "note": "C11 about 3.0 V with the ignition ON (terminal table); 2.9 V on the HDS scale at 101.3 kPa."
     },
     {
       "action": "expect",

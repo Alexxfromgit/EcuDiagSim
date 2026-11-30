@@ -177,7 +177,8 @@ with the circuit current; the result becomes the vehicle's battery voltage. Opti
 inputs, which enables its charge-lamp request and ELD codes P1297/P1298.
 Optional `sensors` (`ect`, `iat`, `map`, `maf`, `tps`, `tps_b`, `app_a`, `app_b`) name the node pair
 each sensor is read at, with evidence and an optional monotonic `curve` of 2–16 `[physical, volts]`
-points that replaces the generic characteristic. A branch `sensor` (`id`, `role`) makes it follow
+points that replaces the generic characteristic, and optional `lowV` / `highV` range limits (inclusive;
+default 0.08 / 4.92 V) beyond which the input counts as a circuit fault. A branch `sensor` (`id`, `role`) makes it follow
 the plant value: `thermistor` (a load sized against its `pullup` load), `upper` / `lower` (the two
 halves of a potentiometer track, `ohms` being the whole track) or `output` (a source whose EMF is the
 nominal voltage). Every listed sensor needs such an element. The engine controller then reads the

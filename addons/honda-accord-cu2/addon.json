@@ -2,7 +2,7 @@
   "schemaVersion": 2,
   "id": "honda-accord-cu2",
   "name": "Honda Accord CU2 - personal add-on",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "publisher": "Personal local package",
   "description": "2009 Europe LHD Type S, K24Z3, five-speed automatic. Sourced starting, PGM-FI, charging, headlamp and engine-sensor circuits with a battery model, PCM charging and sensor inputs, virtual measurements and diagnostic lessons.",
   "license": "GLB: CC BY 4.0, Nieve5677; profile and lessons: MIT",
