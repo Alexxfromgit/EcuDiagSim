@@ -1,0 +1,246 @@
+{
+  "name": "Accord CU2: charging signals and ELD",
+  "description": "Measure the PCM charging inputs against the terminal table (printed 228-231): ALTL (B46), ALTC (B45), ALTF (B47) and the ELD (A24). Then find an open ELD signal wire (P1298), a C line shorted to ground (undercharging without a warning lamp) and an open L wire (no charge lamp with the engine stopped). Signal levels are averaged DC values; the PCM set-point strategy is not modelled.",
+  "simulations": [
+    "automatic-car"
+  ],
+  "level": "Advanced",
+  "topics": [
+    "Honda CU2",
+    "Electrical",
+    "Charging",
+    "Diagnosis"
+  ],
+  "steps": [
+    {
+      "action": "ignition",
+      "value": "off"
+    },
+    {
+      "action": "wait",
+      "ms": 50
+    },
+    {
+      "action": "ignition",
+      "value": "on"
+    },
+    {
+      "action": "wait",
+      "ms": 4000
+    },
+    {
+      "action": "expect",
+      "lamp": "battery",
+      "value": true,
+      "note": "Key ON, engine stopped: the regulator pulls L low and the PCM requests the charge lamp."
+    },
+    {
+      "action": "expect",
+      "voltage": "altl_pcm",
+      "reference": "pcm_gnd",
+      "op": "<",
+      "value": 0.5,
+      "note": "Printed 231: B46 about 0 V with the ignition ON."
+    },
+    {
+      "action": "expect",
+      "voltage": "pcm_5v",
+      "reference": "pcm_gnd",
+      "op": ">",
+      "value": 4.9,
+      "note": "Printed 228: sensor supplies about 5.0 V."
+    },
+    {
+      "action": "expect",
+      "voltage": "pcm_5v",
+      "reference": "pcm_gnd",
+      "op": "<",
+      "value": 5.1
+    },
+    {
+      "action": "startEngine"
+    },
+    {
+      "action": "wait",
+      "ms": 4000
+    },
+    {
+      "action": "expect",
+      "signal": "EngineRunning",
+      "value": 1
+    },
+    {
+      "action": "expect",
+      "lamp": "battery",
+      "value": false
+    },
+    {
+      "action": "expect",
+      "voltage": "altl_pcm",
+      "reference": "pcm_gnd",
+      "op": ">",
+      "value": 11,
+      "note": "Printed 231: B46 at battery voltage with the engine running."
+    },
+    {
+      "action": "expect",
+      "voltage": "altc_pcm",
+      "reference": "pcm_gnd",
+      "op": ">",
+      "value": 7.2,
+      "note": "Printed 231: B45 about 7.5 V, engine warm and running."
+    },
+    {
+      "action": "expect",
+      "voltage": "altc_pcm",
+      "reference": "pcm_gnd",
+      "op": "<",
+      "value": 7.8
+    },
+    {
+      "action": "expect",
+      "voltage": "altf_pcm",
+      "reference": "pcm_gnd",
+      "op": ">",
+      "value": 0.5,
+      "note": "Printed 231: B47 0.5-3.0 V depending on electrical load."
+    },
+    {
+      "action": "expect",
+      "voltage": "altf_pcm",
+      "reference": "pcm_gnd",
+      "op": "<",
+      "value": 3.0
+    },
+    {
+      "action": "expect",
+      "voltage": "eld_pcm",
+      "reference": "pcm_gnd",
+      "op": ">",
+      "value": 0.1,
+      "note": "Printed 228: A24 0.1-4.8 V depending on electrical load."
+    },
+    {
+      "action": "expect",
+      "voltage": "eld_pcm",
+      "reference": "pcm_gnd",
+      "op": "<",
+      "value": 4.8
+    },
+    {
+      "action": "inject",
+      "target": "el_eld_wire",
+      "fault": "open"
+    },
+    {
+      "action": "wait",
+      "ms": 4000
+    },
+    {
+      "action": "expect",
+      "dtc": "P1298",
+      "ecu": "ECM",
+      "status": "testFailed",
+      "note": "Printed 225: ELD circuit high voltage; the open input reads the PCM pull-up."
+    },
+    {
+      "action": "expect",
+      "voltage": "eld_pcm",
+      "reference": "pcm_gnd",
+      "op": ">",
+      "value": 4.9
+    },
+    {
+      "action": "clearFault",
+      "target": "el_eld_wire"
+    },
+    {
+      "action": "inject",
+      "target": "el_altc_wire",
+      "fault": "short_gnd"
+    },
+    {
+      "action": "wait",
+      "ms": 6000
+    },
+    {
+      "action": "expect",
+      "voltage": "battery",
+      "reference": "ground",
+      "op": "<",
+      "value": 13.0,
+      "note": "C held low selects the low set-point: the battery is no longer charged properly."
+    },
+    {
+      "action": "expect",
+      "lamp": "battery",
+      "value": false,
+      "note": "The alternator still generates, so L stays high and no lamp warns the driver."
+    },
+    {
+      "action": "clearFault",
+      "target": "el_altc_wire"
+    },
+    {
+      "action": "wait",
+      "ms": 6000
+    },
+    {
+      "action": "expect",
+      "voltage": "battery",
+      "reference": "ground",
+      "op": ">",
+      "value": 13.9
+    },
+    {
+      "action": "ignition",
+      "value": "off"
+    },
+    {
+      "action": "wait",
+      "ms": 50
+    },
+    {
+      "action": "inject",
+      "target": "el_altl_wire",
+      "fault": "open"
+    },
+    {
+      "action": "ignition",
+      "value": "on"
+    },
+    {
+      "action": "wait",
+      "ms": 4000
+    },
+    {
+      "action": "expect",
+      "lamp": "battery",
+      "value": false,
+      "note": "After the bulb check the lamp stays off with the engine stopped: the PCM only sees its own pull-up."
+    },
+    {
+      "action": "expect",
+      "voltage": "alt_l",
+      "reference": "engine_ground",
+      "op": "<",
+      "value": 0.1,
+      "note": "The regulator does pull L low at the alternator."
+    },
+    {
+      "action": "expect",
+      "voltage": "altl_pcm",
+      "reference": "pcm_gnd",
+      "op": ">",
+      "value": 11
+    },
+    {
+      "action": "clearFault",
+      "target": "el_altl_wire"
+    },
+    {
+      "action": "ignition",
+      "value": "off"
+    }
+  ]
+}

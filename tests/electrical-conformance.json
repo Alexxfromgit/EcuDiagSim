@@ -181,5 +181,203 @@
       "minimumV": 9,
       "minimumA": 1
     }
+  },
+  {
+    "name": "EMF on a wire",
+    "path": [
+      "electrical",
+      "branches",
+      0,
+      "volts"
+    ],
+    "value": 12
+  },
+  {
+    "name": "source EMF out of range",
+    "path": [
+      "electrical",
+      "branches",
+      31,
+      "volts"
+    ],
+    "value": 0
+  },
+  {
+    "name": "source EMF not a number",
+    "path": [
+      "electrical",
+      "branches",
+      31,
+      "volts"
+    ],
+    "value": "14.5"
+  },
+  {
+    "name": "source with unknown control",
+    "path": [
+      "electrical",
+      "branches",
+      31,
+      "control"
+    ],
+    "value": "undocumented"
+  },
+  {
+    "name": "source coil is not a load",
+    "path": [
+      "electrical",
+      "branches",
+      31,
+      "coil"
+    ],
+    "value": "el_main_100"
+  },
+  {
+    "name": "alternator consumer bound to a load",
+    "path": [
+      "electrical",
+      "consumers",
+      "alternator",
+      "load"
+    ],
+    "value": "el_fuel_pump"
+  },
+  {
+    "name": "battery without resistance",
+    "path": [
+      "electrical",
+      "battery",
+      "ohms"
+    ],
+    "value": 0
+  },
+  {
+    "name": "battery capacity out of range",
+    "path": [
+      "electrical",
+      "battery",
+      "capacityAh"
+    ],
+    "value": 1000
+  },
+  {
+    "name": "unknown battery field",
+    "path": [
+      "electrical",
+      "battery",
+      "chemistry"
+    ],
+    "value": "agm"
+  },
+  {
+    "name": "unknown PCM signal",
+    "path": [
+      "electrical",
+      "signals",
+      "oil_pressure"
+    ],
+    "value": {
+      "positive": "pcm_5v",
+      "negative": "pcm_gnd"
+    }
+  },
+  {
+    "name": "signal with unknown node",
+    "path": [
+      "electrical",
+      "signals",
+      "eld",
+      "positive"
+    ],
+    "value": "missing"
+  },
+  {
+    "name": "tracking on a wire",
+    "path": [
+      "electrical",
+      "branches",
+      0,
+      "track"
+    ],
+    "value": {
+      "branch": "el_alternator",
+      "fullScaleA": 10,
+      "atZeroV": 1,
+      "atFullV": 0
+    }
+  },
+  {
+    "name": "track of an unknown branch",
+    "path": [
+      "electrical",
+      "branches",
+      55,
+      "track",
+      "branch"
+    ],
+    "value": "el_missing"
+  },
+  {
+    "name": "normally closed switch",
+    "path": [
+      "electrical",
+      "branches",
+      4,
+      "normallyClosed"
+    ],
+    "value": true
+  },
+  {
+    "name": "non-boolean normally closed",
+    "path": [
+      "electrical",
+      "branches",
+      49,
+      "normallyClosed"
+    ],
+    "value": "yes"
+  },
+  {
+    "name": "low set-point without threshold",
+    "path": [
+      "electrical",
+      "branches",
+      31,
+      "lowSense"
+    ],
+    "value": {
+      "positive": "alt_c",
+      "negative": "engine_ground"
+    }
+  },
+  {
+    "name": "low set-point on a load",
+    "path": [
+      "electrical",
+      "branches",
+      27,
+      "lowVolts"
+    ],
+    "value": 12
+  },
+  {
+    "name": "source coil is a source",
+    "path": [
+      "electrical",
+      "branches",
+      55,
+      "coil"
+    ],
+    "value": "el_alternator"
+  },
+  {
+    "name": "unknown lighting control",
+    "path": [
+      "electrical",
+      "branches",
+      36,
+      "control"
+    ],
+    "value": "fog_lamps"
   }
 ]

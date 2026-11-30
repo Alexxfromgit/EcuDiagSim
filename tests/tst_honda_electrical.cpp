@@ -5,6 +5,7 @@
 #include <QFile>
 #include <QJsonDocument>
 #include <QJsonArray>
+#include "diag/DtcCatalog.h"
 
 using namespace ecusim;
 
@@ -33,6 +34,20 @@ private slots:
     void groundResistanceNeedsALoadTest();
     void sharedPcmGroundDisablesBothLogicalControllers();
     void shortBlowsFuseAndRepairNeedsReplacement();
+    void mainRelayFollowsTerminalTable();
+    void sharedG101Ground();
+    void chargingCircuit_data();
+    void chargingCircuit();
+    void alternatorStaysOpenWithEngineStopped();
+    void batterySagsWhileCrankingAndRecovers();
+    void headlampsLoadTheBatteryAndAlternator();
+    void pcmTerminalsMatchTheTerminalTable();
+    void chargeLampFollowsAlternatorL();
+    void openLWireHidesTheChargeLamp();
+    void shortedCLineLowersTheSetPoint();
+    void eldFaults_data();
+    void eldFaults();
+    void batteryCircuitIsOptional();
     void floatingNodesAreNotZeroVolts();
     void invalidFaultDoesNotReplaceTheExistingFault();
     void packagedLessons_data();
@@ -68,7 +83,7 @@ void tst_HondaElectrical::primeAndCranking()
 void tst_HondaElectrical::pumpFaults_data()
 {
     QTest::addColumn<QString>("target");
-    for (const char *id : {"el_pump_f9", "el_g603", "el_inertia_switch", "el_pump_coil", "el_fuel_pump"})
+    for (const char *id : {"el_g603", "el_inertia_switch", "el_pump_coil", "el_pump_relay", "el_a16_driver", "el_fuel_pump"})
         QTest::newRow(id) << QString::fromLatin1(id);
 }
 void tst_HondaElectrical::pumpFaults()
@@ -92,7 +107,7 @@ void tst_HondaElectrical::pumpFaults()
 void tst_HondaElectrical::starterFaults_data()
 {
     QTest::addColumn<QString>("target");
-    for (const char *id : {"el_g501", "el_starter_relay", "el_starter_coil", "el_starter_motor", "el_engine_ground", "el_st_switch"})
+    for (const char *id : {"el_pn_ground", "el_pn_switch", "el_starter_relay", "el_starter_coil", "el_starter_motor", "el_st_switch"})
         QTest::newRow(id) << QString::fromLatin1(id);
 }
 void tst_HondaElectrical::starterFaults()
@@ -149,13 +164,51 @@ void tst_HondaElectrical::shortBlowsFuseAndRepairNeedsReplacement()
     QVERIFY(sim.injectFault("el_inertia_switch", {FaultType::ShortToGround}));
     sim.run(20);
     QVERIFY(sim.electrical().blownFuses().contains("el_pump_f9"));
-    QVERIFY(sim.ecm().awake());
+    QVERIFY(!sim.ecm().awake()); // fuse 9 also feeds PCM C10 IG1
     sim.clearFault("el_inertia_switch"); sim.run(20);
     QVERIFY(!sim.electrical().supplied("fuel_pump"));
     QVERIFY(sim.electrical().blownFuses().contains("el_pump_f9"));
     sim.clearFault("el_pump_f9"); sim.run(20);
     QVERIFY(sim.electrical().blownFuses().isEmpty());
     QVERIFY(sim.electrical().supplied("fuel_pump"));
+    sim.run(500);
+    QVERIFY(sim.ecm().awake());
+}
+
+void tst_HondaElectrical::mainRelayFollowsTerminalTable()
+{
+    // Printed 228: A7 is Vb with the ignition OFF and about 0 V with it ON; A9 IGP is Vb when ON.
+    Simulation sim(hondaConfig());
+    sim.run(20);
+    QVERIFY(*sim.electrical().voltage("main_coil_return") > 11);
+    QVERIFY(*sim.electrical().voltage("fi17") > 11);
+    QVERIFY(!sim.electrical().supplied("ECM"));
+    sim.driver().ignition = Ignition::On; sim.run(100);
+    QVERIFY(*sim.electrical().voltage("main_coil_return") < .5);
+    QVERIFY(*sim.electrical().voltage("pgm_main") > 11);
+    QVERIFY(*sim.electrical().voltage("pump_f9") > 11);
+    // The inertia switch is upstream of relay 2 but downstream of the PCM IG1 tap.
+    QVERIFY(sim.injectFault("el_inertia_switch", openCircuit()));
+    sim.run(20);
+    QVERIFY(*sim.electrical().voltage("pump_f9") > 11);
+    QVERIFY(sim.electrical().supplied("ECM"));
+    QVERIFY(!sim.electrical().supplied("fuel_pump"));
+}
+
+void tst_HondaElectrical::sharedG101Ground()
+{
+    Simulation sim(hondaConfig());
+    QVERIFY(sim.injectFault("el_g101", openCircuit()));
+    sim.requestEngineStart(); sim.run(200);
+    QVERIFY(!sim.vehicle().starterEngaged());
+    QVERIFY(!sim.ecm().awake());
+    QVERIFY(*sim.electrical().voltage("pcm_gnd") > 9); // floating up through PCM inputs
+    sim.clearFault("el_g101");
+    QVERIFY(sim.injectFault("el_pn_ground", openCircuit()));
+    sim.driver().ignition = Ignition::Off; sim.run(50);
+    sim.requestEngineStart(); sim.run(200);
+    QVERIFY(!sim.vehicle().starterEngaged());
+    QVERIFY(sim.ecm().awake()); // the P/N lead alone leaves the PCM ground intact
 }
 
 void tst_HondaElectrical::floatingNodesAreNotZeroVolts()
@@ -177,10 +230,208 @@ void tst_HondaElectrical::invalidFaultDoesNotReplaceTheExistingFault()
     QCOMPARE(sim.activeFaults().first().fault.type, FaultType::OpenCircuit);
 }
 
+void tst_HondaElectrical::chargingCircuit_data()
+{
+    QTest::addColumn<QString>("target");
+    QTest::addColumn<bool>("outputAtB"); // regulated EMF still measurable at the B terminal
+    QTest::newRow("acg fuse") << QStringLiteral("el_acg_f7") << false;
+    QTest::newRow("ig terminal") << QStringLiteral("el_alt_ig") << false;
+    QTest::newRow("b cable") << QStringLiteral("el_alt_b_cable") << true;
+    QTest::newRow("alternator") << QStringLiteral("el_alternator") << false;
+}
+
+void tst_HondaElectrical::chargingCircuit()
+{
+    QFETCH(QString, target);
+    QFETCH(bool, outputAtB);
+    Simulation sim(hondaConfig());
+    testutil::startEngine(sim);
+    sim.run(2000);
+    QVERIFY(sim.electrical().supplied("alternator"));
+    // Printed 243: 13.9-15.1 V regulated at the alternator output.
+    const double b = *sim.electrical().voltage("alt_b", "engine_ground");
+    QVERIFY2(b > 13.9 && b < 15.1, qPrintable(QString::number(b)));
+    QVERIFY(sim.vehicle().batteryVoltage() > 13.9);
+
+    QVERIFY(sim.injectFault(target, openCircuit()));
+    sim.run(3000);
+    QVERIFY(sim.vehicle().engineRunning()); // the engine keeps running on the battery
+    QVERIFY(!sim.electrical().supplied("alternator"));
+    QVERIFY(sim.vehicle().batteryVoltage() < 13.0);
+    const auto atB = sim.electrical().voltage("alt_b", "engine_ground");
+    QCOMPARE(atB && *atB > 13.9, outputAtB);
+
+    sim.clearFault(target); sim.run(3000);
+    QVERIFY(sim.electrical().supplied("alternator"));
+    QVERIFY(sim.vehicle().batteryVoltage() > 13.9);
+}
+
+void tst_HondaElectrical::alternatorStaysOpenWithEngineStopped()
+{
+    Simulation sim(hondaConfig());
+    sim.driver().ignition = Ignition::On; sim.run(100);
+    QVERIFY(*sim.electrical().voltage("acg") > 11); // IG terminal is fed with the key ON
+    QVERIFY(!sim.electrical().supplied("alternator"));
+    QVERIFY(std::abs(*sim.electrical().voltage("alt_b", "battery")) < .05); // rectifier blocks; B follows the battery
+    // A generic alternator failure also stops the source while the engine runs.
+    testutil::startEngine(sim);
+    QVERIFY(sim.injectFault("alternator", {FaultType::Failure}));
+    sim.run(100);
+    QVERIFY(!sim.electrical().supplied("alternator"));
+}
+
+void tst_HondaElectrical::batterySagsWhileCrankingAndRecovers()
+{
+    Simulation sim(hondaConfig());
+    QVERIFY(sim.battery());
+    sim.driver().ignition = Ignition::On; sim.run(500);
+    const double rest = sim.vehicle().batteryVoltage();
+    QVERIFY2(rest > 12.2 && rest < 12.7, qPrintable(QString::number(rest)));
+    sim.requestEngineStart(); sim.run(300);
+    QVERIFY(sim.vehicle().starterEngaged());
+    // About 190 A through the internal resistance: the terminal sags but stays crankable.
+    const double cranking = sim.vehicle().batteryVoltage();
+    QVERIFY2(cranking > 9.5 && cranking < 11.5, qPrintable(QString::number(cranking)));
+    QVERIFY(*sim.electrical().batteryCurrentA() > 120);
+    QVERIFY(sim.runUntil([&] { return sim.vehicle().engineRunning(); }, 3000));
+    sim.run(8000);
+    // Charging: current flows into the battery and the terminal settles inside 13.9-15.1 V.
+    QVERIFY(*sim.electrical().batteryCurrentA() < -1);
+    const double charging = sim.vehicle().batteryVoltage();
+    QVERIFY2(charging > 13.9 && charging < 15.1, qPrintable(QString::number(charging)));
+    QVERIFY(sim.battery()->polarizationV() > 0.3);
+}
+
+void tst_HondaElectrical::headlampsLoadTheBatteryAndAlternator()
+{
+    Simulation sim(hondaConfig());
+    sim.driver().ignition = Ignition::On; sim.run(3000);
+    const double before = sim.vehicle().batteryVoltage(), eldBefore = *sim.vehicle().chargingSignals.eld;
+    sim.driver().headlamps = 2; sim.driver().highBeam = true; sim.run(2000);
+    // Two 55 W and two 60 W filaments plus 30 W of small lamps (rated at 13.5 V): about 17 A at
+    // a 12.3 V battery terminal, plus the PCM and ignition loads.
+    QVERIFY(sim.electrical().branchCurrent("el_eld_sense") > 16);
+    QVERIFY(sim.vehicle().batteryVoltage() < before - 0.15);
+    QVERIFY(*sim.vehicle().chargingSignals.eld < eldBefore - 0.5); // ELD falls with load
+    const double soc = sim.battery()->soc();
+    sim.run(10000);
+    QVERIFY(sim.battery()->soc() < soc); // the lights drain the battery with the engine stopped
+    sim.driver().headlamps = 0; sim.driver().highBeam = false;
+    testutil::startEngine(sim); sim.run(8000);
+    const double altfLight = *sim.vehicle().chargingSignals.altF;
+    const double altLight = sim.electrical().branchCurrent("el_alternator");
+    sim.driver().headlamps = 2; sim.driver().highBeam = true; sim.run(3000);
+    QVERIFY(sim.electrical().branchCurrent("el_alternator") > altLight + 10); // the alternator takes the load
+    QVERIFY(*sim.vehicle().chargingSignals.altF < altfLight - 0.2);         // FR duty rises
+    QVERIFY(sim.vehicle().batteryVoltage() > 13.5);
+}
+
+void tst_HondaElectrical::pcmTerminalsMatchTheTerminalTable()
+{
+    Simulation sim(hondaConfig());
+    sim.driver().ignition = Ignition::On; sim.run(3000);
+    const auto &pcm = sim.vehicle().chargingSignals;
+    QVERIFY(pcm.fitted);
+    // Printed 228-231: VCC about 5.0 V; B46 about 0 V with ignition ON; A24 0.1-4.8 V.
+    QVERIFY(std::abs(*sim.electrical().voltage("pcm_5v", "pcm_gnd") - 5.0) < .1);
+    QVERIFY(*pcm.altL < .5);
+    QVERIFY(*pcm.eld > .1 && *pcm.eld < 4.8);
+    testutil::startEngine(sim); sim.run(5000);
+    // Running: B46 at battery voltage, B45 about 7.5 V, B47 within 0.5-3.0 V.
+    QVERIFY(std::abs(*pcm.altL - sim.vehicle().batteryVoltage()) < 1.0);
+    QVERIFY2(std::abs(*pcm.altC - 7.5) < .3, qPrintable(QString::number(*pcm.altC)));
+    QVERIFY(*pcm.altF > .5 && *pcm.altF < 3.0);
+    QVERIFY(!sim.ecm().dtcs().testFailed(dtc::P1297) && !sim.ecm().dtcs().testFailed(dtc::P1298));
+}
+
+void tst_HondaElectrical::chargeLampFollowsAlternatorL()
+{
+    Simulation sim(hondaConfig());
+    sim.driver().ignition = Ignition::On; sim.run(4000); // past the cluster bulb check
+    QVERIFY(sim.ipc().state().battery);                   // L low: not generating
+    testutil::startEngine(sim); sim.run(2000);
+    QVERIFY(!sim.ipc().state().battery);
+    QVERIFY(sim.injectFault("el_acg_f7", openCircuit())); sim.run(1000);
+    QVERIFY(sim.ipc().state().battery); // immediately, long before the voltage falls
+    QVERIFY(sim.vehicle().engineRunning());
+}
+
+void tst_HondaElectrical::openLWireHidesTheChargeLamp()
+{
+    Simulation sim(hondaConfig());
+    QVERIFY(sim.injectFault("el_altl_wire", openCircuit()));
+    sim.driver().ignition = Ignition::On; sim.run(4000);
+    QVERIFY(!sim.ipc().state().battery); // the PCM reads its pull-up: no lamp with the engine stopped
+    QVERIFY(*sim.vehicle().chargingSignals.altL > 11);
+    QVERIFY(*sim.electrical().voltage("alt_l", "engine_ground") < .1); // the regulator does pull low
+}
+
+void tst_HondaElectrical::shortedCLineLowersTheSetPoint()
+{
+    Simulation sim(hondaConfig());
+    testutil::startEngine(sim); sim.run(8000);
+    QVERIFY(sim.vehicle().batteryVoltage() > 13.9);
+    QVERIFY(sim.injectFault("el_altc_wire", {FaultType::ShortToGround}));
+    sim.run(8000);
+    QVERIFY(*sim.vehicle().chargingSignals.altC < .1);
+    QVERIFY2(sim.vehicle().batteryVoltage() < 13.0, qPrintable(QString::number(sim.vehicle().batteryVoltage())));
+    QVERIFY(!sim.ipc().state().battery); // still generating: L stays high
+    sim.clearFault("el_altc_wire"); sim.run(8000);
+    QVERIFY(sim.vehicle().batteryVoltage() > 13.9);
+    // An open C line leaves the regulator at its standard set-point.
+    QVERIFY(sim.injectFault("el_altc_wire", openCircuit())); sim.run(8000);
+    QVERIFY(sim.vehicle().batteryVoltage() > 13.9);
+}
+
+void tst_HondaElectrical::eldFaults_data()
+{
+    QTest::addColumn<QString>("target");
+    QTest::addColumn<int>("fault");
+    QTest::addColumn<quint32>("code");
+    QTest::newRow("output shorted") << QStringLiteral("el_eld_wire") << int(FaultType::ShortToGround) << dtc::P1297;
+    QTest::newRow("signal open") << QStringLiteral("el_eld_wire") << int(FaultType::OpenCircuit) << dtc::P1298;
+    QTest::newRow("acg fuse") << QStringLiteral("el_acg_f7") << int(FaultType::OpenCircuit) << dtc::P1298;
+    QTest::newRow("g301") << QStringLiteral("el_g301") << int(FaultType::OpenCircuit) << dtc::P1298;
+}
+
+void tst_HondaElectrical::eldFaults()
+{
+    QFETCH(QString, target);
+    QFETCH(int, fault);
+    QFETCH(quint32, code);
+    Simulation sim(hondaConfig());
+    sim.driver().ignition = Ignition::On; sim.run(3000);
+    QVERIFY(!sim.ecm().dtcs().testFailed(code));
+    QVERIFY(sim.injectFault(target, {static_cast<FaultType>(fault)}));
+    sim.run(5000);
+    QVERIFY(sim.ecm().dtcs().testFailed(code));
+    sim.clearFault(target); sim.run(5000);
+    QVERIFY(!sim.ecm().dtcs().testFailed(code));
+}
+
+void tst_HondaElectrical::batteryCircuitIsOptional()
+{
+    // Without a battery section the circuit keeps the plant's generic voltage as an ideal source.
+    auto json = hondaConfig().profile()->document;
+    auto electrical = json.value("electrical").toObject();
+    electrical.remove("battery"); electrical.remove("signals");
+    json["electrical"] = electrical;
+    QString error;
+    auto profile = VehicleProfile::parse(json, VehicleKind::AutomaticCar, &error);
+    QVERIFY2(profile, qPrintable(error));
+    VehicleConfig config; config.setProfile(profile);
+    Simulation sim(config);
+    QVERIFY(!sim.battery());
+    QVERIFY(!sim.vehicle().chargingSignals.fitted);
+    testutil::startEngine(sim); sim.run(2000);
+    QCOMPARE(*sim.electrical().voltage("battery"), sim.vehicle().batteryVoltage());
+}
+
 void tst_HondaElectrical::packagedLessons_data()
 {
     QTest::addColumn<QString>("file");
-    for (const char *name : {"02-prime-and-ground-drop", "03-starting-and-pcm-ground", "04-pump-short-and-fuse"})
+    for (const char *name : {"02-prime-and-ground-drop", "03-starting-and-pcm-ground", "04-pump-short-and-fuse", "05-charging-circuit",
+                             "06-charging-signals-and-eld", "07-battery-and-lighting-load"})
         QTest::newRow(name) << QString::fromLatin1(name) + QStringLiteral(".json");
 }
 
@@ -191,7 +442,7 @@ void tst_HondaElectrical::packagedLessons()
     QString error;
     QVERIFY2(sim.scenario().loadFile(QStringLiteral(ECUSIM_SOURCE_DIR "/addons/honda-accord-cu2/lessons/") + file, &error), qPrintable(error));
     sim.scenario().start();
-    QVERIFY(sim.runUntil([&] { return sim.scenario().finished(); }, 30000));
+    QVERIFY(sim.runUntil([&] { return sim.scenario().finished(); }, 60000));
     QStringList failures;
     for (const auto &entry : sim.scenario().log())
         if (entry.level == ScenarioLogEntry::Level::Fail) failures.append(entry.text);
@@ -247,9 +498,12 @@ void tst_HondaElectrical::supplyFaults_data()
 {
     QTest::addColumn<QString>("target");
     QTest::addColumn<bool>("cranks");
-    for (const char *id : {"el_main_100", "el_ig_main_50", "el_battery_ground"})
+    // G101 is shared by the P/N starter return and the PCM grounds; the engine cable carries both.
+    for (const char *id : {"el_main_100", "el_ig_main_50", "el_battery_ground", "el_g101", "el_engine_ground"})
         QTest::newRow(id) << QString::fromLatin1(id) << false;
-    for (const char *id : {"el_acg_f7", "el_fi_main_f17", "el_main_relay", "el_main_coil", "el_pcm_ground", "el_pcm_load"})
+    // Fuse 9 feeds PCM C10 IG1 as well as the pump, so it is a PCM supply fault that still cranks.
+    for (const char *id : {"el_pump_f9", "el_pcm_ig1", "el_main_driver", "el_fi_main_f17", "el_main_relay",
+                           "el_main_coil", "el_pcm_ground", "el_pcm_load"})
         QTest::newRow(id) << QString::fromLatin1(id) << true;
 }
 

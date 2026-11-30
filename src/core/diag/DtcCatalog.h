@@ -60,6 +60,9 @@ constexpr quint32 P1601 = saeDtc('P', 0x1601); ///< side stand switch
 constexpr quint32 P1602 = saeDtc('P', 0x1602); ///< clutch lever switch
 constexpr quint32 P1603 = saeDtc('P', 0x1603); ///< engine stop switch
 constexpr quint32 P1604 = saeDtc('P', 0x1604); ///< tip-over sensor
+// Honda PCM codes, only defined when a vehicle circuit wires the matching PCM inputs.
+constexpr quint32 P1297 = saeDtc('P', 0x1297); ///< electrical load detector circuit low
+constexpr quint32 P1298 = saeDtc('P', 0x1298); ///< electrical load detector circuit high
 // ABS: wheel speed sensors FL, FR, RL, RR with a failure type byte
 constexpr quint32 kWheelBase[4] = {0x0035, 0x0040, 0x0045, 0x0050};
 constexpr quint8 FtbShortGround = 0x11;

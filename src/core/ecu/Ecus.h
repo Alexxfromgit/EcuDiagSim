@@ -101,6 +101,7 @@ private:
     bool m_mil = false;
     bool m_limp = false;
     bool m_coolantWarn = false;
+    bool m_chargeWarn = false; ///< PCM charge-lamp request from the alternator L terminal
     int m_crankMs = 0;
     int m_noSignalMs = 1000;
     qint64 m_runMs = 0;

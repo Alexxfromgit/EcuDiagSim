@@ -7,6 +7,7 @@
 
 #include <array>
 #include <cmath>
+#include <optional>
 
 namespace ecusim {
 
@@ -62,6 +63,17 @@ public:
     bool starterAllowed = true; ///< ECM: starter interlock (motorcycle neutral / stand / clutch logic)
     bool starterSupplyAvailable = true; ///< resolved starter motor circuit
     bool fuelPumpAvailable = true;      ///< resolved fuel pump circuit (pressure decay simplified)
+    bool alternatorOutputAvailable = true; ///< resolved alternator field and B-terminal output path
+    /// Battery terminal voltage resolved by a fitted circuit with a battery model; replaces the
+    /// generic charging/cranking voltage model when set.
+    std::optional<double> circuitBatteryVoltage;
+    /// Voltages at PCM charging-system terminals, measured against the PCM ground. Unset values
+    /// mean the vehicle has no such circuit (or the terminal is floating).
+    struct ChargingSignals
+    {
+        bool fitted = false; ///< the vehicle's circuit wires these PCM inputs
+        std::optional<double> eld, altL, altF, altC;
+    } chargingSignals;
     bool runAllowed = true;     ///< ECM: run interlock (motorcycle engine stop / stand / tip-over)
     static constexpr double kAmbientTemp = 20.0;
     // Reference values of the car (VehicleParameters::of() has those of every kind).

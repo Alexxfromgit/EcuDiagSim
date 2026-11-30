@@ -331,7 +331,8 @@
               "ECM",
               "TCM",
               "starter",
-              "fuel_pump"
+              "fuel_pump",
+              "alternator"
             ]
           },
           "additionalProperties": {
@@ -345,6 +346,66 @@
         },
         "evidence": {
           "$ref": "#/$defs/evidence"
+        },
+        "battery": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "ohms",
+            "capacityAh",
+            "initialSoc",
+            "evidence"
+          ],
+          "properties": {
+            "ohms": {
+              "type": "number",
+              "minimum": 0.001,
+              "maximum": 1
+            },
+            "capacityAh": {
+              "type": "number",
+              "minimum": 1,
+              "maximum": 300
+            },
+            "initialSoc": {
+              "type": "number",
+              "minimum": 0.05,
+              "maximum": 1
+            },
+            "evidence": {
+              "$ref": "#/$defs/evidence"
+            }
+          }
+        },
+        "signals": {
+          "type": "object",
+          "minProperties": 1,
+          "propertyNames": {
+            "enum": [
+              "eld",
+              "alt_l",
+              "alt_f",
+              "alt_c"
+            ]
+          },
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "positive",
+              "negative"
+            ],
+            "properties": {
+              "positive": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9_]{0,63}$"
+              },
+              "negative": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9_]{0,63}$"
+              }
+            }
+          }
         }
       }
     }
@@ -421,13 +482,19 @@
             "switch",
             "fuse",
             "relay",
-            "load"
+            "load",
+            "source"
           ]
         },
         "ohms": {
           "type": "number",
           "minimum": 0.001,
           "maximum": 1000000.0
+        },
+        "volts": {
+          "type": "number",
+          "minimum": 0.1,
+          "maximum": 60
         },
         "evidence": {
           "$ref": "#/$defs/evidence"
@@ -438,7 +505,11 @@
             "ignition",
             "start",
             "park_neutral",
-            "pump"
+            "pump",
+            "alternator",
+            "parking",
+            "low_beam",
+            "high_beam"
           ]
         },
         "coil": {
@@ -454,6 +525,69 @@
           "type": "number",
           "minimum": 0.1,
           "maximum": 500
+        },
+        "normallyClosed": {
+          "type": "boolean"
+        },
+        "lowVolts": {
+          "type": "number",
+          "minimum": 0.1,
+          "maximum": 60
+        },
+        "lowSense": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "positive",
+            "negative",
+            "belowV"
+          ],
+          "properties": {
+            "positive": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]{0,63}$"
+            },
+            "negative": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]{0,63}$"
+            },
+            "belowV": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 60
+            }
+          }
+        },
+        "track": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "branch",
+            "fullScaleA",
+            "atZeroV",
+            "atFullV"
+          ],
+          "properties": {
+            "branch": {
+              "type": "string",
+              "pattern": "^el_[a-z0-9_]{0,61}$"
+            },
+            "fullScaleA": {
+              "type": "number",
+              "minimum": 0.1,
+              "maximum": 1000
+            },
+            "atZeroV": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 60
+            },
+            "atFullV": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 60
+            }
+          }
         }
       },
       "allOf": [
@@ -461,7 +595,10 @@
           "if": {
             "properties": {
               "kind": {
-                "const": "switch"
+                "enum": [
+                  "switch",
+                  "source"
+                ]
               }
             }
           },
@@ -522,20 +659,130 @@
             ]
           },
           "else": {
+            "if": {
+              "properties": {
+                "kind": {
+                  "const": "source"
+                }
+              }
+            },
+            "then": {
+              "dependentRequired": {
+                "coil": [
+                  "pullInA"
+                ],
+                "pullInA": [
+                  "coil"
+                ]
+              }
+            },
+            "else": {
+              "not": {
+                "anyOf": [
+                  {
+                    "required": [
+                      "coil"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "pullInA"
+                    ]
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "source"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "volts"
+            ]
+          },
+          "else": {
             "not": {
               "anyOf": [
                 {
                   "required": [
-                    "coil"
-                  ]
-                },
-                {
-                  "required": [
-                    "pullInA"
+                    "volts"
                   ]
                 }
               ]
             }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "enum": [
+                  "relay"
+                ]
+              }
+            }
+          },
+          "then": {},
+          "else": {
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "normallyClosed"
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "enum": [
+                  "source"
+                ]
+              }
+            }
+          },
+          "then": {},
+          "else": {
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "lowVolts"
+                  ]
+                },
+                {
+                  "required": [
+                    "lowSense"
+                  ]
+                },
+                {
+                  "required": [
+                    "track"
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        {
+          "dependentRequired": {
+            "lowVolts": [
+              "lowSense"
+            ],
+            "lowSense": [
+              "lowVolts"
+            ]
           }
         }
       ]

@@ -117,7 +117,7 @@ class AppController : public QObject
     Q_PROPERTY(UpdateService *updates READ updates CONSTANT)
 
 public:
-    QVariantMap electrical() const { return m_sim->electrical().snapshot(); }
+    QVariantMap electrical() const;
     QVariantList electricalNodes() const { return electrical().value(QStringLiteral("nodes")).toList(); }
     Q_INVOKABLE QVariantMap measureVoltage(const QString &positive, const QString &negative) const;
     explicit AppController(QObject *parent = nullptr);
