@@ -171,6 +171,7 @@ void ElectricalCircuit::solve(double batteryV)
 void ElectricalCircuit::step(qint64 nowMs, double batteryV, const QHash<QString, bool> &controls)
 {
     if (!fitted() || (!m_dirty && controls == m_controls && nowMs - m_lastMs < 10)) return;
+    m_snapshotValid = false;
     m_controls = controls; m_lastMs = nowMs; m_dirty = false;
     for (auto &b : m_branches) if (b.kind == "switch") b.closed = b.control == "always" || controls.value(b.control);
     // Resolve relay pickup and fuse isolation to a fixed point. The limit bounds malformed
@@ -210,14 +211,15 @@ QList<FaultType> ElectricalCircuit::faultTypes(const QString &id) const
 bool ElectricalCircuit::setFault(const QString &id, const Fault &fault)
 {
     if (!contains(id) || (fault.type != FaultType::None && !faultTypes(id).contains(fault.type))) return false;
+    m_snapshotValid = false;
     if (fault.type == FaultType::Resistance && fault.hasP1 && (!std::isfinite(fault.p1) || fault.p1 < 0 || fault.p1 > 1e6)) return false;
     m_branches[m_branchIndex.value(id)].fault = fault; m_dirty = true; return true;
 }
 void ElectricalCircuit::repair(const QString &id)
 {
-    if (contains(id)) { auto &b = m_branches[m_branchIndex.value(id)]; b.fault = {}; b.blown = false; m_dirty = true; }
+    if (contains(id)) { auto &b = m_branches[m_branchIndex.value(id)]; b.fault = {}; b.blown = false; m_dirty = true; m_snapshotValid = false; }
 }
-void ElectricalCircuit::repairAll() { for (auto &b : m_branches) { b.fault = {}; b.blown = false; } m_dirty = true; }
+void ElectricalCircuit::repairAll() { for (auto &b : m_branches) { b.fault = {}; b.blown = false; } m_dirty = true; m_snapshotValid = false; }
 QStringList ElectricalCircuit::blownFuses() const
 {
     QStringList ids; for (const auto &b : m_branches) if (b.blown) ids.append(b.id); return ids;
@@ -236,21 +238,35 @@ bool ElectricalCircuit::supplied(const QString &consumer) const
     const auto &load = m_branches.at(m_branchIndex.value(c.value("load").toString()));
     return v && *v >= c.value("minimumV").toDouble() && std::abs(load.currentA) >= c.value("minimumA").toDouble();
 }
+QVariantMap ElectricalCircuit::branchState(int i) const
+{
+    const auto &b = m_branches[i];
+    const auto drop = voltage(m_nodes[b.from], m_nodes[b.to]);
+    return QVariantMap{{"id", b.id}, {"name", b.name}, {"kind", b.kind}, {"from", m_nodes[b.from]}, {"to", m_nodes[b.to]},
+        {"currentA", b.currentA}, {"dropV", drop ? QVariant(*drop) : QVariant()}, {"known", drop.has_value()},
+        {"closed", resistance(b) > 0}, {"blown", b.blown}, {"ratingA", b.ratingA},
+        {"faulted", b.blown || b.fault.type != FaultType::None},
+        {"evidence", m_definition.value("branches").toArray().at(i).toObject().value("evidence").toObject().toVariantMap()}};
+}
+
+QVariantMap ElectricalCircuit::branchSnapshot(const QString &id) const
+{
+    const auto it = m_branchIndex.constFind(id);
+    return it == m_branchIndex.cend() ? QVariantMap() : branchState(*it);
+}
+
 QVariantMap ElectricalCircuit::snapshot() const
 {
+    if (m_snapshotValid)
+        return m_snapshot;
     QVariantList nodes, branches;
     const auto labels = m_definition.value("nodes").toObject();
     for (int i = 0; i < m_nodes.size(); ++i) nodes.append(QVariantMap{{"id", m_nodes[i]}, {"name", labels.value(m_nodes[i]).toString()},
         {"voltage", m_volts[i] ? QVariant(*m_volts[i]) : QVariant()}, {"known", m_volts[i].has_value()}});
-    const auto definitions = m_definition.value("branches").toArray();
-    for (int i = 0; i < m_branches.size(); ++i) {
-        const auto &b = m_branches[i];
-        const auto drop = voltage(m_nodes[b.from], m_nodes[b.to]);
-        branches.append(QVariantMap{{"id", b.id}, {"name", b.name}, {"kind", b.kind}, {"from", m_nodes[b.from]}, {"to", m_nodes[b.to]},
-            {"currentA", b.currentA}, {"dropV", drop ? QVariant(*drop) : QVariant()}, {"known", drop.has_value()},
-            {"closed", resistance(b) > 0}, {"blown", b.blown}, {"ratingA", b.ratingA},
-            {"faulted", b.blown || b.fault.type != FaultType::None}, {"evidence", definitions.at(i).toObject().value("evidence").toObject().toVariantMap()}});
-    }
-    return {{"fitted", fitted()}, {"nodes", nodes}, {"branches", branches}};
+    for (int i = 0; i < m_branches.size(); ++i)
+        branches.append(branchState(i));
+    m_snapshot = {{"fitted", fitted()}, {"nodes", nodes}, {"branches", branches}};
+    m_snapshotValid = true;
+    return m_snapshot;
 }
 } // namespace ecusim

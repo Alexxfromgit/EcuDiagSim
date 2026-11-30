@@ -20,10 +20,13 @@ Panel {
                 return s
         return null
     }
+    // Only the selected branch: the whole circuit (App.electrical) is far too large to rebuild per frame.
     readonly property var liveCircuit: {
-        for (const branch of (App.electrical.branches || []))
-            if (root.target && branch.id === root.target.id) return branch
-        return null
+        const id = root.targetId
+        if (id === "" || App.simTime < 0) // simTime: re-read on every frame
+            return null
+        const branch = App.electricalBranch(id)
+        return branch.id === undefined ? null : branch
     }
     readonly property string selectedType: typeBox.currentValue ?? ""
     readonly property bool needsP1: ["stuck", "offset", "gain", "noise", "intermittent", "misfire", "leak", "resistance"].indexOf(selectedType) >= 0
@@ -314,7 +317,7 @@ Panel {
             Item { Layout.fillHeight: true }
 
             ColumnLayout {
-                visible: App.electrical.fitted === true
+                visible: App.electricalFitted
                 Layout.fillWidth: true
                 Text { text: "VIRTUAL VOLTMETER"; color: Theme.textDim; font { pixelSize: 11; bold: true; letterSpacing: 1 } }
                 ComboBox {

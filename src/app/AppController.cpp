@@ -537,6 +537,16 @@ QVariantMap AppController::cluster() const
         {QStringLiteral("redline"), m_sim->vehicle().redlineRpm()}};
 }
 
+bool AppController::electricalFitted() const
+{
+    return m_sim->electrical().fitted();
+}
+
+QVariantMap AppController::electricalBranch(const QString &id) const
+{
+    return m_sim->electrical().branchSnapshot(id);
+}
+
 QVariantMap AppController::vehicleProfile() const
 {
     if (!m_vehicleProfileValid) {
@@ -547,8 +557,8 @@ QVariantMap AppController::vehicleProfile() const
     return m_vehicleProfile;
 }
 
-// Emitted on every frame and read by several views: keep it small. The profile has its own
-// property (vehicleProfile).
+// Emitted on every frame and read by several views: keep it small. The profile and the circuit
+// snapshot have their own properties (vehicleProfile, electrical).
 QVariantMap AppController::vehicle() const
 {
     const VehicleModel &v = m_sim->vehicle();
@@ -569,7 +579,6 @@ QVariantMap AppController::vehicle() const
         {QStringLiteral("name"), vehicleName()},
         {QStringLiteral("lengthM"), v.params().lengthM},
         {QStringLiteral("gearCount"), v.params().gearCount},
-        {QStringLiteral("electrical"), electrical()},
         {QStringLiteral("manual"), manualTransmission()}, {QStringLiteral("motorcycle"), motorcycle()},
         {QStringLiteral("manualGear"), manualGear()}, {QStringLiteral("clutch"), clutch()},
         {QStringLiteral("sideStand"), sideStand()}, {QStringLiteral("engineStop"), engineStop()},
