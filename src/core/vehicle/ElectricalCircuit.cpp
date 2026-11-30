@@ -242,6 +242,25 @@ ElectricalCircuit::ElectricalCircuit(const QJsonObject &definition) : m_definiti
         if (sensor.contains("pullup")) m_branches[i].pullup = m_branchIndex.value(sensor.value("pullup").toString());
     }
     m_primeMs = definition.value("primeMs").toInt(2000);
+    for (auto &b : m_branches) {
+        b.isSwitch = b.kind == "switch"; b.isFuse = b.kind == "fuse"; b.isRelay = b.kind == "relay";
+        b.isLoad = b.kind == "load"; b.isSource = b.kind == "source";
+        b.roleOutput = b.role == "output"; b.roleThermistor = b.role == "thermistor"; b.roleUpper = b.role == "upper";
+    }
+    const auto pair = [&](const QJsonObject &o) {
+        return Pair{m_nodeIndex.value(o.value("positive").toString(), -1), m_nodeIndex.value(o.value("negative").toString(), -1)};
+    };
+    const auto signalsObject = definition.value("signals").toObject();
+    for (auto it = signalsObject.begin(); it != signalsObject.end(); ++it) m_signals.insert(it.key(), pair(it.value().toObject()));
+    const auto sensorsObject = definition.value("sensors").toObject();
+    for (auto it = sensorsObject.begin(); it != sensorsObject.end(); ++it) m_sensorInputs.insert(it.key(), pair(it.value().toObject()));
+    m_sensorIds = sensorsObject.keys();
+    const auto consumersObject = definition.value("consumers").toObject();
+    for (auto it = consumersObject.begin(); it != consumersObject.end(); ++it) {
+        const auto c = it.value().toObject();
+        m_consumers.insert(it.key(), Consumer{pair(c), m_branchIndex.value(c.value("load").toString(), -1),
+                                              c.value("minimumV").toDouble(), c.value("minimumA").toDouble()});
+    }
     const auto battery = definition.value("battery").toObject();
     m_batteryOhms = battery.value("ohms").toDouble(0);
     m_capacityAh = battery.value("capacityAh").toDouble(0);
@@ -255,41 +274,50 @@ double ElectricalCircuit::resistance(const Branch &b) const
     return base + (b.fault.type == FaultType::Resistance ? (b.fault.hasP1 ? b.fault.p1 : 1.0) : 0.0);
 }
 
-void ElectricalCircuit::updateEmfs()
+bool ElectricalCircuit::updateEmfs()
 {
     // Regulator set-point inputs and sensor outputs react to the previous solution. Like the
     // battery EMF they drift continuously and are picked up at the 10 ms solve cadence; switch,
-    // control and fault changes still re-solve immediately.
+    // control and fault changes still re-solve immediately. Returns whether anything moved by more
+    // than 0.1 mV (EMF) or 0.01 % (sensor element), i.e. whether a new solve is worth doing.
+    bool moved = false;
+    const auto track = [&](double &field, double value, double tolerance) {
+        moved = moved || std::abs(field - value) > tolerance;
+        field = value;
+    };
     for (auto &b : m_branches) {
         if (!b.sensor.isEmpty()) {
             // Size the element so that a healthy circuit puts the nominal voltage on the PCM pin:
             // a thermistor against its pull-up (V = 5 R / (R + Rpu)), a potentiometer track split
             // at V / 5, or an output EMF equal to the nominal voltage. Defaults to mid-scale.
             const double v = m_sensorTargets.value(b.sensor, 2.5);
-            if (b.role == "output") {
-                b.emf = std::clamp(v, 0.0, 5.0);
-            } else if (b.role == "thermistor") {
+            if (b.roleOutput) {
+                track(b.emf, std::clamp(v, 0.0, 5.0), 1e-4);
+            } else if (b.roleThermistor) {
                 const double clamped = std::clamp(v, .01, 4.99);
-                b.sensorOhms = std::clamp(m_branches[b.pullup].ohms * clamped / (5.0 - clamped), .001, 1e6);
+                const double ohms = std::clamp(m_branches[b.pullup].ohms * clamped / (5.0 - clamped), .001, 1e6);
+                track(b.sensorOhms, ohms, 1e-4 * ohms);
             } else {
                 const double x = std::clamp(v / 5.0, .001, .999);
-                b.sensorOhms = std::max(.001, b.ohms * (b.role == "upper" ? 1.0 - x : x));
+                const double ohms = std::max(.001, b.ohms * (b.roleUpper ? 1.0 - x : x));
+                track(b.sensorOhms, ohms, 1e-4 * ohms);
             }
             continue;
         }
-        if (b.kind != "source") continue;
+        if (!b.isSource) continue;
         double emf = b.volts;
         if (b.track >= 0) {
             // A tracked source counts delivered current; other branches count magnitude.
             const auto &tracked = m_branches[b.track];
-            const double amps = tracked.kind == "source" ? std::max(0.0, tracked.currentA) : std::abs(tracked.currentA);
+            const double amps = tracked.isSource ? std::max(0.0, tracked.currentA) : std::abs(tracked.currentA);
             const double x = std::clamp(amps / b.fullScaleA, 0.0, 1.0);
             emf = b.atZeroV + (b.atFullV - b.atZeroV) * x;
         }
         if (b.senseP >= 0 && m_volts[b.senseP] && m_volts[b.senseN] && *m_volts[b.senseP] - *m_volts[b.senseN] < b.belowV)
             emf = b.lowVolts;
-        b.emf = emf;
+        track(b.emf, emf, 1e-4);
     }
+    return moved;
 }
 
 void ElectricalCircuit::solve(double batteryV)
@@ -299,18 +327,22 @@ void ElectricalCircuit::solve(double batteryV)
     // with no artificial grounding resistor.
     const int count = static_cast<int>(m_nodes.size()), battery = m_nodeIndex.value("battery"), ground = m_nodeIndex.value("ground");
     const bool idealBattery = m_batteryOhms <= 0;
-    std::vector<std::vector<double>> g(static_cast<size_t>(count), std::vector<double>(static_cast<size_t>(count), 0));
-    std::vector<double> injected(static_cast<size_t>(count), 0);
+    // Work buffers are kept between solves (this runs every 10 ms); only their contents reset.
+    auto &g = m_conductance;
+    auto &injected = m_injected;
+    g.resize(static_cast<size_t>(count));
+    for (auto &row : g) row.assign(static_cast<size_t>(count), 0.0);
+    injected.assign(static_cast<size_t>(count), 0.0);
     const auto link = [&](int a, int b, double conductance) {
         g[a][a] += conductance; g[b][b] += conductance; g[a][b] -= conductance; g[b][a] -= conductance;
     };
     for (const auto &b : m_branches) {
         const double r = resistance(b);
-        const bool limited = b.kind == "source" && b.limited;
+        const bool limited = b.isSource && b.limited;
         if (r > 0 && !limited) link(b.from, b.to, 1.0 / r);
         // A conducting source is a Norton equivalent, EMF/R pushed out of its positive ("from")
         // terminal; at its current limit it is a constant-current source without conductance.
-        if (r > 0 && b.kind == "source") {
+        if (r > 0 && b.isSource) {
             const double out = limited ? b.maxA : b.emf / r;
             injected[b.from] += out; injected[b.to] -= out;
         }
@@ -320,33 +352,39 @@ void ElectricalCircuit::solve(double batteryV)
     m_volts.fill(std::nullopt); m_volts[ground] = 0;
     if (idealBattery) m_volts[battery] = batteryV;
     const auto fixed = [&](int node) { return node == ground || (idealBattery && node == battery); };
-    QSet<int> seen;
+    std::vector<char> seen(static_cast<size_t>(count), 0);
     for (int root = 0; root < count; ++root) {
-        if (seen.contains(root)) continue;
-        QList<int> island{root}; seen.insert(root);
+        if (seen[static_cast<size_t>(root)]) continue;
+        QList<int> island{root}; seen[static_cast<size_t>(root)] = 1;
         for (int p = 0; p < island.size(); ++p)
             for (int next = 0; next < count; ++next)
-                if (next != island[p] && g[island[p]][next] != 0 && !seen.contains(next)) { seen.insert(next); island.append(next); }
+                if (next != island[p] && g[island[p]][next] != 0 && !seen[static_cast<size_t>(next)]) { seen[static_cast<size_t>(next)] = 1; island.append(next); }
         // A source alone does not define an island's absolute voltage.
         if (std::none_of(island.begin(), island.end(), fixed)) continue;
         QList<int> unknown;
         for (int node : island) if (!fixed(node)) unknown.append(node);
         const int n = static_cast<int>(unknown.size());
-        std::vector<std::vector<double>> a(static_cast<size_t>(n), std::vector<double>(static_cast<size_t>(n + 1), 0));
+        auto &a = m_system;
+        if (a.size() < static_cast<size_t>(n)) a.resize(static_cast<size_t>(n));
+        for (int i = 0; i < n; ++i) a[static_cast<size_t>(i)].assign(static_cast<size_t>(n + 1), 0.0);
         for (int i = 0; i < n; ++i) {
             for (int j = 0; j < n; ++j) a[i][j] = g[unknown[i]][unknown[j]];
             a[i][n] = injected[unknown[i]] - (idealBattery ? g[unknown[i]][battery] * batteryV : 0.0);
         }
         bool valid = true;
+        std::vector<int> nonZero;
         for (int col = 0; col < n; ++col) {
             int pivot = col;
             for (int row = col + 1; row < n; ++row) if (std::abs(a[row][col]) > std::abs(a[pivot][col])) pivot = row;
             if (std::abs(a[pivot][col]) < 1e-12) { valid = false; break; }
             std::swap(a[pivot], a[col]);
+            // The conductance matrix is sparse: update only the pivot row's non-zero columns.
+            nonZero.clear();
+            for (int j = col; j <= n; ++j) if (a[col][j] != 0) nonZero.push_back(j);
             for (int row = col + 1; row < n; ++row) {
+                if (a[row][col] == 0) continue;
                 const double factor = a[row][col] / a[col][col];
-                if (factor == 0) continue; // the conductance matrix is sparse
-                for (int j = col; j <= n; ++j) a[row][j] -= factor * a[col][j];
+                for (int j : nonZero) a[row][j] -= factor * a[col][j];
             }
         }
         if (valid) {
@@ -364,17 +402,24 @@ void ElectricalCircuit::solve(double batteryV)
         // Loads report current consumed; a source reports current delivered from its positive terminal.
         if (r <= 0 || !m_volts[b.from] || !m_volts[b.to]) { b.currentA = 0; continue; }
         const double across = *m_volts[b.from] - *m_volts[b.to];
-        b.currentA = b.kind != "source" ? across / r : b.limited ? b.maxA : (b.emf - across) / r;
+        b.currentA = !b.isSource ? across / r : b.limited ? b.maxA : (b.emf - across) / r;
     }
 }
 
 void ElectricalCircuit::step(qint64 nowMs, double batteryV, const QHash<QString, bool> &controls)
 {
     if (!fitted()) return;
-    if (!m_dirty && controls == m_controls && nowMs - m_lastMs < 10) return;
-    updateEmfs();
+    if (!m_dirty && controls == m_controls) {
+        if (nowMs - m_lastMs < 10) return;
+        // Drift check: with the battery EMF within 1 mV of the last solve and no source or sensor
+        // element moving, the previous solution still stands.
+        m_lastMs = nowMs;
+        if (!updateEmfs() && std::abs(batteryV - m_batteryEmf) < 1e-3) return;
+    } else {
+        updateEmfs();
+    }
     m_controls = controls; m_lastMs = nowMs; m_dirty = false; m_batteryEmf = batteryV;
-    for (auto &b : m_branches) if (b.kind == "switch") b.closed = b.control == "always" || controls.value(b.control);
+    for (auto &b : m_branches) if (b.isSwitch) b.closed = b.control == "always" || controls.value(b.control);
     const auto commanded = [&](const Branch &b) { return b.control == "always" || controls.value(b.control); };
     // Resolve relay pickup and fuse isolation to a fixed point. The limit bounds malformed
     // feedback networks; a non-settling network fails de-energized rather than using stale power.
@@ -382,13 +427,13 @@ void ElectricalCircuit::step(qint64 nowMs, double batteryV, const QHash<QString,
     for (int pass = 0; pass < 32; ++pass) {
         solve(batteryV);
         bool changed = false;
-        for (auto &b : m_branches) if (b.kind == "relay" || b.kind == "source") {
+        for (auto &b : m_branches) if (b.isRelay || b.isSource) {
             bool energised = true;
             if (b.coil >= 0) {
                 const auto &coil = m_branches[b.coil];
-                energised = coil.kind == "source" ? coil.active : std::abs(coil.currentA) >= b.pullInA;
+                energised = coil.isSource ? coil.active : std::abs(coil.currentA) >= b.pullInA;
             }
-            if (b.kind == "relay") {
+            if (b.isRelay) {
                 const bool closed = energised != b.normallyClosed;
                 if (closed != b.closed) { b.closed = closed; changed = true; }
                 continue;
@@ -424,7 +469,7 @@ void ElectricalCircuit::step(qint64 nowMs, double batteryV, const QHash<QString,
         int trip = -1; double multiple = 1;
         for (int i = 0; i < m_branches.size(); ++i) {
             const auto &b = m_branches[i];
-            if (b.kind == "fuse" && !b.blown && std::abs(b.currentA) / (2 * b.ratingA) > multiple) {
+            if (b.isFuse && !b.blown && std::abs(b.currentA) / (2 * b.ratingA) > multiple) {
                 trip = i; multiple = std::abs(b.currentA) / (2 * b.ratingA);
             }
         }
@@ -439,7 +484,7 @@ QList<FaultType> ElectricalCircuit::faultTypes(const QString &id) const
     if (!contains(id)) return {};
     const auto &b = m_branches.at(m_branchIndex.value(id));
     QList<FaultType> types{FaultType::OpenCircuit, FaultType::Resistance};
-    if (b.kind != "load" && b.kind != "source" && m_nodes[b.to] != "ground" && m_nodes[b.to] != "battery") types.append(FaultType::ShortToGround);
+    if (b.kind != "load" && !b.isSource && m_nodes[b.to] != "ground" && m_nodes[b.to] != "battery") types.append(FaultType::ShortToGround);
     return types;
 }
 bool ElectricalCircuit::setFault(const QString &id, const Fault &fault)
@@ -467,17 +512,21 @@ std::optional<double> ElectricalCircuit::voltage(const QString &positive, const 
     const auto a = m_volts.at(m_nodeIndex.value(positive)), b = m_volts.at(m_nodeIndex.value(negative));
     return a && b ? std::optional<double>(*a - *b) : std::nullopt;
 }
+std::optional<double> ElectricalCircuit::voltage(const Pair &pair) const
+{
+    if (pair.positive < 0 || pair.negative < 0) return {};
+    const auto a = m_volts.at(pair.positive), b = m_volts.at(pair.negative);
+    return a && b ? std::optional<double>(*a - *b) : std::nullopt;
+}
 std::optional<double> ElectricalCircuit::signal(const QString &name) const
 {
-    const auto s = m_definition.value("signals").toObject().value(name).toObject();
-    if (s.isEmpty()) return {};
-    return voltage(s.value("positive").toString(), s.value("negative").toString());
+    const auto it = m_signals.constFind(name);
+    return it == m_signals.cend() ? std::nullopt : voltage(*it);
 }
 std::optional<double> ElectricalCircuit::sensorSignal(const QString &sensor) const
 {
-    const auto s = m_definition.value("sensors").toObject().value(sensor).toObject();
-    if (s.isEmpty()) return {};
-    return voltage(s.value("positive").toString(), s.value("negative").toString());
+    const auto it = m_sensorInputs.constFind(sensor);
+    return it == m_sensorInputs.cend() ? std::nullopt : voltage(*it);
 }
 std::optional<double> ElectricalCircuit::batteryCurrentA() const
 {
@@ -491,13 +540,13 @@ double ElectricalCircuit::branchCurrent(const QString &id) const
 }
 bool ElectricalCircuit::supplied(const QString &consumer) const
 {
-    const auto c = m_definition.value("consumers").toObject().value(consumer).toObject();
-    if (c.isEmpty()) return true; // no binding: preserve the original simulation
-    const auto v = voltage(c.value("positive").toString(), c.value("negative").toString());
-    const auto &load = m_branches.at(m_branchIndex.value(c.value("load").toString()));
+    const auto it = m_consumers.constFind(consumer);
+    if (it == m_consumers.cend()) return true; // no binding: preserve the original simulation
+    const auto v = voltage(it->nodes);
+    const auto &load = m_branches.at(it->load);
     // A source binding counts only delivered (forward) current.
-    const double current = load.kind == "source" ? load.currentA : std::abs(load.currentA);
-    return v && *v >= c.value("minimumV").toDouble() && current >= c.value("minimumA").toDouble();
+    const double current = load.isSource ? load.currentA : std::abs(load.currentA);
+    return v && *v >= it->minimumV && current >= it->minimumA;
 }
 QVariantMap ElectricalCircuit::snapshot() const
 {
@@ -511,8 +560,8 @@ QVariantMap ElectricalCircuit::snapshot() const
         const auto drop = voltage(m_nodes[b.from], m_nodes[b.to]);
         branches.append(QVariantMap{{"id", b.id}, {"name", b.name}, {"kind", b.kind}, {"from", m_nodes[b.from]}, {"to", m_nodes[b.to]},
             {"currentA", b.currentA}, {"dropV", drop ? QVariant(*drop) : QVariant()}, {"known", drop.has_value()},
-            {"closed", resistance(b) > 0}, {"blown", b.blown}, {"ratingA", b.ratingA}, {"volts", b.kind == "source" ? b.emf : 0.0},
-            {"active", b.kind == "source" ? b.active : resistance(b) > 0}, {"limited", b.limited}, {"sensor", b.sensor},
+            {"closed", resistance(b) > 0}, {"blown", b.blown}, {"ratingA", b.ratingA}, {"volts", b.isSource ? b.emf : 0.0},
+            {"active", b.isSource ? b.active : resistance(b) > 0}, {"limited", b.limited}, {"sensor", b.sensor},
             {"faulted", b.blown || b.fault.type != FaultType::None}, {"evidence", definitions.at(i).toObject().value("evidence").toObject().toVariantMap()}});
     }
     QVariantMap result{{"fitted", fitted()}, {"nodes", nodes}, {"branches", branches}};
