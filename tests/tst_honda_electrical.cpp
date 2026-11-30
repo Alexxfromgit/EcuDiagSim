@@ -449,7 +449,8 @@ void tst_HondaElectrical::batteryCircuitIsOptional()
     QVERIFY(!sim.battery());
     QVERIFY(!sim.vehicle().chargingSignals.altLWired && !sim.vehicle().chargingSignals.eldWired);
     testutil::startEngine(sim); sim.run(2000);
-    QCOMPARE(*sim.electrical().voltage("battery"), sim.vehicle().batteryVoltage());
+    // The circuit re-solves for drift once the source has moved by 1 mV.
+    QVERIFY(std::abs(*sim.electrical().voltage("battery") - sim.vehicle().batteryVoltage()) < 1e-3);
 }
 
 void tst_HondaElectrical::alternatorRectifierBlocksReverseCurrent()

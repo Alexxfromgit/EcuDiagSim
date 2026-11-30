@@ -7,6 +7,7 @@
 
 #include <functional>
 #include <optional>
+#include <vector>
 
 namespace ecusim {
 
@@ -54,7 +55,7 @@ public:
     /// A named signal input (for example a PCM terminal) measured between its two nodes.
     std::optional<double> signal(const QString &name) const;
     /// Sensors wired through the circuit, and the voltage at each one's PCM input.
-    QStringList sensorIds() const { return m_definition.value(QStringLiteral("sensors")).toObject().keys(); }
+    QStringList sensorIds() const { return m_sensorIds; }
     std::optional<double> sensorSignal(const QString &sensor) const;
     /// Nominal pin voltages of the plant sensors; picked up at the next solve.
     void setSensorTargets(const QHash<QString, double> &volts) { m_sensorTargets = volts; }
@@ -75,6 +76,9 @@ private:
         QString id, name, kind, control, sensor, role;
         int from = 0, to = 0, coil = -1, track = -1, senseP = -1, senseN = -1, pullup = -1;
         double sensorOhms = 0; ///< a sensor load's current resistance (0: use ohms)
+        // Kind and sensor role, resolved once: the solve loop runs every 10 ms.
+        bool isSwitch = false, isFuse = false, isRelay = false, isLoad = false, isSource = false;
+        bool roleOutput = false, roleThermistor = false, roleUpper = false;
         double ohms = 1, ratingA = 0, pullInA = .07, currentA = 0, volts = 0, emf = 0;
         double lowVolts = 0, belowV = 0, fullScaleA = 1, atZeroV = 0, atFullV = 0, maxA = 0;
         /// For a source: closed = conducting; active = energised and commanded (a relay whose
@@ -83,7 +87,7 @@ private:
         Fault fault;
     };
     double resistance(const Branch &branch) const;
-    void updateEmfs();
+    bool updateEmfs();
     void solve(double batteryV);
     QJsonObject m_definition;
     QStringList m_nodes;
@@ -92,6 +96,15 @@ private:
     QList<std::optional<double>> m_volts;
     QHash<QString, bool> m_controls;
     QHash<QString, double> m_sensorTargets;
+    std::vector<std::vector<double>> m_conductance, m_system; ///< solve work buffers
+    std::vector<double> m_injected;
+    /// Named measurement points and consumer bindings, resolved to node and branch indices once.
+    struct Pair { int positive = -1, negative = -1; };
+    struct Consumer { Pair nodes; int load = -1; double minimumV = 0, minimumA = 0; };
+    QHash<QString, Pair> m_signals, m_sensorInputs;
+    QHash<QString, Consumer> m_consumers;
+    QStringList m_sensorIds;
+    std::optional<double> voltage(const Pair &pair) const;
     qint64 m_lastMs = -100;
     int m_primeMs = 2000;
     double m_batteryOhms = 0, m_capacityAh = 0, m_initialSoc = 1, m_batteryEmf = 0;
