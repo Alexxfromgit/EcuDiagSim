@@ -6,10 +6,33 @@
     python search.py "Component Location" --titles --variant K24Z
 """
 import argparse
+from collections import defaultdict
+import html
 import json
 import re
 import sys
 from pathlib import Path
+
+
+def effective_variants(entries):
+    """Use the contents depth for compatibility with builds that lack parent metadata."""
+    variants, ancestors = {}, []
+    for entry in entries:
+        depth = max(len(entry["path"]) - 1, 0)
+        del ancestors[depth:]
+        parent = variants.get(entry.get("parent"), ancestors[-1] if ancestors else "NA")
+        variant = entry.get("variant") or parent
+        ancestors.append(variant)
+        variants[entry["key"]] = variant
+    return variants
+
+
+def figure_pages(page_figures):
+    pages = defaultdict(list)
+    for key, figures in page_figures.items():
+        for figure in figures:
+            pages[figure].append(key)
+    return pages
 
 
 def main():
@@ -22,14 +45,19 @@ def main():
     parser.add_argument("--limit", type=int, default=40)
     args = parser.parse_args()
     sys.stdout.reconfigure(encoding="utf-8")
-    rx = re.compile(args.pattern, re.I)
+    try:
+        rx = re.compile(args.pattern, re.I)
+    except re.error as error:
+        parser.error(f"invalid search expression: {error}")
     index = json.loads((args.root / "index.json").read_text(encoding="utf-8"))
     entries = {e["key"]: e for e in index["entries"]}
+    variants = effective_variants(index["entries"])
+    requested_variant = args.variant.casefold() if args.variant else None
     shown = 0
 
     def allowed(key):
-        v = entries.get(key, {}).get("variant", "NA") or "NA"
-        return not args.variant or args.variant.lower() in v.lower() or v == "NA"
+        variant = variants.get(key.partition("_")[0], "")
+        return not requested_variant or variant == "NA" or requested_variant in variant.casefold()
 
     for key, e in entries.items():
         if shown >= args.limit:
@@ -38,7 +66,7 @@ def main():
             continue
         if args.titles:
             if rx.search(" > ".join(e["path"])):
-                print(f"{key}  {' > '.join(e['path'])}  [{e.get('variant', '')}]")
+                print(f"{key}  {' > '.join(e['path'])}  [{variants[key]}]")
                 shown += 1
             continue
         path = args.root / "pages" / f"{key}.md"
@@ -48,17 +76,24 @@ def main():
         hits = [i for i, l in enumerate(lines) if rx.search(l)]
         if hits:
             shown += 1
-            print(f"== {key}  {e['title']}  [{e.get('variant', '')}]  pages/{key}.md")
+            print(f"== {key}  {e['title']}  [{variants[key]}]  pages/{key}.md")
             for i in hits[:4]:
-                print("   " + lines[i][:220])
+                line = lines[i]
+                if re.match(r"\s*<(?:tr|ul|ol)\b", line):
+                    line = html.unescape(re.sub(r"<[^>]+>", " ", line))
+                    line = " ".join(line.split())
+                match = rx.search(line)
+                start = max(0, match.start() - 70) if match else 0
+                print("   " + line[start:start + 220])
     if args.figures:
+        by_figure = figure_pages(index["figures"])
         for txt in sorted((args.root / "figures").glob("*.txt")):
+            pages = [key for key in by_figure[txt.stem] if allowed(key)]
+            if requested_variant and not pages:
+                continue
             text = txt.read_text(encoding="utf-8")
             if rx.search(text):
-                pages = [k for k, figs in index["figures"].items() if txt.stem in figs and allowed(k)]
-                if args.variant and not pages:
-                    continue
-                print(f"-- figure {txt.stem}.png  pages {', '.join(pages[:4])}")
+                print(f"-- figure {txt.stem}.png  pages {', '.join(pages)}")
                 for line in [l for l in text.splitlines() if rx.search(l)][:3]:
                     print("   " + line[:200])
 

@@ -9,18 +9,24 @@ Panel {
     property int selectedIndex: 0
     readonly property var targets: App.faultTargets
     readonly property var target: targets[selectedIndex] ?? null
+    // Read once: each read through target goes back to App.faultTargets.
+    readonly property string targetId: target ? target.id : ""
     readonly property var liveSensor: {
-        if (!target)
+        const id = root.targetId
+        if (id === "")
             return null
         for (const s of App.sensors)
-            if (s.id === target.id)
+            if (s.id === id)
                 return s
         return null
     }
+    // Only the selected branch: the whole circuit (App.electrical) is far too large to rebuild per frame.
     readonly property var liveCircuit: {
-        for (const branch of (App.electrical.branches || []))
-            if (root.target && branch.id === root.target.id) return branch
-        return null
+        const id = root.targetId
+        if (id === "" || App.simTime < 0) // simTime: re-read on every frame
+            return null
+        const branch = App.electricalBranch(id)
+        return branch.id === undefined ? null : branch
     }
     readonly property string selectedType: typeBox.currentValue ?? ""
     readonly property bool needsP1: ["stuck", "offset", "gain", "noise", "intermittent", "misfire", "leak", "resistance"].indexOf(selectedType) >= 0
@@ -311,12 +317,12 @@ Panel {
             Item { Layout.fillHeight: true }
 
             ColumnLayout {
-                visible: App.electrical.fitted === true
+                visible: App.electricalFitted
                 Layout.fillWidth: true
                 Text {
                     objectName: "electricalBatteryState"
-                    readonly property var battery: App.electrical.battery
-                    visible: battery !== undefined && battery.terminalV !== undefined
+                    readonly property var battery: App.electricalBattery
+                    visible: battery.terminalV !== undefined
                     text: visible ? "BATTERY  " + battery.terminalV.toFixed(2) + " V  ·  " + Math.round(battery.soc * 100) + " % charged  ·  "
                                     + (battery.currentA < -0.05 ? "charging " + (-battery.currentA).toFixed(1) + " A"
                                        : battery.currentA > 0.05 ? "discharging " + battery.currentA.toFixed(1) + " A" : "no current")
@@ -325,8 +331,9 @@ Panel {
                     wrapMode: Text.WordWrap; Layout.fillWidth: true
                 }
                 Text {
-                    visible: App.electrical.battery !== undefined
-                    text: "Rest " + (App.electrical.battery ? App.electrical.battery.restV.toFixed(2) : "") + " V. Capacity, internal resistance and charge acceptance are estimates."
+                    readonly property var battery: App.electricalBattery
+                    visible: battery.restV !== undefined
+                    text: visible ? "Rest " + battery.restV.toFixed(2) + " V. Capacity, internal resistance and charge acceptance are estimates." : ""
                     color: Theme.textDim; font.pixelSize: 11; wrapMode: Text.WordWrap; Layout.fillWidth: true
                 }
                 Text { text: "VIRTUAL VOLTMETER"; color: Theme.textDim; font { pixelSize: 11; bold: true; letterSpacing: 1 } }
