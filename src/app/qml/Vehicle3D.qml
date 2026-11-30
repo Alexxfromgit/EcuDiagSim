@@ -28,7 +28,9 @@ Rectangle {
             model: { id: App.vehicleId, name: App.vehicleName, simulation: App.simulation, size: App.modelAssetSize,
                 revision: App.modelRevision,
                 url: App.vehicleId === "sedan" ? "" : "ecusim-model://vehicle/" + App.vehicleId + ".glb?revision=" + App.modelRevision },
-            vehicle: v
+            // The viewer reads the profile from the vehicle; it is a separate property in the app
+            // so that the per-frame vehicle map stays small.
+            vehicle: Object.assign({}, v, { profile: App.vehicleProfile })
         })
     }
 

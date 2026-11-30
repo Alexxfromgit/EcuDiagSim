@@ -93,6 +93,8 @@ class AppController : public QObject
     // --- vehicle state for the views ---
     Q_PROPERTY(QVariantMap cluster READ cluster NOTIFY frameUpdated)
     Q_PROPERTY(QVariantMap vehicle READ vehicle NOTIFY frameUpdated)
+    /// The vehicle's profile document; large, so kept out of the per-frame vehicle map.
+    Q_PROPERTY(QVariantMap vehicleProfile READ vehicleProfile NOTIFY vehicleChanged)
     Q_PROPERTY(QVariantList ecus READ ecus NOTIFY slowUpdated)
     Q_PROPERTY(QVariantList sensors READ sensors NOTIFY slowUpdated)
     /// Ids of the fitted sensors; changes only with the equipment, so views can use it as a stable model.
@@ -223,6 +225,7 @@ public:
 
     QVariantMap cluster() const;
     QVariantMap vehicle() const;
+    QVariantMap vehicleProfile() const;
     QVariantList ecus() const;
     QVariantList sensors() const;
     QStringList sensorIds() const;
@@ -301,6 +304,11 @@ private:
     QString m_pendingVehicleId; ///< requested before the first add-on scan finished
     int m_modelRevision = 0;
     QVariantList m_builtinLessons;
+    // faultTargets() is read from QML far more often than it changes (equipmentChanged): built once.
+    mutable QVariantList m_faultTargets;
+    mutable bool m_faultTargetsValid = false;
+    mutable QVariantMap m_vehicleProfile;
+    mutable bool m_vehicleProfileValid = false;
     QHash<QString, quint64> m_vehicleFrameCounts;
     TraceModel *m_trace;
     ScannerViewModel *m_scanner;

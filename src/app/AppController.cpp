@@ -107,6 +107,8 @@ AppController::AppController(QObject *parent)
             {QStringLiteral("steps"), o.value(QLatin1String("steps")).toArray().size()}});
     }
 
+    connect(this, &AppController::equipmentChanged, this, [this] { m_faultTargetsValid = false; });
+
     m_timer.setInterval(kTimerMs);
     m_timer.setTimerType(Qt::PreciseTimer);
     connect(&m_timer, &QTimer::timeout, this, &AppController::onTimer);
@@ -120,6 +122,8 @@ AppController::~AppController() = default;
 void AppController::createSimulation(const VehicleConfig &config)
 {
     m_vehicleFrameCounts.clear();
+    m_faultTargetsValid = false;
+    m_vehicleProfileValid = false;
     m_sim = std::make_unique<Simulation>(config);
     m_trace->setDatabase(&m_sim->dbc());
     m_sim->bus().addListener([this](const BusFrame &frame) {
@@ -533,6 +537,18 @@ QVariantMap AppController::cluster() const
         {QStringLiteral("redline"), m_sim->vehicle().redlineRpm()}};
 }
 
+QVariantMap AppController::vehicleProfile() const
+{
+    if (!m_vehicleProfileValid) {
+        const auto profile = m_sim->config().profile();
+        m_vehicleProfile = profile ? profile->document.toVariantMap() : QVariantMap();
+        m_vehicleProfileValid = true;
+    }
+    return m_vehicleProfile;
+}
+
+// Emitted on every frame and read by several views: keep it small. The profile has its own
+// property (vehicleProfile).
 QVariantMap AppController::vehicle() const
 {
     const VehicleModel &v = m_sim->vehicle();
@@ -551,7 +567,6 @@ QVariantMap AppController::vehicle() const
         {QStringLiteral("bulb_low_left"), v.bulbLowLeftOpen ? QStringLiteral("open") : QStringLiteral("ok")}};
     return {{QStringLiteral("id"), m_vehicleId}, {QStringLiteral("simulation"), simulation()},
         {QStringLiteral("name"), vehicleName()},
-        {QStringLiteral("profile"), m_sim->config().profile() ? m_sim->config().profile()->document.toVariantMap() : QVariantMap()},
         {QStringLiteral("lengthM"), v.params().lengthM},
         {QStringLiteral("gearCount"), v.params().gearCount},
         {QStringLiteral("electrical"), electrical()},
@@ -681,6 +696,8 @@ QVariantMap AppController::measureVoltage(const QString &positive, const QString
 
 QVariantList AppController::faultTargets() const
 {
+    if (m_faultTargetsValid)
+        return m_faultTargets;
     static const char *kKinds[] = {"Sensors", "Components", "Control units", "Network"};
     QVariantList list;
     for (const FaultTarget &t : m_sim->faultTargets()) {
@@ -696,6 +713,8 @@ QVariantList AppController::faultTargets() const
             {QStringLiteral("label"), t.label},
             {QStringLiteral("types"), types}});
     }
+    m_faultTargets = list;
+    m_faultTargetsValid = true;
     return list;
 }
 
