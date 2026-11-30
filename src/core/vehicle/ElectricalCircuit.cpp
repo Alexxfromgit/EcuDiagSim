@@ -416,6 +416,17 @@ QVariantMap ElectricalCircuit::branchState(int i) const
         {"evidence", m_definition.value("branches").toArray().at(i).toObject().value("evidence").toObject().toVariantMap()}};
 }
 
+QVariantMap ElectricalCircuit::batterySnapshot() const
+{
+    if (!internalBattery())
+        return {};
+    const auto terminal = batteryTerminalV();
+    const auto current = batteryCurrentA();
+    return QVariantMap{{"emfV", m_batteryEmf}, {"ohms", m_batteryOhms},
+        {"terminalV", terminal ? QVariant(*terminal) : QVariant()},
+        {"currentA", current ? QVariant(*current) : QVariant()}};
+}
+
 QVariantMap ElectricalCircuit::branchSnapshot(const QString &id) const
 {
     const auto it = m_branchIndex.constFind(id);
@@ -433,12 +444,8 @@ QVariantMap ElectricalCircuit::snapshot() const
     for (int i = 0; i < m_branches.size(); ++i)
         branches.append(branchState(i));
     QVariantMap result{{"fitted", fitted()}, {"nodes", nodes}, {"branches", branches}};
-    if (internalBattery()) {
-        const auto current = batteryCurrentA();
-        result.insert("battery", QVariantMap{{"emfV", m_batteryEmf}, {"ohms", m_batteryOhms},
-            {"terminalV", batteryTerminalV() ? QVariant(*batteryTerminalV()) : QVariant()},
-            {"currentA", current ? QVariant(*current) : QVariant()}});
-    }
+    if (internalBattery())
+        result.insert("battery", batterySnapshot());
     m_snapshot = result;
     m_snapshotValid = true;
     return result;

@@ -697,14 +697,20 @@ QVariantList AppController::sensors() const
 QVariantMap AppController::electrical() const
 {
     QVariantMap snapshot = m_sim->electrical().snapshot();
+    if (m_sim->battery())
+        snapshot.insert(QStringLiteral("battery"), electricalBattery());
+    return snapshot;
+}
+
+QVariantMap AppController::electricalBattery() const
+{
+    QVariantMap state = m_sim->electrical().batterySnapshot();
     if (const LeadAcidBattery *battery = m_sim->battery()) {
-        QVariantMap state = snapshot.value(QStringLiteral("battery")).toMap();
         state.insert(QStringLiteral("soc"), battery->soc());
         state.insert(QStringLiteral("restV"), battery->openCircuitV());
         state.insert(QStringLiteral("polarizationV"), battery->polarizationV());
-        snapshot.insert(QStringLiteral("battery"), state);
     }
-    return snapshot;
+    return state;
 }
 
 QVariantMap AppController::measureVoltage(const QString &positive, const QString &negative) const

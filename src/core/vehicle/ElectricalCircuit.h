@@ -46,6 +46,8 @@ public:
     QVariantMap snapshot() const;
     /// One branch as it appears in snapshot(); empty for an unknown ID.
     QVariantMap branchSnapshot(const QString &id) const;
+    /// The battery entry of snapshot(); empty without an internal battery.
+    QVariantMap batterySnapshot() const;
     std::optional<double> voltage(const QString &positive, const QString &negative = QStringLiteral("ground")) const;
     bool supplied(const QString &consumer) const;
     /// A named signal input (for example a PCM terminal) measured between its two nodes.
