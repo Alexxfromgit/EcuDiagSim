@@ -300,7 +300,7 @@
         "nodes": {
           "type": "object",
           "minProperties": 2,
-          "maxProperties": 96,
+          "maxProperties": 128,
           "required": [
             "battery",
             "ground"
@@ -322,7 +322,7 @@
         "branches": {
           "type": "array",
           "minItems": 1,
-          "maxItems": 160,
+          "maxItems": 192,
           "items": {
             "$ref": "#/$defs/electricalBranch"
           }
@@ -336,7 +336,11 @@
               "TCM",
               "starter",
               "fuel_pump",
-              "alternator"
+              "alternator",
+              "throttle_actuator",
+              "throttle_drive",
+              "af_heater",
+              "ho2s_heater"
             ]
           },
           "additionalProperties": {
@@ -390,7 +394,10 @@
               "alt_l",
               "alt_f",
               "alt_c",
-              "oil_pressure"
+              "oil_pressure",
+              "ig1etcs",
+              "af_heater",
+              "ho2s_heater"
             ]
           },
           "additionalProperties": {
@@ -426,7 +433,10 @@
               "tps_b",
               "app_a",
               "app_b",
-              "ckp"
+              "ckp",
+              "cmp_a",
+              "cmp_b",
+              "ks"
             ]
           },
           "additionalProperties": {
@@ -591,7 +601,11 @@
             "parking",
             "low_beam",
             "high_beam",
-            "oil_pressure_low"
+            "oil_pressure_low",
+            "etcs_relay",
+            "throttle_drive",
+            "af_heater",
+            "ho2s_heater"
           ]
         },
         "coil": {
@@ -698,7 +712,10 @@
                 "tps_b",
                 "app_a",
                 "app_b",
-                "ckp"
+                "ckp",
+                "cmp_a",
+                "cmp_b",
+                "ks"
               ]
             },
             "role": {
@@ -1018,7 +1035,7 @@
         },
         "minimumV": {
           "type": "number",
-          "minimum": 1,
+          "minimum": 0.1,
           "maximum": 16
         },
         "minimumA": {

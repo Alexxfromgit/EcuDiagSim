@@ -159,8 +159,8 @@ assembles a verified package under `build/honda-addons`, leaving the asset outsi
 packager also supports schema-2 packages for the existing platform installers.
 
 
-Profile version 2 optionally adds `electrical` for automatic cars: 2–96 named nodes including
-`battery` and `ground`, 1–160 branches (`wire`, `switch`, `fuse`, `relay`, `load`, `source`), consumer
+Profile version 2 optionally adds `electrical` for automatic cars: 2–128 named nodes including
+`battery` and `ground`, 1–192 branches (`wire`, `switch`, `fuse`, `relay`, `load`, `source`), consumer
 bindings and pump `primeMs`. Branches require source evidence and bounded resistance. Relay coils refer
 to load branches. A `source` is a controlled EMF (`volts`) behind its `ohms`, positive at `from`; it
 needs a `control` and may be gated by a load `coil`/`pullInA` pair, and it is open while inactive.
@@ -170,12 +170,19 @@ A source may switch to `lowVolts` while a sensed `lowSense` voltage is below `be
 control input) or `track` another branch's current linearly (a sensor output). A relay coil may also
 be a source, following its active state; `normallyClosed` inverts a relay contact. Switch controls are
 `always`, `ignition`, `start`, `park_neutral`, `pump`, `alternator`, `parking`, `low_beam` and
-`high_beam`. An optional `battery` section (`ohms`, `capacityAh`, `initialSoc`) replaces the ideal
+`high_beam`, plus the engine controller's outputs `etcs_relay` (its ETCS control relay driver, released
+during a key-on check and after an ETCS shutdown), `throttle_drive` (the throttle actuator driver) and
+`af_heater` / `ho2s_heater` (exhaust sensor heater drivers, on while the engine runs). A source whose
+control is `throttle_drive` delivers its EMF scaled by the controller's drive level (0–1, an averaged
+PWM duty). An optional `battery` section (`ohms`, `capacityAh`, `initialSoc`) replaces the ideal
 battery with an EMF behind its internal resistance whose state of charge and polarization evolve
 with the circuit current; the result becomes the vehicle's battery voltage. Optional `signals`
 (`eld`, `alt_l`, `alt_f`, `alt_c`) name node pairs the engine controller reads as charging-system
-inputs, which enables its charge-lamp request and ELD codes P1297/P1298.
-Optional `sensors` (`ect`, `ect2`, `iat`, `map`, `maf`, `tps`, `tps_b`, `app_a`, `app_b`, `ckp`) name the node pair
+inputs, which enables its charge-lamp request and ELD codes P1297/P1298. `ig1etcs` (the ETCS power
+input) enables the electronic-throttle monitors P1658/P1659/P2101/P2118 in place of P0121, and
+`af_heater` / `ho2s_heater` (the heater driver terminals) enable P0135/P0141.
+Optional `sensors` (`ect`, `ect2`, `iat`, `map`, `maf`, `tps`, `tps_b`, `app_a`, `app_b`, `ckp`, `cmp_a`, `cmp_b`,
+`ks`) name the node pair
 each sensor is read at, with evidence and an optional monotonic `curve` of 2–16 `[physical, volts]`
 points that replaces the generic characteristic, and optional `lowV` / `highV` range limits (inclusive;
 default 0.08 / 4.92 V) beyond which the input counts as a circuit fault. A branch `sensor` (`id`, `role`) makes it follow
@@ -185,14 +192,18 @@ nominal voltage). Every listed sensor needs such an element. The engine controll
 solved pin voltage, so open supplies, returns and signals, shorts and shared references act through
 the wiring; it defines the matching circuit codes only for wired sensors. Wired sensors offer only
 element faults (stuck, offset, gain, noise, erratic); their wiring faults are branch faults. A digital
-sensor (`ckp`) is wired as an `output` whose EMF is its pulse train's average (2.5 V while turning);
-the ECU sees pulses only while its input lies inside `lowV`..`highV`. The `oil_pressure` signal reads
+sensor (`ckp`, `cmp_a`, `cmp_b`, and the knock sensor `ks`) is wired as an `output` whose EMF is its
+pulse train's average (2.5 V while turning); the ECU sees pulses only while its input lies inside
+`lowV`..`highV`. The `oil_pressure` signal reads
 an oil pressure switch (closed by the `oil_pressure_low` control); it replaces the generic oil
 pressure sensor and its codes. A relay or source that reverses four times in one solve (it switches
 its own coil current) is held released for that solve, like a chattering relay.
-Consumers (`ECM`, `TCM`, `starter`, `fuel_pump`, `alternator`) bind both terminals, a matching branch
-(a load, or the source for `alternator`) and minimum voltage/current; unbound consumers retain the
-original training behavior. See the published schema and Honda
+Consumers (`ECM`, `TCM`, `starter`, `fuel_pump`, `alternator`, `throttle_actuator`, `throttle_drive`,
+`af_heater`, `ho2s_heater`) bind both terminals, a matching branch (a load, or the source for
+`alternator` and `throttle_drive`) and a minimum voltage (0.1–16 V) and current; unbound consumers retain
+the original training behavior. `throttle_actuator` decides whether the throttle plate is driven
+(otherwise it rests at an estimated 6 % default opening); `throttle_drive` is the driver current the
+controller monitors; the heater bindings are the heater currents. See the published schema and Honda
 profile for the contract. Application/package validation additionally checks node references,
 unique branch IDs, relay/load references and consumer terminal consistency. These are local DC
 training circuits; profiles contain no executable control code or original ECU calibration.

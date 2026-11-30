@@ -40,6 +40,15 @@ public:
     /// No usable throttle feedback (both tracks lost, or they disagree): the ETCS is off.
     bool throttleControlOff() const { return m_throttleOff; }
     bool oilWarning() const { return m_oilWarn; }
+    /// Honda ETCS: after a key-on check with the ETCS control relay (A21) released, the PCM
+    /// energises it unless it has shut the electronic throttle down for this drive cycle.
+    static constexpr int kEtcsCheckMs = 100;
+    bool etcsRelayCommanded() const;
+    /// Actuator drive level 0..1 (an averaged PWM duty): a holding level plus the throttle command.
+    double etcsDriveLevel() const;
+    bool etcsShutDown() const { return m_etcsOff; }
+    /// The exhaust sensor heaters (A/F sensor, secondary HO2S) are driven while the engine runs.
+    bool heatersCommanded() const { return awake() && !powerFault() && m_running; }
     // --- engine OBD pack ---
     bool hasObdPack() const { return m_obdPack; }
     double shortTermTrim() const { return m_stft; } ///< -0.25..+0.25
@@ -64,6 +73,9 @@ private:
     void mixtureControl10ms();
     void riderInterlocks10ms(); ///< motorcycle: stand, clutch, stop and tip-over switches
     void obdMonitors100ms();
+    void etcs10ms();          ///< ETCS relay, IG1ETCS and actuator current (wired circuits only)
+    void camSensors10ms();    ///< CMP sensor A/B signals (wired circuits only)
+    void powerOutputs100ms(); ///< knock sensor and exhaust sensor heater circuits (wired only)
 
     Learn m_learn = Learn::Idle;
     qint64 m_learnStartMs = 0;
@@ -115,6 +127,7 @@ private:
     double m_ect2 = 20.0;
     bool m_oilSwitchClosed = true;
     bool m_throttleOff = false;
+    bool m_etcsOff = false; ///< ETCS shut down for this drive cycle (relay released)
     int m_crankMs = 0;
     int m_noSignalMs = 1000;
     qint64 m_runMs = 0;

@@ -39,7 +39,9 @@ Ecm::Ecm(SimContext &ctx)
     d.define(dtcDef(P0116, 3, true, 2));
     d.define(dtcDef(P0117, 5, true));
     d.define(dtcDef(P0118, 5, true));
-    d.define(dtcDef(P0121, 50, true, 2));
+    // A wired Honda ETCS has its own throttle monitors (P2101/P2118); its code table has no P0121.
+    const auto &power = ctx.vehicle.pcmPower;
+    if (!power.etcsWired) d.define(dtcDef(P0121, 50, true, 2));
     d.define(dtcDef(P0122, 20, true));
     d.define(dtcDef(P0123, 20, true));
     d.define(dtcDef(P0217, 30, true));
@@ -60,6 +62,17 @@ Ecm::Ecm(SimContext &ctx)
     if (circuitWired(ctx.sensors.appB)) { d.define(dtcDef(P2127, 20, true)); d.define(dtcDef(P2128, 20, true)); }
     if (circuitWired(ctx.sensors.appA) && circuitWired(ctx.sensors.appB)) d.define(dtcDef(P2138, 50, true));
     if (circuitWired(ctx.sensors.ect2)) { d.define(dtcDef(P2184, 20, true)); d.define(dtcDef(P2185, 20, true)); }
+    if (circuitWired(ctx.sensors.cmpA)) d.define(dtcDef(P0340, 10, true));
+    if (circuitWired(ctx.sensors.cmpB)) d.define(dtcDef(P0365, 10, true));
+    if (circuitWired(ctx.sensors.ks)) d.define(dtcDef(P0325, 50, true));
+    if (power.etcsWired) {
+        d.define(dtcDef(P1658, 3, true));
+        d.define(dtcDef(P1659, 50, true));
+        d.define(dtcDef(P2101, 50, true));
+        d.define(dtcDef(P2118, 20, true));
+    }
+    if (power.afHeaterWired) d.define(dtcDef(P0135, 20, true));
+    if (power.ho2sHeaterWired) d.define(dtcDef(P0141, 20, true));
     if (!ctx.config.manual()) d.define(dtcDef(P0700, 3, true));
     d.define(dtcDef(P2176, 20, true));
     d.define(dtcDef(P0462, 20, true));
@@ -172,6 +185,17 @@ Ecm::Ecm(SimContext &ctx)
         if (sn.tpsB.config().wired) s.addDid(0x1037, pin(&SensorSet::tpsB));
         if (sn.ect2.config().wired) s.addDid(0x103C, pin(&SensorSet::ect2));
         if (sn.ckp.config().wired) s.addDid(0x103D, pin(&SensorSet::ckp));
+        if (sn.cmpA.config().wired) s.addDid(0x1040, pin(&SensorSet::cmpA));
+        if (sn.cmpB.config().wired) s.addDid(0x1041, pin(&SensorSet::cmpB));
+        if (sn.ks.config().wired) s.addDid(0x1042, pin(&SensorSet::ks));
+        const auto volts = [](const std::optional<double> &v) { return encU16(std::max(0.0, v.value_or(0.0)) * 1000.0); };
+        if (power.etcsWired) {
+            s.addDid(0x103E, [this, volts] { return volts(m_ctx.vehicle.pcmPower.ig1etcs); });
+            s.addDid(0x103F, [this, volts] { return volts(m_ctx.vehicle.pcmPower.driveA); });
+            s.addDid(0x1045, [this] { return encU8((etcsRelayCommanded() ? 0x01 : 0x00) | (m_etcsOff ? 0x02 : 0x00)); });
+        }
+        if (power.afHeaterWired) s.addDid(0x1043, [this, volts] { return volts(m_ctx.vehicle.pcmPower.afHeater); });
+        if (power.ho2sHeaterWired) s.addDid(0x1044, [this, volts] { return volts(m_ctx.vehicle.pcmPower.ho2sHeater); });
         if (ctx.vehicle.oilSwitchWired) {
             s.addDid(0x103A, [this] { return encU16(std::max(0.0, m_ctx.vehicle.oilSwitchVolts.value_or(0.0)) * 1000.0); });
             s.addDid(0x103B, [this] { return encU8(m_oilSwitchClosed ? 1 : 0); });
@@ -274,6 +298,7 @@ Ecm::Ecm(SimContext &ctx)
 void Ecm::onWake()
 {
     m_crashCut = false;
+    m_etcsOff = false; // the PCM retries the electronic throttle in every drive cycle
     m_running = false;
     m_noSignalMs = 1000;
     m_crankMs = 0;
@@ -304,6 +329,77 @@ void Ecm::onSleep()
     m_ctx.vehicle.mixtureControl = false;
     m_running = false;
     m_milFlash = false;
+}
+
+bool Ecm::etcsRelayCommanded() const
+{
+    return m_ctx.vehicle.pcmPower.etcsWired && awake() && !powerFault() && awakeForMs() >= kEtcsCheckMs && !m_etcsOff;
+}
+
+double Ecm::etcsDriveLevel() const
+{
+    // The actuator holds the plate against its return springs even at idle (estimated 10 %).
+    return etcsRelayCommanded() ? 0.1 + 0.9 * std::clamp(m_ctx.vehicle.throttleCmd, 0.0, 1.0) : 0.0;
+}
+
+void Ecm::etcs10ms()
+{
+    // Honda ETCS (ESM P1658, P1659, P2101, P2118): at key-on the PCM checks that IG1ETCS (C1) is
+    // dead while the relay is released, then energises the relay and expects battery voltage
+    // there. It drives the actuator (C3/C4) and watches its driver's current: none is an open motor
+    // circuit, too much a short. Any of these shuts the electronic throttle down for the drive cycle; the
+    // plate then rests at its default position. The 6 V, 30 mA and 4 A thresholds, the check window
+    // and the debounces are simulator estimates.
+    using namespace dtc;
+    const auto &power = m_ctx.vehicle.pcmPower;
+    if (!power.etcsWired) return;
+    const double ig1 = power.ig1etcs.value_or(0.0);
+    const qint64 awakeMs = awakeForMs();
+    if (awakeMs < kEtcsCheckMs) {
+        if (awakeMs >= kEtcsCheckMs / 2) dtcs().report(P1658, ig1 > 6.0);
+        return;
+    }
+    if (m_etcsOff) return;
+    const bool powered = ig1 >= 6.0;
+    dtcs().report(P1659, !powered);
+    if (powered) {
+        const double amps = power.driveA.value_or(0.0);
+        dtcs().report(P2118, amps > 4.0);
+        dtcs().report(P2101, amps < 0.03);
+    }
+    m_etcsOff = dtcs().testFailed(P1659) || dtcs().testFailed(P2101) || dtcs().testFailed(P2118);
+}
+
+void Ecm::camSensors10ms()
+{
+    // CMP sensors A (C45) and B (C31): pulses are expected whenever the crankshaft sensor sees the
+    // engine turn. Their loss sets the code only; the PCM's run strategy without them is not modelled.
+    using namespace dtc;
+    const bool turning = (m_running || m_crankMs > 300) && m_rpm >= 50.0;
+    const auto check = [&](const Sensor &s, quint32 code) {
+        if (s.config().wired && turning) dtcs().report(code, s.value() < 50.0);
+    };
+    check(m_ctx.sensors.cmpA, P0340);
+    check(m_ctx.sensors.cmpB, P0365);
+}
+
+void Ecm::powerOutputs100ms()
+{
+    using namespace dtc;
+    // Knock sensor (C46): the ESM troubleshoots P0325 while holding 3,000-4,000 rpm; no activity
+    // at the input there is a circuit fault. The 5 s debounce is an estimate; no retard is modelled.
+    const Sensor &ks = m_ctx.sensors.ks;
+    if (ks.config().wired && m_running && m_rpm >= 3000.0) dtcs().report(P0325, ks.value() < 50.0);
+    // Heater drivers (A/F sensor C9, secondary HO2S B4): low-side outputs. Switched on, heater
+    // current must flow; switched off, the terminal must sit at battery voltage through the heater.
+    // The 6 V threshold and the 2 s debounce are estimates; the heater duty cycle is not modelled.
+    const auto &power = m_ctx.vehicle.pcmPower;
+    const bool on = heatersCommanded();
+    const auto heater = [&](bool wired, quint32 code, const std::optional<double> &driver, bool supplied) {
+        if (wired) dtcs().report(code, on ? !supplied : driver.value_or(0.0) < 6.0);
+    };
+    heater(power.afHeaterWired, P0135, power.afHeater, power.afHeaterSupplied);
+    heater(power.ho2sHeaterWired, P0141, power.ho2sHeater, power.ho2sHeaterSupplied);
 }
 
 void Ecm::riderInterlocks10ms()
@@ -553,6 +649,7 @@ void Ecm::task10ms()
     v.fuelEnable = m_noSignalMs < 100 && !m_crashCut;
     if (m_running)
         m_runMs += 10;
+    camSensors10ms();
 
     // --- throttle -------------------------------------------------------------
     const bool tpsLow = rangeLow(sensors.tps);
@@ -609,12 +706,14 @@ void Ecm::task10ms()
 
     // Limp home: without a trustworthy throttle feedback the opening is limited.
     // A throttle body whose closed position is unknown cannot be trusted at idle either.
+    // With the ETCS shut down the actuator is unpowered: the plate rests at its default position.
     dtcs().report(P2176, !m_throttleAdapted);
-    m_limp = tpsFault || tpsBFault || pedalLimp || !m_throttleAdapted;
+    etcs10ms();
+    m_limp = tpsFault || tpsBFault || pedalLimp || !m_throttleAdapted || m_etcsOff;
     if (m_learn == Learn::Running)
         runAdaptation(pedal);
     else
-        v.throttleCmd = m_throttleOff ? 0.0 : m_limp ? std::min(pedal, 0.25) : pedal;
+        v.throttleCmd = m_throttleOff || m_etcsOff ? 0.0 : m_limp ? std::min(pedal, 0.25) : pedal;
     // Stability control asks for less torque while it fights an understeering car.
     if (!rxTimedOut(msg::AbsChassis) && rx(msg::AbsChassis, QStringLiteral("EscActive")) > 0.5)
         v.throttleCmd = std::min(v.throttleCmd, 0.1);
@@ -737,6 +836,7 @@ void Ecm::task100ms()
         m_oilWarn = !eopOk || m_oilBar < 0.4;
     }
 
+    powerOutputs100ms();
     if (m_obdPack)
         obdMonitors100ms();
 

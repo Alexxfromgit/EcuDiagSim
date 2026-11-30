@@ -80,6 +80,16 @@ private slots:
     void chatteringDriverSettles();
     void oilPressureSwitch();
     void radiatorCoolantSensor();
+    void etcsFollowsTheTerminalTable();
+    void etcsFaults_data();
+    void etcsFaults();
+    void etcsRelayStuckOn();
+    void camSensors();
+    void fuseSevenFeedsCamHeaterAndAlternator();
+    void knockSensor();
+    void exhaustSensorHeaters_data();
+    void exhaustSensorHeaters();
+    void throttleCodesFollowTheWiring();
     void packagedLessons_data();
     void packagedLessons();
     void rejectsInvalidCircuits();
@@ -595,7 +605,7 @@ void tst_HondaElectrical::sensorsFollowTheirCharacteristics()
     Simulation sim(hondaObdConfig());
     testutil::startEngine(sim);
     sim.driver().throttlePedal = .3; sim.run(3000);
-    QCOMPARE(sim.electrical().sensorIds().size(), 10);
+    QCOMPARE(sim.electrical().sensorIds().size(), 13);
     for (const QString &id : sim.electrical().sensorIds()) {
         Sensor *s = sim.sensors().circuitSensor(id);
         QVERIFY2(s && s->config().wired, qPrintable(id));
@@ -933,12 +943,266 @@ void tst_HondaElectrical::radiatorCoolantSensor()
     QVERIFY(sim.ecm().dtcs().testFailed(dtc::P2184));
 }
 
+void tst_HondaElectrical::etcsFollowsTheTerminalTable()
+{
+    // ESM terminal table: C1 IG1ETCS at battery voltage and A21 about 0 V with the ignition ON;
+    // the actuator's C3 reads about 0 V released and about 2.0 V pressed, C4 about 0 V.
+    Simulation sim(hondaConfig());
+    sim.driver().ignition = Ignition::On; sim.run(60);
+    QVERIFY(*sim.electrical().voltage("ig1etcs_pcm", "pcm_gnd") < 1.0); // key-on check: relay released
+    sim.run(500);
+    QVERIFY(sim.ecm().etcsRelayCommanded());
+    QVERIFY(*sim.electrical().voltage("ig1etcs_pcm", "pcm_gnd") > 11);
+    QVERIFY(pinNear(sim, "a21_pcm", 0, .2).isEmpty());
+    QVERIFY(*sim.electrical().voltage("etcsm_n_pcm", "pcm_gnd") < .5);
+    QVERIFY(*sim.electrical().voltage("etcsm_p_pcm", "pcm_gnd") < .3);
+    QVERIFY(sim.electrical().supplied("throttle_actuator"));
+    sim.driver().throttlePedal = 1.0; sim.run(500);
+    const double c3 = *sim.electrical().voltage("etcsm_n_pcm", "pcm_gnd");
+    QVERIFY2(c3 > 1.7 && c3 < 2.1, qPrintable(QString::number(c3)));
+    QVERIFY(*sim.electrical().voltage("etcsm_p_pcm", "pcm_gnd") < .3);
+    QVERIFY(sim.vehicle().throttlePos() > .95);
+    const double amps = *sim.electrical().consumerCurrentA("throttle_actuator");
+    QVERIFY(std::abs(*sim.electrical().consumerCurrentA("throttle_drive") - amps) < .01);
+    QVERIFY2(amps > .8 && amps < 1.5, qPrintable(QString::number(amps)));
+    for (quint32 code : {dtc::P1658, dtc::P1659, dtc::P2101, dtc::P2118})
+        QVERIFY(!sim.ecm().dtcs().testFailed(code));
+    QVERIFY(!sim.ecm().etcsShutDown());
+}
+
+void tst_HondaElectrical::etcsFaults_data()
+{
+    QTest::addColumn<QString>("target");
+    QTest::addColumn<int>("fault");
+    QTest::addColumn<quint32>("code");
+    QTest::addColumn<bool>("pedal"); // the fault shows only once the actuator is driven hard
+    const auto open = static_cast<int>(FaultType::OpenCircuit), shorted = static_cast<int>(FaultType::ShortToGround);
+    // No power at C1: fuse 18, the relay, its coil feed and A21 return, or the C1 wire.
+    for (const char *id : {"el_dbw_f18", "el_etcs_coil", "el_etcs_relay", "el_etcsrly_wire", "el_ig1etcs_wire"})
+        QTest::newRow(id) << QString::fromLatin1(id) << open << dtc::P1659 << false;
+    // Power present but no actuator current: an open motor or C3/C4 wire.
+    for (const char *id : {"el_throttle_actuator", "el_etcsm_n_wire", "el_etcsm_p_wire"})
+        QTest::newRow(id) << QString::fromLatin1(id) << open << dtc::P2101 << false;
+    // ESM P2118: a short in the actuator wiring, found while pressing the pedal to the floor.
+    QTest::newRow("el_etcsm_n_wire short") << QStringLiteral("el_etcsm_n_wire") << shorted << dtc::P2118 << true;
+}
+
+void tst_HondaElectrical::etcsFaults()
+{
+    QFETCH(QString, target);
+    QFETCH(int, fault);
+    QFETCH(quint32, code);
+    QFETCH(bool, pedal);
+    Simulation sim(hondaConfig());
+    QVERIFY(sim.injectFault(target, {static_cast<FaultType>(fault)}));
+    sim.driver().ignition = Ignition::On; sim.run(1500);
+    if (pedal) {
+        QVERIFY(!sim.ecm().etcsShutDown()); // at the idle holding level the short stays below the limit
+        sim.driver().throttlePedal = 1.0; sim.run(500);
+        sim.driver().throttlePedal = 0.0;
+    }
+    QVERIFY2(sim.ecm().dtcs().testFailed(code), qPrintable(target));
+    QVERIFY(sim.ecm().etcsShutDown());
+    QVERIFY(!sim.ecm().etcsRelayCommanded());
+    QVERIFY(!sim.electrical().supplied("throttle_actuator"));
+    // The plate rests at its default position: the engine runs at a fast idle and ignores the pedal.
+    testutil::startEngine(sim);
+    QVERIFY(sim.vehicle().engineRunning());
+    QVERIFY(std::abs(sim.vehicle().throttlePos() - VehicleModel::kThrottleDefault) < .005);
+    QVERIFY(sim.ecm().limp());
+    const double fastIdle = sim.vehicle().engineRpm();
+    QVERIFY2(fastIdle > 1000 && fastIdle < 1400, qPrintable(QString::number(fastIdle)));
+    sim.driver().throttlePedal = .8; sim.run(1000);
+    QVERIFY(std::abs(sim.vehicle().engineRpm() - fastIdle) < 20);
+    QVERIFY(sim.ipc().state().mil);
+    // Repaired, the electronic throttle works again from the next drive cycle.
+    sim.driver().throttlePedal = 0.0;
+    sim.clearFault(target);
+    sim.run(500);
+    QVERIFY(sim.ecm().etcsShutDown()); // latched for this drive cycle
+    testutil::ignitionCycle(sim); sim.run(1000);
+    QVERIFY(!sim.ecm().etcsShutDown());
+    QVERIFY(!sim.ecm().dtcs().testFailed(code));
+    sim.driver().throttlePedal = .5; sim.run(500);
+    QVERIFY(sim.vehicle().throttlePos() > .45);
+}
+
+void tst_HondaElectrical::etcsRelayStuckOn()
+{
+    // ESM P1658: A21 shorted to ground energises the relay before the PCM does.
+    Simulation sim(hondaConfig());
+    QVERIFY(sim.injectFault("el_etcsrly_wire", {FaultType::ShortToGround}));
+    sim.driver().ignition = Ignition::On; sim.run(60);
+    QVERIFY(*sim.electrical().voltage("ig1etcs_pcm", "pcm_gnd") > 11);
+    sim.run(500);
+    QVERIFY(sim.ecm().dtcs().testFailed(dtc::P1658));
+    QVERIFY(!sim.ecm().etcsShutDown()); // the throttle still works; the relay just cannot be released
+    QVERIFY(!sim.ecm().dtcs().testFailed(dtc::P1659));
+    sim.clearFault("el_etcsrly_wire");
+    testutil::ignitionCycle(sim); sim.run(500);
+    QVERIFY(!sim.ecm().dtcs().testFailed(dtc::P1658));
+}
+
+void tst_HondaElectrical::camSensors()
+{
+    // CMP A (C45) is supplied from fuse No. 7, CMP B (C31) from PGM-FI main relay 1.
+    Simulation sim(hondaConfig());
+    QVERIFY(sim.sensors().cmpA.config().wired && sim.sensors().cmpB.config().wired);
+    QVERIFY(!sim.faultTarget(QStringLiteral("cmp_a"))->faultTypes.contains(FaultType::OpenCircuit));
+    sim.driver().ignition = Ignition::On; sim.run(500);
+    QVERIFY(*sim.electrical().voltage("cmpa_ig") > 11);
+    QVERIFY(*sim.electrical().voltage("cmpb_ig") > 11);
+    testutil::startEngine(sim);
+    for (const char *pin : {"cmpa_pcm", "cmpb_pcm"}) {
+        const double average = *sim.electrical().voltage(pin, "pcm_gnd");
+        QVERIFY2(average > 2.2 && average < 2.8, qPrintable(QString::number(average)));
+    }
+    // A lost CMP A supply: the engine keeps running on the crankshaft sensor and P0340 sets.
+    QVERIFY(sim.injectFault("el_cmpa_ig_wire", openCircuit()));
+    sim.run(1000);
+    QVERIFY(sim.vehicle().engineRunning());
+    QVERIFY(*sim.electrical().voltage("cmpa_pcm", "pcm_gnd") > 4.0);
+    QVERIFY(sim.ecm().dtcs().testFailed(dtc::P0340));
+    QVERIFY(!sim.ecm().dtcs().testFailed(dtc::P0365));
+    QVERIFY(!sim.ecm().dtcs().testFailed(dtc::P0335));
+    sim.clearFault("el_cmpa_ig_wire");
+    QVERIFY(sim.injectFault("el_cmpb_wire", {FaultType::ShortToGround}));
+    sim.run(1000);
+    QVERIFY(sim.ecm().dtcs().testFailed(dtc::P0365));
+    QVERIFY(sim.vehicle().engineRunning());
+    // A stall (here: the fuel pump loses its circuit) is not a camshaft sensor fault.
+    sim.clearFault("el_cmpb_wire");
+    testutil::ignitionCycle(sim);
+    testutil::startEngine(sim);
+    QVERIFY(sim.injectFault("el_fuel_pump", openCircuit()));
+    sim.run(3000);
+    QVERIFY(!sim.vehicle().engineRunning());
+    QVERIFY(sim.ecm().awake());
+    QVERIFY(!sim.ecm().dtcs().testFailed(dtc::P0340) && !sim.ecm().dtcs().testFailed(dtc::P0365));
+}
+
+void tst_HondaElectrical::fuseSevenFeedsCamHeaterAndAlternator()
+{
+    // One fuse, three symptoms: No. 7 ACG feeds the alternator IG terminal, CMP sensor A and the
+    // secondary HO2S heater.
+    Simulation sim(hondaConfig());
+    testutil::startEngine(sim);
+    QVERIFY(!sim.ipc().state().battery);
+    QVERIFY(sim.injectFault("el_acg_f7", openCircuit()));
+    sim.run(3000);
+    QVERIFY(sim.vehicle().engineRunning());
+    QVERIFY(sim.ipc().state().battery);
+    QVERIFY(sim.ecm().dtcs().testFailed(dtc::P0340));
+    QVERIFY(sim.ecm().dtcs().testFailed(dtc::P0141));
+    QVERIFY(!sim.ecm().dtcs().testFailed(dtc::P0365));
+    QVERIFY(!sim.ecm().dtcs().testFailed(dtc::P0135));
+}
+
+void tst_HondaElectrical::knockSensor()
+{
+    // ESM P0325 is troubleshot at 3,000-4,000 rpm: below that a dead knock circuit stays silent.
+    Simulation sim(hondaConfig());
+    testutil::startEngine(sim);
+    const double bias = *sim.electrical().voltage("ks_pcm", "pcm_gnd");
+    QVERIFY2(bias > 2.2 && bias < 2.9, qPrintable(QString::number(bias)));
+    sim.driver().throttlePedal = .5; sim.run(7000);
+    QVERIFY(sim.vehicle().engineRpm() > 3000);
+    QVERIFY(!sim.ecm().dtcs().testFailed(dtc::P0325));
+    sim.driver().throttlePedal = 0.0; sim.run(2000);
+    QVERIFY(sim.injectFault("el_ks_wire", openCircuit()));
+    sim.run(7000);
+    QVERIFY(*sim.electrical().voltage("ks_pcm", "pcm_gnd") > 4.5);
+    QVERIFY(!sim.ecm().dtcs().testFailed(dtc::P0325)); // idle: not tested
+    sim.driver().throttlePedal = .5; sim.run(7000);
+    QVERIFY(sim.ecm().dtcs().testFailed(dtc::P0325));
+    sim.driver().throttlePedal = 0.0;
+    sim.clearFault("el_ks_wire");
+    QVERIFY(sim.injectFault("el_ks_wire", {FaultType::ShortToGround}));
+    testutil::ignitionCycle(sim);
+    testutil::startEngine(sim);
+    sim.driver().throttlePedal = .5; sim.run(7000);
+    QVERIFY(*sim.electrical().voltage("ks_pcm", "pcm_gnd") < .1);
+    QVERIFY(sim.ecm().dtcs().testFailed(dtc::P0325));
+}
+
+void tst_HondaElectrical::exhaustSensorHeaters_data()
+{
+    QTest::addColumn<QString>("target");
+    QTest::addColumn<int>("fault");
+    QTest::addColumn<quint32>("code");
+    QTest::addColumn<bool>("keyOn"); // also found with the engine stopped (heater switched off)
+    const auto open = static_cast<int>(FaultType::OpenCircuit), shorted = static_cast<int>(FaultType::ShortToGround);
+    for (const char *id : {"el_fi_sub_f14", "el_sub_coil", "el_sub_relay", "el_afs_heater", "el_afshtc_wire"})
+        QTest::newRow(id) << QString::fromLatin1(id) << open << dtc::P0135 << true;
+    QTest::newRow("el_afshtc_driver") << QStringLiteral("el_afshtc_driver") << open << dtc::P0135 << false;
+    QTest::newRow("el_afshtc_wire short") << QStringLiteral("el_afshtc_wire") << shorted << dtc::P0135 << true;
+    for (const char *id : {"el_ho2s_ig_wire", "el_ho2s_heater", "el_so2shtc_wire"})
+        QTest::newRow(id) << QString::fromLatin1(id) << open << dtc::P0141 << true;
+    QTest::newRow("el_so2shtc_driver") << QStringLiteral("el_so2shtc_driver") << open << dtc::P0141 << false;
+}
+
+void tst_HondaElectrical::exhaustSensorHeaters()
+{
+    QFETCH(QString, target);
+    QFETCH(int, fault);
+    QFETCH(quint32, code);
+    QFETCH(bool, keyOn);
+    {
+        // ESM terminal table: C9 and B4 at battery voltage with the ignition ON (heaters off), low
+        // while running. Heater resistances 2.0-2.7 Ohm (A/F) and 5.4-7.3 Ohm (HO2S).
+        Simulation sim(hondaConfig());
+        sim.driver().ignition = Ignition::On; sim.run(500);
+        QVERIFY(*sim.electrical().voltage("afh_pcm", "pcm_gnd") > 11);
+        QVERIFY(*sim.electrical().voltage("ho2sh_pcm", "pcm_gnd") > 11);
+        testutil::startEngine(sim);
+        QVERIFY(*sim.electrical().voltage("afh_pcm", "pcm_gnd") < .5);
+        QVERIFY(*sim.electrical().voltage("ho2sh_pcm", "pcm_gnd") < .5);
+        QVERIFY(*sim.electrical().consumerCurrentA("af_heater") > 4.5);
+        QVERIFY(*sim.electrical().consumerCurrentA("ho2s_heater") > 1.5);
+        QVERIFY(!sim.ecm().dtcs().testFailed(dtc::P0135) && !sim.ecm().dtcs().testFailed(dtc::P0141));
+    }
+    Simulation sim(hondaConfig());
+    QVERIFY(sim.injectFault(target, {static_cast<FaultType>(fault)}));
+    sim.driver().ignition = Ignition::On; sim.run(3000);
+    QCOMPARE(sim.ecm().dtcs().testFailed(code), keyOn);
+    testutil::startEngine(sim);
+    QVERIFY(sim.vehicle().engineRunning());
+    if (fault == static_cast<int>(FaultType::OpenCircuit))
+        QVERIFY2(sim.ecm().dtcs().testFailed(code), qPrintable(target));
+    sim.clearFault(target);
+    testutil::ignitionCycle(sim);
+    testutil::startEngine(sim);
+    QVERIFY(!sim.ecm().dtcs().testFailed(code));
+}
+
+void tst_HondaElectrical::throttleCodesFollowTheWiring()
+{
+    // The Honda code table has P2101/P2118 for the electronic throttle and no P0121; a generic
+    // vehicle keeps its P0121 monitor and none of the Honda circuit codes.
+    Simulation honda(hondaConfig());
+    QVERIFY(!honda.ecm().dtcs().find(dtc::P0121));
+    for (quint32 code : {dtc::P1658, dtc::P1659, dtc::P2101, dtc::P2118, dtc::P0340, dtc::P0365, dtc::P0325, dtc::P0135,
+                         dtc::P0141})
+        QVERIFY(honda.ecm().dtcs().find(code));
+    Simulation generic{VehicleConfig()};
+    QVERIFY(generic.ecm().dtcs().find(dtc::P0121));
+    for (quint32 code : {dtc::P1658, dtc::P1659, dtc::P2101, dtc::P2118, dtc::P0340, dtc::P0365, dtc::P0325, dtc::P0135,
+                         dtc::P0141})
+        QVERIFY(!generic.ecm().dtcs().find(code));
+    QVERIFY(!generic.sensors().cmpA.config().fitted && !generic.sensors().ks.config().fitted);
+    QVERIFY(!generic.ecm().etcsRelayCommanded());
+    generic.driver().ignition = Ignition::On; generic.run(500);
+    generic.driver().throttlePedal = .5; generic.run(500);
+    QVERIFY(generic.vehicle().throttlePos() > .45);
+}
+
 void tst_HondaElectrical::packagedLessons_data()
 {
     QTest::addColumn<QString>("file");
     for (const char *name : {"02-prime-and-ground-drop", "03-starting-and-pcm-ground", "04-pump-short-and-fuse", "05-charging-circuit",
                              "06-charging-signals-and-eld", "07-battery-and-lighting-load", "08-sensor-supplies-and-returns",
-                             "09-pedal-and-throttle-tracks", "10-crank-sensor-oil-switch-and-ect2"})
+                             "09-pedal-and-throttle-tracks", "10-crank-sensor-oil-switch-and-ect2",
+                             "11-etcs-cam-knock-and-heaters"})
         QTest::newRow(name) << QString::fromLatin1(name) + QStringLiteral(".json");
 }
 
