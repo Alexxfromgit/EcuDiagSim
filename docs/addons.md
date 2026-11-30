@@ -112,6 +112,12 @@ payload folder), `linux` (self-extracting `.run`), `macos` (DMG with a native in
 on macOS) and `windows` (Inno Setup 6 executable; build on Windows). Payloads are data only, so
 one Mac package serves Intel and Apple silicon and no installer contains CPU-specific add-on code.
 
+To test a release as users get it on Windows, `scripts/build-installers.ps1 -Version X.Y.Z` builds
+and tests the app, packs its Velopack installer, and builds a `windows` installer for every package
+in `addons/` and in a sibling `EcuDiagSim-AddOns/packages` checkout, into `dist/`. Models kept
+outside a package folder are passed with `-Models @{ '<package id>' = '<path to .glb>' }`; see the
+script's help (`Get-Help ./scripts/build-installers.ps1 -Full`) for the other options.
+
 The builder and the application implement the same rules; `tests/addon-conformance.json` holds
 the cases both test suites run, and a test checks that their size limits are equal.
 
