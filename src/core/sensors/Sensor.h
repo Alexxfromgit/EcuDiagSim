@@ -2,6 +2,8 @@
 
 #include <QList>
 #include <QHash>
+#include <QJsonObject>
+#include <QPointF>
 #include <QString>
 
 #include "vehicle/VehicleConfig.h"
@@ -82,6 +84,12 @@ public:
         QString shortName;      ///< for tables, e.g. "Wheel FL"
         QString label;          ///< tag on the vehicle drawing, e.g. "WSS"
         bool fitted = true;     ///< false: optional equipment that this vehicle does not have
+        /// Optional characteristic, (physical, volts) points with rising physical values; it
+        /// replaces the linear voltsAtMin..voltsAtMax map.
+        QList<QPointF> curve;
+        /// Read through a vehicle circuit: the ECU pin voltage comes from the wiring, and
+        /// wiring faults are injected on the circuit branches instead of the sensor.
+        bool wired = false;
     };
 
     Sensor() = default;
@@ -94,6 +102,11 @@ public:
     double value() const { return m_value; }     ///< as measured by the ECU
     double voltage() const { return m_voltage; } ///< at the ECU pin (analog sensors)
     CircuitState circuit() const { return m_circuit; }
+
+    /// The voltage the wiring delivers to the ECU pin (wired sensors), replacing the nominal one.
+    void setCircuitVoltage(double volts);
+    /// What a healthy circuit would deliver: the characteristic applied to the (faulted) value.
+    double nominalVoltage() const { return m_nominal; }
 
     void setFault(const Fault &fault);
     void clearFault() { setFault({}); }
@@ -108,6 +121,7 @@ private:
     double m_true = 0.0;
     double m_value = 0.0;
     double m_voltage = 0.0;
+    double m_nominal = 0.0;
     double m_stuckValue = 0.0;
     double m_erraticValue = 0.0;
     bool m_stuckCaptured = false;
@@ -132,7 +146,7 @@ struct SensorSet
 
     std::array<Sensor, 4> wss; ///< wheel speed FL, FR, RL, RR (ABS)
     Sensor ect;                ///< engine coolant temperature (ECM)
-    Sensor tps;                ///< throttle position (ECM)
+    Sensor tps;                ///< throttle position (ECM); track A where the body has two
     Sensor ckp;                ///< crankshaft position / engine speed (ECM)
     Sensor tft;                ///< transmission fluid temperature (TCM)
     Sensor eop;                ///< engine oil pressure (ECM)
@@ -143,6 +157,12 @@ struct SensorSet
     // stability control (fitted only with Equipment::Esc)
     Sensor sas;                ///< steering angle sensor in the column (ABS/ESC)
     Sensor yaw;                ///< yaw rate sensor under the centre console (ABS/ESC)
+    // fitted only when a vehicle circuit wires them (a sourced profile)
+    Sensor iat;                ///< intake air temperature (ECM)
+    Sensor map;                ///< manifold absolute pressure (ECM)
+    Sensor tpsB;               ///< throttle position track B (ECM)
+    Sensor appA;               ///< accelerator pedal position track A (ECM)
+    Sensor appB;               ///< accelerator pedal position track B (ECM)
     // motorcycle rider interlock switches (fitted only on a motorcycle), 0 = off, 1 = active
     Sensor stand;              ///< side stand switch: 1 = stand down (ECM)
     Sensor clutchSwitch;       ///< clutch lever switch: 1 = lever pulled (ECM)
@@ -155,6 +175,11 @@ struct SensorSet
     void fitParameters(const VehicleParameters &parameters);
     bool riderControls() const { return stand.config().fitted; }
     void fitEsc(bool fitted);
+    /// Marks the sensors a vehicle circuit wires (its "sensors" section): fitted, read through
+    /// the circuit, with an optional characteristic. An unfitted MAF stays unfitted.
+    void fitCircuit(const QJsonObject &sensors);
+    /// The sensor behind a circuit sensor id ("ect", "tps_b", ...), fitted or not.
+    Sensor *circuitSensor(const QString &id);
     std::array<TpmsSensor, 4> tpms{{{0x1A2B3C11, 0x1A2B3C11, 0x1A2B3C11}, {0x1A2B3C22, 0x1A2B3C22, 0x1A2B3C22},
         {0x1A2B3C33, 0x1A2B3C33, 0x1A2B3C33}, {0x1A2B3C44, 0x1A2B3C44, 0x1A2B3C44}}}; ///< FL, FR, RL, RR
 

@@ -517,5 +517,263 @@
       "rectifier"
     ],
     "value": 1
+  },
+  {
+    "name": "unknown circuit sensor",
+    "path": [
+      "electrical",
+      "sensors",
+      "oil"
+    ],
+    "value": {
+      "positive": "ect_pcm",
+      "negative": "pcm_gnd",
+      "evidence": {
+        "value": 1,
+        "status": "estimated",
+        "source": "repair",
+        "locator": "x",
+        "note": "x"
+      }
+    }
+  },
+  {
+    "name": "sensor input on an unknown node",
+    "path": [
+      "electrical",
+      "sensors",
+      "ect",
+      "positive"
+    ],
+    "value": "nowhere",
+    "schemaRejects": false
+  },
+  {
+    "name": "sensor input without evidence",
+    "path": [
+      "electrical",
+      "sensors",
+      "ect",
+      "evidence"
+    ],
+    "value": {}
+  },
+  {
+    "name": "curve with one point",
+    "path": [
+      "electrical",
+      "sensors",
+      "tps",
+      "curve"
+    ],
+    "value": [
+      [
+        0,
+        0.8
+      ]
+    ]
+  },
+  {
+    "name": "curve physical not rising",
+    "path": [
+      "electrical",
+      "sensors",
+      "tps",
+      "curve"
+    ],
+    "value": [
+      [
+        100,
+        0.8
+      ],
+      [
+        0,
+        3.9
+      ]
+    ],
+    "schemaRejects": false
+  },
+  {
+    "name": "curve volts not monotonic",
+    "path": [
+      "electrical",
+      "sensors",
+      "ect",
+      "curve"
+    ],
+    "value": [
+      [
+        0,
+        4
+      ],
+      [
+        50,
+        2
+      ],
+      [
+        100,
+        3
+      ]
+    ],
+    "schemaRejects": false
+  },
+  {
+    "name": "curve volts above 5 V",
+    "path": [
+      "electrical",
+      "sensors",
+      "tps",
+      "curve"
+    ],
+    "value": [
+      [
+        0,
+        0.8
+      ],
+      [
+        100,
+        5.5
+      ]
+    ]
+  },
+  {
+    "name": "curve point not a pair",
+    "path": [
+      "electrical",
+      "sensors",
+      "tps",
+      "curve"
+    ],
+    "value": [
+      [
+        0,
+        0.8
+      ],
+      [
+        100
+      ]
+    ]
+  },
+  {
+    "name": "sensor element of an unwired sensor",
+    "path": [
+      "electrical",
+      "branches",
+      {
+        "id": "el_ect"
+      },
+      "sensor",
+      "id"
+    ],
+    "value": "tps_b_x"
+  },
+  {
+    "name": "thermistor without pull-up",
+    "path": [
+      "electrical",
+      "branches",
+      {
+        "id": "el_ect"
+      },
+      "sensor"
+    ],
+    "value": {
+      "id": "ect",
+      "role": "thermistor"
+    }
+  },
+  {
+    "name": "pull-up on a potentiometer",
+    "path": [
+      "electrical",
+      "branches",
+      {
+        "id": "el_tpsa_upper"
+      },
+      "sensor",
+      "pullup"
+    ],
+    "value": "el_ect_pullup"
+  },
+  {
+    "name": "output role on a load",
+    "path": [
+      "electrical",
+      "branches",
+      {
+        "id": "el_ect"
+      },
+      "sensor",
+      "role"
+    ],
+    "value": "output"
+  },
+  {
+    "name": "thermistor role on a source",
+    "path": [
+      "electrical",
+      "branches",
+      {
+        "id": "el_maf_output"
+      },
+      "sensor",
+      "role"
+    ],
+    "value": "thermistor"
+  },
+  {
+    "name": "sensor on a wire",
+    "path": [
+      "electrical",
+      "branches",
+      {
+        "id": "el_ect_wire"
+      },
+      "sensor"
+    ],
+    "value": {
+      "id": "ect",
+      "role": "upper"
+    }
+  },
+  {
+    "name": "thermistor pull-up not a load",
+    "path": [
+      "electrical",
+      "branches",
+      {
+        "id": "el_ect"
+      },
+      "sensor",
+      "pullup"
+    ],
+    "value": "el_ect_wire",
+    "schemaRejects": false
+  },
+  {
+    "name": "sensor without an element",
+    "path": [
+      "electrical",
+      "branches",
+      {
+        "id": "el_maf_output"
+      },
+      "sensor",
+      "id"
+    ],
+    "value": "ect",
+    "schemaRejects": false
+  },
+  {
+    "name": "current limit below 1 mA",
+    "path": [
+      "electrical",
+      "branches",
+      {
+        "id": "el_vcc1"
+      },
+      "maxA"
+    ],
+    "value": 0.0005
   }
 ]

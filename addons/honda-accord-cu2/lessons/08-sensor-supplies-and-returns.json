@@ -1,0 +1,452 @@
+{
+  "name": "Accord CU2: sensor supplies and returns",
+  "description": "Measure the PCM 5 V sensor supplies and inputs against the terminal table (printed 228-232): VCC1/MAP, VCC3/throttle body, VCC4 and VCC5/pedal sensor, ECT1 and IAT. Then find an open SG2 return that makes the coolant and intake air sensors read cold together (P0118, P0113), and a shorted VCC3 supply that loses both throttle position tracks at once (P0122, P0222) while the MAP sensor on VCC1 keeps working. Thermistor characteristics between the documented ranges are estimates.",
+  "simulations": [
+    "automatic-car"
+  ],
+  "level": "Advanced",
+  "topics": [
+    "Honda CU2",
+    "Electrical",
+    "Sensors",
+    "Diagnosis"
+  ],
+  "steps": [
+    {
+      "action": "ignition",
+      "value": "off"
+    },
+    {
+      "action": "wait",
+      "ms": 50
+    },
+    {
+      "action": "ignition",
+      "value": "on"
+    },
+    {
+      "action": "wait",
+      "ms": 1000
+    },
+    {
+      "action": "expect",
+      "voltage": "vcc1",
+      "reference": "pcm_gnd",
+      "op": ">",
+      "value": 4.9,
+      "note": "Printed 232: C13 VCC1 about 5.0 V with the ignition ON."
+    },
+    {
+      "action": "expect",
+      "voltage": "vcc1",
+      "reference": "pcm_gnd",
+      "op": "<",
+      "value": 5.1
+    },
+    {
+      "action": "expect",
+      "voltage": "vcc3",
+      "reference": "pcm_gnd",
+      "op": ">",
+      "value": 4.9,
+      "note": "Printed 231: C12 VCC3 about 5.0 V."
+    },
+    {
+      "action": "expect",
+      "voltage": "vcc3",
+      "reference": "pcm_gnd",
+      "op": "<",
+      "value": 5.1
+    },
+    {
+      "action": "expect",
+      "voltage": "vcc4",
+      "reference": "pcm_gnd",
+      "op": ">",
+      "value": 4.9,
+      "note": "Printed 228: A26 VCC4 about 5.0 V."
+    },
+    {
+      "action": "expect",
+      "voltage": "vcc4",
+      "reference": "pcm_gnd",
+      "op": "<",
+      "value": 5.1
+    },
+    {
+      "action": "expect",
+      "voltage": "vcc5",
+      "reference": "pcm_gnd",
+      "op": ">",
+      "value": 4.9,
+      "note": "Printed 228: A25 VCC5 about 5.0 V."
+    },
+    {
+      "action": "expect",
+      "voltage": "vcc5",
+      "reference": "pcm_gnd",
+      "op": "<",
+      "value": 5.1
+    },
+    {
+      "action": "expect",
+      "voltage": "map_pcm",
+      "reference": "pcm_gnd",
+      "op": ">",
+      "value": 2.9,
+      "note": "Printed 231: C11 MAP about 3.0 V with the ignition ON (atmospheric)."
+    },
+    {
+      "action": "expect",
+      "voltage": "map_pcm",
+      "reference": "pcm_gnd",
+      "op": "<",
+      "value": 3.1
+    },
+    {
+      "action": "expect",
+      "voltage": "tpsa_pcm",
+      "reference": "pcm_gnd",
+      "op": ">",
+      "value": 0.75,
+      "note": "Printed 232: C20 TP sensor A about 0.8 V, pedal released."
+    },
+    {
+      "action": "expect",
+      "voltage": "tpsa_pcm",
+      "reference": "pcm_gnd",
+      "op": "<",
+      "value": 0.85
+    },
+    {
+      "action": "expect",
+      "voltage": "tpsb_pcm",
+      "reference": "pcm_gnd",
+      "op": ">",
+      "value": 1.65,
+      "note": "Printed 232: C21 TP sensor B about 1.7 V, pedal released."
+    },
+    {
+      "action": "expect",
+      "voltage": "tpsb_pcm",
+      "reference": "pcm_gnd",
+      "op": "<",
+      "value": 1.75
+    },
+    {
+      "action": "expect",
+      "voltage": "appa_pcm",
+      "reference": "pcm_gnd",
+      "op": ">",
+      "value": 0.95,
+      "note": "Printed 228: A18 pedal sensor A about 1.0 V, released."
+    },
+    {
+      "action": "expect",
+      "voltage": "appa_pcm",
+      "reference": "pcm_gnd",
+      "op": "<",
+      "value": 1.05
+    },
+    {
+      "action": "expect",
+      "voltage": "appb_pcm",
+      "reference": "pcm_gnd",
+      "op": ">",
+      "value": 0.45,
+      "note": "Printed 228: A19 pedal sensor B about 0.5 V, released."
+    },
+    {
+      "action": "expect",
+      "voltage": "appb_pcm",
+      "reference": "pcm_gnd",
+      "op": "<",
+      "value": 0.55
+    },
+    {
+      "action": "expect",
+      "voltage": "ect_pcm",
+      "reference": "pcm_gnd",
+      "op": ">",
+      "value": 0.1,
+      "note": "Printed 230: B24 ECT1 0.1-4.8 V depending on coolant temperature."
+    },
+    {
+      "action": "expect",
+      "voltage": "ect_pcm",
+      "reference": "pcm_gnd",
+      "op": "<",
+      "value": 4.8
+    },
+    {
+      "action": "expect",
+      "voltage": "iat_pcm",
+      "reference": "pcm_gnd",
+      "op": ">",
+      "value": 0.1,
+      "note": "Printed 230: B32 IAT 0.1-4.0 V depending on intake air temperature."
+    },
+    {
+      "action": "expect",
+      "voltage": "iat_pcm",
+      "reference": "pcm_gnd",
+      "op": "<",
+      "value": 4.0
+    },
+    {
+      "action": "throttle",
+      "value": 100
+    },
+    {
+      "action": "wait",
+      "ms": 600
+    },
+    {
+      "action": "expect",
+      "voltage": "appa_pcm",
+      "reference": "pcm_gnd",
+      "op": ">",
+      "value": 4.7,
+      "note": "Printed 228: A18 about 4.8 V with the pedal pressed."
+    },
+    {
+      "action": "expect",
+      "voltage": "appa_pcm",
+      "reference": "pcm_gnd",
+      "op": "<",
+      "value": 4.9
+    },
+    {
+      "action": "expect",
+      "voltage": "appb_pcm",
+      "reference": "pcm_gnd",
+      "op": ">",
+      "value": 2.3,
+      "note": "Printed 228: A19 about 2.4 V pressed: half the slope of sensor A."
+    },
+    {
+      "action": "expect",
+      "voltage": "appb_pcm",
+      "reference": "pcm_gnd",
+      "op": "<",
+      "value": 2.5
+    },
+    {
+      "action": "expect",
+      "voltage": "tpsa_pcm",
+      "reference": "pcm_gnd",
+      "op": ">",
+      "value": 3.8,
+      "note": "Printed 232: C20 about 3.9 V; the throttle follows the pedal at key-on."
+    },
+    {
+      "action": "expect",
+      "voltage": "tpsa_pcm",
+      "reference": "pcm_gnd",
+      "op": "<",
+      "value": 4.0
+    },
+    {
+      "action": "expect",
+      "voltage": "tpsb_pcm",
+      "reference": "pcm_gnd",
+      "op": ">",
+      "value": 4.0,
+      "note": "Printed 232: C21 about 4.1 V."
+    },
+    {
+      "action": "expect",
+      "voltage": "tpsb_pcm",
+      "reference": "pcm_gnd",
+      "op": "<",
+      "value": 4.2
+    },
+    {
+      "action": "throttle",
+      "value": 0
+    },
+    {
+      "action": "startEngine"
+    },
+    {
+      "action": "wait",
+      "ms": 3000
+    },
+    {
+      "action": "expect",
+      "signal": "EngineRunning",
+      "op": "==",
+      "value": 1
+    },
+    {
+      "action": "expect",
+      "voltage": "map_pcm",
+      "reference": "pcm_gnd",
+      "op": ">",
+      "value": 0.9,
+      "note": "Printed 231: C11 about 1.0 V at idle."
+    },
+    {
+      "action": "expect",
+      "voltage": "map_pcm",
+      "reference": "pcm_gnd",
+      "op": "<",
+      "value": 1.1
+    },
+    {
+      "action": "inject",
+      "target": "el_sg2_wire",
+      "fault": "open"
+    },
+    {
+      "action": "wait",
+      "ms": 3000
+    },
+    {
+      "action": "expect",
+      "voltage": "ect_pcm",
+      "reference": "pcm_gnd",
+      "op": ">",
+      "value": 4.92,
+      "note": "SG2 (B34) is the shared return of ECT1 and IAT: both read the PCM pull-up."
+    },
+    {
+      "action": "expect",
+      "voltage": "iat_pcm",
+      "reference": "pcm_gnd",
+      "op": ">",
+      "value": 4.92
+    },
+    {
+      "action": "expect",
+      "dtc": "P0118",
+      "ecu": "ECM",
+      "status": "testFailed",
+      "note": "Printed 223: ECT1 circuit high voltage."
+    },
+    {
+      "action": "expect",
+      "dtc": "P0113",
+      "ecu": "ECM",
+      "status": "testFailed",
+      "note": "Printed 223: IAT circuit high voltage. Two codes, one open return."
+    },
+    {
+      "action": "expect",
+      "dtc": "P0108",
+      "ecu": "ECM",
+      "status": "absent",
+      "note": "The MAP sensor returns through SG1 (C14) and is unaffected."
+    },
+    {
+      "action": "expect",
+      "signal": "CoolantTemp",
+      "op": ">",
+      "value": 79,
+      "note": "The PCM substitutes a warm coolant value and keeps the engine running."
+    },
+    {
+      "action": "expect",
+      "signal": "CoolantTemp",
+      "op": "<",
+      "value": 81
+    },
+    {
+      "action": "clearFault",
+      "target": "el_sg2_wire"
+    },
+    {
+      "action": "wait",
+      "ms": 3000
+    },
+    {
+      "action": "expect",
+      "voltage": "ect_pcm",
+      "reference": "pcm_gnd",
+      "op": "<",
+      "value": 4.8
+    },
+    {
+      "action": "inject",
+      "target": "el_vcc3_wire",
+      "fault": "short_gnd"
+    },
+    {
+      "action": "wait",
+      "ms": 2000
+    },
+    {
+      "action": "expect",
+      "voltage": "vcc3",
+      "reference": "pcm_gnd",
+      "op": "<",
+      "value": 0.1,
+      "note": "VCC3 is current-limited: a short pulls it to 0 V without damaging the PCM."
+    },
+    {
+      "action": "expect",
+      "dtc": "P0122",
+      "ecu": "ECM",
+      "status": "testFailed",
+      "note": "Printed 223: TP sensor A circuit low."
+    },
+    {
+      "action": "expect",
+      "dtc": "P0222",
+      "ecu": "ECM",
+      "status": "testFailed",
+      "note": "Printed 224: TP sensor B circuit low. Both tracks share VCC3."
+    },
+    {
+      "action": "expect",
+      "voltage": "vcc1",
+      "reference": "pcm_gnd",
+      "op": ">",
+      "value": 4.9,
+      "note": "Each VCC output is a separate supply: VCC1 and the MAP sensor keep working."
+    },
+    {
+      "action": "expect",
+      "voltage": "vcc1",
+      "reference": "pcm_gnd",
+      "op": "<",
+      "value": 5.1
+    },
+    {
+      "action": "expect",
+      "signal": "EngineLimp",
+      "op": "==",
+      "value": 1,
+      "note": "Without throttle feedback the PCM switches the throttle control off."
+    },
+    {
+      "action": "expect",
+      "signal": "EngineRunning",
+      "op": "==",
+      "value": 1,
+      "note": "The engine keeps idling on the closed throttle."
+    },
+    {
+      "action": "clearFault",
+      "target": "el_vcc3_wire"
+    },
+    {
+      "action": "wait",
+      "ms": 500
+    },
+    {
+      "action": "expect",
+      "voltage": "vcc3",
+      "reference": "pcm_gnd",
+      "op": ">",
+      "value": 4.9
+    },
+    {
+      "action": "expect",
+      "voltage": "vcc3",
+      "reference": "pcm_gnd",
+      "op": "<",
+      "value": 5.1
+    }
+  ]
+}

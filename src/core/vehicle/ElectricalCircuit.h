@@ -20,6 +20,12 @@ namespace ecusim {
 /// may drop to a low value while a sensed voltage is low (a regulator control input) or track a
 /// branch current linearly (a sensor output). Those dynamic values use the previous solution.
 ///
+/// Sensor elements follow a plant value: a thermistor load against its PCM pull-up, the two
+/// halves of a potentiometer track, or an active sensor output (a source). The simulation sets
+/// each sensor's nominal pin voltage; the element is sized so a healthy circuit reproduces it,
+/// and wiring faults (open supply or return, shorts, a shared reference) then move the reading
+/// at the PCM as physics dictates. The "sensors" section names each sensor's PCM input.
+///
 /// The battery is either an ideal reference at the supplied voltage or, with a "battery"
 /// section, an EMF behind its internal resistance, so load and charging currents move its
 /// terminal voltage. Floating nodes have no voltage reading. Resistances, pickup currents and
@@ -47,6 +53,13 @@ public:
     bool supplied(const QString &consumer) const;
     /// A named signal input (for example a PCM terminal) measured between its two nodes.
     std::optional<double> signal(const QString &name) const;
+    /// Sensors wired through the circuit, and the voltage at each one's PCM input.
+    QStringList sensorIds() const { return m_definition.value(QStringLiteral("sensors")).toObject().keys(); }
+    std::optional<double> sensorSignal(const QString &sensor) const;
+    /// Nominal pin voltages of the plant sensors; picked up at the next solve.
+    void setSensorTargets(const QHash<QString, double> &volts) { m_sensorTargets = volts; }
+    /// Sensor ids a circuit may wire.
+    static const QStringList &knownSensors();
     bool internalBattery() const { return m_batteryOhms > 0; }
     /// Battery terminal voltage and current leaving the positive post (negative while charging).
     std::optional<double> batteryTerminalV() const { return voltage(QStringLiteral("battery")); }
@@ -59,8 +72,9 @@ public:
 
 private:
     struct Branch {
-        QString id, name, kind, control;
-        int from = 0, to = 0, coil = -1, track = -1, senseP = -1, senseN = -1;
+        QString id, name, kind, control, sensor, role;
+        int from = 0, to = 0, coil = -1, track = -1, senseP = -1, senseN = -1, pullup = -1;
+        double sensorOhms = 0; ///< a sensor load's current resistance (0: use ohms)
         double ohms = 1, ratingA = 0, pullInA = .07, currentA = 0, volts = 0, emf = 0;
         double lowVolts = 0, belowV = 0, fullScaleA = 1, atZeroV = 0, atFullV = 0, maxA = 0;
         /// For a source: closed = conducting; active = energised and commanded (a relay whose
@@ -77,6 +91,7 @@ private:
     QList<Branch> m_branches;
     QList<std::optional<double>> m_volts;
     QHash<QString, bool> m_controls;
+    QHash<QString, double> m_sensorTargets;
     qint64 m_lastMs = -100;
     int m_primeMs = 2000;
     double m_batteryOhms = 0, m_capacityAh = 0, m_initialSoc = 1, m_batteryEmf = 0;

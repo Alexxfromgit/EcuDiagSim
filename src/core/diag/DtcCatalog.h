@@ -63,6 +63,19 @@ constexpr quint32 P1604 = saeDtc('P', 0x1604); ///< tip-over sensor
 // Honda PCM codes, only defined when a vehicle circuit wires the matching PCM inputs.
 constexpr quint32 P1297 = saeDtc('P', 0x1297); ///< electrical load detector circuit low
 constexpr quint32 P1298 = saeDtc('P', 0x1298); ///< electrical load detector circuit high
+// Sensor circuits, only defined when a vehicle circuit wires the sensor (SAE J2012 titles).
+constexpr quint32 P0107 = saeDtc('P', 0x0107); ///< MAP sensor circuit low
+constexpr quint32 P0108 = saeDtc('P', 0x0108); ///< MAP sensor circuit high
+constexpr quint32 P0112 = saeDtc('P', 0x0112); ///< intake air temperature sensor circuit low
+constexpr quint32 P0113 = saeDtc('P', 0x0113); ///< intake air temperature sensor circuit high
+constexpr quint32 P0222 = saeDtc('P', 0x0222); ///< throttle position sensor B circuit low
+constexpr quint32 P0223 = saeDtc('P', 0x0223); ///< throttle position sensor B circuit high
+constexpr quint32 P2122 = saeDtc('P', 0x2122); ///< pedal position sensor A circuit low
+constexpr quint32 P2123 = saeDtc('P', 0x2123); ///< pedal position sensor A circuit high
+constexpr quint32 P2127 = saeDtc('P', 0x2127); ///< pedal position sensor B circuit low
+constexpr quint32 P2128 = saeDtc('P', 0x2128); ///< pedal position sensor B circuit high
+constexpr quint32 P2135 = saeDtc('P', 0x2135); ///< throttle position sensor A/B correlation
+constexpr quint32 P2138 = saeDtc('P', 0x2138); ///< pedal position sensor A/B correlation
 // ABS: wheel speed sensors FL, FR, RL, RR with a failure type byte
 constexpr quint32 kWheelBase[4] = {0x0035, 0x0040, 0x0045, 0x0050};
 constexpr quint8 FtbShortGround = 0x11;

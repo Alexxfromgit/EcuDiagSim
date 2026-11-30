@@ -159,8 +159,8 @@ assembles a verified package under `build/honda-addons`, leaving the asset outsi
 packager also supports schema-2 packages for the existing platform installers.
 
 
-Profile version 2 optionally adds `electrical` for automatic cars: 2–48 named nodes including
-`battery` and `ground`, 1–96 branches (`wire`, `switch`, `fuse`, `relay`, `load`, `source`), consumer
+Profile version 2 optionally adds `electrical` for automatic cars: 2–96 named nodes including
+`battery` and `ground`, 1–160 branches (`wire`, `switch`, `fuse`, `relay`, `load`, `source`), consumer
 bindings and pump `primeMs`. Branches require source evidence and bounded resistance. Relay coils refer
 to load branches. A `source` is a controlled EMF (`volts`) behind its `ohms`, positive at `from`; it
 needs a `control` and may be gated by a load `coil`/`pullInA` pair, and it is open while inactive.
@@ -175,6 +175,15 @@ battery with an EMF behind its internal resistance whose state of charge and pol
 with the circuit current; the result becomes the vehicle's battery voltage. Optional `signals`
 (`eld`, `alt_l`, `alt_f`, `alt_c`) name node pairs the engine controller reads as charging-system
 inputs, which enables its charge-lamp request and ELD codes P1297/P1298.
+Optional `sensors` (`ect`, `iat`, `map`, `maf`, `tps`, `tps_b`, `app_a`, `app_b`) name the node pair
+each sensor is read at, with evidence and an optional monotonic `curve` of 2–16 `[physical, volts]`
+points that replaces the generic characteristic. A branch `sensor` (`id`, `role`) makes it follow
+the plant value: `thermistor` (a load sized against its `pullup` load), `upper` / `lower` (the two
+halves of a potentiometer track, `ohms` being the whole track) or `output` (a source whose EMF is the
+nominal voltage). Every listed sensor needs such an element. The engine controller then reads the
+solved pin voltage, so open supplies, returns and signals, shorts and shared references act through
+the wiring; it defines the matching circuit codes only for wired sensors. Wired sensors offer only
+element faults (stuck, offset, gain, noise, erratic); their wiring faults are branch faults.
 Consumers (`ECM`, `TCM`, `starter`, `fuel_pump`, `alternator`) bind both terminals, a matching branch
 (a load, or the source for `alternator`) and minimum voltage/current; unbound consumers retain the
 original training behavior. See the published schema and Honda

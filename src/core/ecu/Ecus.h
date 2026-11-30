@@ -32,6 +32,12 @@ public:
     double fuelLevel() const { return m_fuelValid ? m_fuelL : 0.0; }
     bool fuelLevelValid() const { return m_fuelValid; }
     double oilPressure() const { return m_oilBar; }
+    /// Values the PCM uses from its wired sensor inputs (substitutes while a circuit is faulty).
+    double intakeAirUsed() const { return m_iat; }
+    double manifoldPressureUsed() const { return m_mapKpa; }
+    double pedalUsed() const { return m_pedal; }
+    /// No usable throttle feedback (both tracks lost, or they disagree): the ETCS is off.
+    bool throttleControlOff() const { return m_throttleOff; }
     bool oilWarning() const { return m_oilWarn; }
     // --- engine OBD pack ---
     bool hasObdPack() const { return m_obdPack; }
@@ -102,6 +108,10 @@ private:
     bool m_limp = false;
     bool m_coolantWarn = false;
     bool m_chargeWarn = false; ///< PCM charge-lamp request from the alternator L terminal
+    double m_iat = 20.0;
+    double m_mapKpa = 101.3;
+    double m_pedal = 0.0;
+    bool m_throttleOff = false;
     int m_crankMs = 0;
     int m_noSignalMs = 1000;
     qint64 m_runMs = 0;
