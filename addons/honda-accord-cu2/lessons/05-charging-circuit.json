@@ -32,12 +32,20 @@
       "value": 1
     },
     {
+      "action": "headlamps",
+      "value": "low"
+    },
+    {
+      "action": "wait",
+      "ms": 2000
+    },
+    {
       "action": "expect",
       "voltage": "alt_b",
       "reference": "engine_ground",
       "op": ">",
       "value": 13.9,
-      "note": "Printed 243: regulated output 13.9-15.1 V."
+      "note": "Printed 243: regulated output 13.9-15.1 V, measured with the headlights on."
     },
     {
       "action": "expect",
@@ -45,6 +53,14 @@
       "reference": "engine_ground",
       "op": "<",
       "value": 15.1
+    },
+    {
+      "action": "headlamps",
+      "value": "off"
+    },
+    {
+      "action": "wait",
+      "ms": 2000
     },
     {
       "action": "expect",

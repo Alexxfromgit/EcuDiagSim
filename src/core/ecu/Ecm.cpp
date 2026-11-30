@@ -38,7 +38,7 @@ Ecm::Ecm(SimContext &ctx)
     d.define(dtcDef(P0217, 30, true));
     d.define(dtcDef(P0335, 10, true));
     d.define(dtcDef(P0562, 30, true));
-    if (ctx.vehicle.chargingSignals.fitted) {
+    if (ctx.vehicle.chargingSignals.eldWired) {
         d.define(dtcDef(P1297, 30, true));
         d.define(dtcDef(P1298, 30, true));
     }
@@ -92,7 +92,11 @@ Ecm::Ecm(SimContext &ctx)
         a.append(2, '\0');
         return a;
     });
-    s.addObdPid(0x04, [this] { return encU8(m_ctx.vehicle.engineTorque() / m_ctx.vehicle.params().peakTorqueNm * 255.0); });
+    // Generic vehicles keep their original 260 Nm scale; a sourced profile uses its own peak torque.
+    s.addObdPid(0x04, [this] {
+        const double peak = m_ctx.config.profile() ? m_ctx.vehicle.params().peakTorqueNm : 260.0;
+        return encU8(m_ctx.vehicle.engineTorque() / peak * 255.0);
+    });
     s.addObdPid(0x05, [this] { return encU8(m_coolant + 40.0); });
     s.addObdPid(0x0C, [this] { return encU16(m_rpm * 4.0); });
     s.addObdPid(0x0D, [this] { return encU8(rx(msg::AbsStatus, QStringLiteral("VehicleSpeed"))); });
@@ -116,13 +120,20 @@ Ecm::Ecm(SimContext &ctx)
     s.addDid(0x1005, [this] { return encU8(m_oilBar / 0.05); });
     s.addDid(0x1006, [this] { return encU16(m_ctx.sensors.eop.voltage() * 1000.0); });
     s.addDid(0x1007, [this] { return encU16(m_ctx.sensors.fls.voltage() * 1000.0); });
-    if (ctx.vehicle.chargingSignals.fitted) {
-        const auto millivolts = [](const std::optional<double> &v) { return encU16(std::max(0.0, v.value_or(0.0)) * 1000.0); };
-        s.addDid(0x1030, [this, millivolts] { return millivolts(m_ctx.vehicle.chargingSignals.eld); });
-        s.addDid(0x1031, [this, millivolts] { return millivolts(m_ctx.vehicle.chargingSignals.altF); });
-        s.addDid(0x1032, [this, millivolts] { return millivolts(m_ctx.vehicle.chargingSignals.altL); });
-        s.addDid(0x1033, [this, millivolts] { return millivolts(m_ctx.vehicle.chargingSignals.altC); });
-        s.addDid(0x1034, [this] { return encU8(m_chargeWarn ? 1 : 0); });
+    {
+        // Each charging input is readable only when the vehicle's circuit wires it.
+        const auto &wired = ctx.vehicle.chargingSignals;
+        const auto millivolts = [](double v) { return encU16(std::max(0.0, v) * 1000.0); };
+        if (wired.eldWired)
+            s.addDid(0x1030, [this, millivolts] { return millivolts(m_ctx.vehicle.chargingSignals.eldVolts()); });
+        if (wired.altFWired)
+            s.addDid(0x1031, [this, millivolts] { return millivolts(m_ctx.vehicle.chargingSignals.altF.value_or(0.0)); });
+        if (wired.altLWired) {
+            s.addDid(0x1032, [this, millivolts] { return millivolts(m_ctx.vehicle.chargingSignals.altL.value_or(0.0)); });
+            s.addDid(0x1034, [this] { return encU8(m_chargeWarn ? 1 : 0); });
+        }
+        if (wired.altCWired)
+            s.addDid(0x1033, [this, millivolts] { return millivolts(m_ctx.vehicle.chargingSignals.altC.value_or(0.0)); });
     }
     s.addDid(0x1004, [this] {
         QByteArray a = encU8(m_throttleAdapted ? 1 : 0);
@@ -565,11 +576,12 @@ void Ecm::task100ms()
     // Honda charging inputs (printed 228/231): the regulator pulls L low while it is not
     // generating, so the PCM requests the charge lamp; the ELD reads 0.1-4.8 V with load.
     const auto &charging = m_ctx.vehicle.chargingSignals;
-    if (charging.fitted) {
+    if (charging.altLWired)
         m_chargeWarn = !charging.altL || *charging.altL < 2.0;
-        const double eld = charging.eld.value_or(5.0); // a floating input reads the pull-up
-        dtcs().report(P1297, eld < 0.08);
-        dtcs().report(P1298, eld > 4.92);
+    if (charging.eldWired) {
+        // Thresholds and the 3 s debounce are simulator estimates around the documented 0.1-4.8 V.
+        dtcs().report(P1297, charging.eldVolts() < 0.08);
+        dtcs().report(P1298, charging.eldVolts() > 4.92);
     }
     if (monitoringEnabled() && !rxTimedOut(msg::TcmStatus))
         dtcs().report(P0700, rx(msg::TcmStatus, QStringLiteral("TcmMilReq")) > 0.5);
@@ -613,7 +625,7 @@ void Ecm::task100ms()
                              {QStringLiteral("EngineRunning"), m_running ? 1 : 0},
                              {QStringLiteral("EngineLimp"), m_limp ? 1 : 0},
                              {QStringLiteral("MilFlash"), m_milFlash ? 1 : 0},
-                             {QStringLiteral("ChargeWarnValid"), m_ctx.vehicle.chargingSignals.fitted ? 1 : 0},
+                             {QStringLiteral("ChargeWarnValid"), m_ctx.vehicle.chargingSignals.altLWired ? 1 : 0},
                              {QStringLiteral("ChargeWarnReq"), m_chargeWarn ? 1 : 0}});
     if (m_obdPack)
         send(msg::EcmMixture, {{QStringLiteral("AirMassFlow"), m_mafGps},

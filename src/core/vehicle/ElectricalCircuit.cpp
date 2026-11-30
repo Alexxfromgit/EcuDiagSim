@@ -48,7 +48,8 @@ bool ElectricalCircuit::validate(const QJsonObject &json,
         || std::floor(json.value("primeMs").toDouble()) != json.value("primeMs").toDouble()
         || !evidence(json.value("evidence").toObject())) return fail(QStringLiteral("Invalid electrical definition."));
     const auto nodes = json.value("nodes").toObject();
-    static const QRegularExpression id(QStringLiteral("^[a-z][a-z0-9_]{0,63}$"));
+    // Anchored without "$", which would also accept a trailing newline.
+    static const QRegularExpression id(QRegularExpression::anchoredPattern(QStringLiteral("[a-z][a-z0-9_]{0,63}")));
     if (nodes.size() < 2 || nodes.size() > 48 || !nodes.contains("battery") || !nodes.contains("ground"))
         return fail(QStringLiteral("Circuit needs battery/ground and at most 48 nodes."));
     for (auto it = nodes.begin(); it != nodes.end(); ++it)
@@ -77,7 +78,7 @@ bool ElectricalCircuit::validate(const QJsonObject &json,
         const auto b = value.toObject();
         const QString bid = b.value("id").toString(), kind = b.value("kind").toString();
         if (!keys(b, {"id", "name", "from", "to", "kind", "ohms", "volts", "control", "coil", "pullInA", "ratingA",
-                      "normallyClosed", "lowVolts", "lowSense", "track", "evidence"})
+                      "normallyClosed", "lowVolts", "lowSense", "track", "maxA", "rectifier", "evidence"})
             || !id.match(bid).hasMatch() || !bid.startsWith("el_") || kinds.contains(bid)
             || !label(b.value("name")) || !nodes.contains(b.value("from").toString())
             || !nodes.contains(b.value("to").toString()) || b.value("from") == b.value("to")
@@ -90,6 +91,8 @@ bool ElectricalCircuit::validate(const QJsonObject &json,
         if ((kind == "switch" || kind == "source" ? !controls.contains(b.value("control").toString()) : b.contains("control"))
             || (kind == "fuse" ? !number(b.value("ratingA"), .1, 500) : b.contains("ratingA"))
             || (kind == "source" ? !number(b.value("volts"), .1, 60) : b.contains("volts"))
+            || (b.contains("maxA") && (kind != "source" || !number(b.value("maxA"), .1, 2000)))
+            || (b.contains("rectifier") && (kind != "source" || !b.value("rectifier").isBool()))
             || ((kind == "relay" || (kind == "source" && gated))
                     ? !b.value("coil").isString() || !number(b.value("pullInA"), .001, 20) : gated)
             || (kind == "relay" ? b.contains("normallyClosed") && !b.value("normallyClosed").isBool() : b.contains("normallyClosed"))
@@ -151,6 +154,8 @@ ElectricalCircuit::ElectricalCircuit(const QJsonObject &definition) : m_definiti
         branch.control = b.value("control").toString(); branch.pullInA = b.value("pullInA").toDouble(.07);
         branch.volts = branch.emf = b.value("volts").toDouble();
         branch.normallyClosed = b.value("normallyClosed").toBool();
+        branch.maxA = b.value("maxA").toDouble(0);
+        branch.rectifier = b.value("rectifier").toBool();
         branch.lowVolts = b.value("lowVolts").toDouble();
         const auto sense = b.value("lowSense").toObject();
         if (!sense.isEmpty()) {
@@ -191,7 +196,10 @@ void ElectricalCircuit::updateEmfs()
         if (b.kind != "source") continue;
         double emf = b.volts;
         if (b.track >= 0) {
-            const double x = std::clamp(std::abs(m_branches[b.track].currentA) / b.fullScaleA, 0.0, 1.0);
+            // A tracked source counts delivered current; other branches count magnitude.
+            const auto &tracked = m_branches[b.track];
+            const double amps = tracked.kind == "source" ? std::max(0.0, tracked.currentA) : std::abs(tracked.currentA);
+            const double x = std::clamp(amps / b.fullScaleA, 0.0, 1.0);
             emf = b.atZeroV + (b.atFullV - b.atZeroV) * x;
         }
         if (b.senseP >= 0 && m_volts[b.senseP] && m_volts[b.senseN] && *m_volts[b.senseP] - *m_volts[b.senseN] < b.belowV)
@@ -214,9 +222,14 @@ void ElectricalCircuit::solve(double batteryV)
     };
     for (const auto &b : m_branches) {
         const double r = resistance(b);
-        if (r > 0) link(b.from, b.to, 1.0 / r);
-        // Norton equivalent of an active source: EMF/R pushed out of its positive ("from") terminal.
-        if (r > 0 && b.kind == "source") { injected[b.from] += b.emf / r; injected[b.to] -= b.emf / r; }
+        const bool limited = b.kind == "source" && b.limited;
+        if (r > 0 && !limited) link(b.from, b.to, 1.0 / r);
+        // A conducting source is a Norton equivalent, EMF/R pushed out of its positive ("from")
+        // terminal; at its current limit it is a constant-current source without conductance.
+        if (r > 0 && b.kind == "source") {
+            const double out = limited ? b.maxA : b.emf / r;
+            injected[b.from] += out; injected[b.to] -= out;
+        }
         if (b.fault.type == FaultType::ShortToGround) link(b.to, ground, 100.0); // estimated 10 mOhm fault
     }
     if (!idealBattery) { link(battery, ground, 1.0 / m_batteryOhms); injected[battery] += batteryV / m_batteryOhms; }
@@ -260,7 +273,7 @@ void ElectricalCircuit::solve(double batteryV)
         // Loads report current consumed; a source reports current delivered from its positive terminal.
         if (r <= 0 || !m_volts[b.from] || !m_volts[b.to]) { b.currentA = 0; continue; }
         const double across = *m_volts[b.from] - *m_volts[b.to];
-        b.currentA = b.kind == "source" ? (b.emf - across) / r : across / r;
+        b.currentA = b.kind != "source" ? across / r : b.limited ? b.maxA : (b.emf - across) / r;
     }
 }
 
@@ -282,10 +295,37 @@ void ElectricalCircuit::step(qint64 nowMs, double batteryV, const QHash<QString,
             bool energised = true;
             if (b.coil >= 0) {
                 const auto &coil = m_branches[b.coil];
-                energised = coil.kind == "source" ? coil.closed : std::abs(coil.currentA) >= b.pullInA;
+                energised = coil.kind == "source" ? coil.active : std::abs(coil.currentA) >= b.pullInA;
             }
-            const bool closed = b.kind == "relay" ? energised != b.normallyClosed : energised && commanded(b);
-            if (closed != b.closed) { b.closed = closed; changed = true; }
+            if (b.kind == "relay") {
+                const bool closed = energised != b.normallyClosed;
+                if (closed != b.closed) { b.closed = closed; changed = true; }
+                continue;
+            }
+            // Source: active when energised and commanded. A rectified output (an alternator B
+            // terminal) then conducts only forward; a driven output (a sensor or PCM stage) also
+            // sinks current. An optional limit caps the delivered current.
+            const bool active = energised && commanded(b);
+            bool conducting = b.closed, limited = b.limited;
+            const auto across = m_volts[b.from] && m_volts[b.to]
+                ? std::optional<double>(*m_volts[b.from] - *m_volts[b.to]) : std::nullopt;
+            const double internal = b.ohms + (b.fault.type == FaultType::Resistance ? (b.fault.hasP1 ? b.fault.p1 : 1.0) : 0.0);
+            if (!active) {
+                conducting = limited = false;
+            } else if (!conducting) {
+                // A rectifier is forward-biased once the EMF exceeds the terminal voltage.
+                conducting = !b.rectifier || !across || b.emf > *across;
+                limited = false;
+            } else if (limited) {
+                limited = !across || (b.emf - *across) / internal >= b.maxA;
+            } else if (b.rectifier && b.currentA < -1e-6) { // tolerance: an idle output is ~0 A
+                conducting = false; // the rectifier blocks reverse current
+            } else if (b.maxA > 0 && b.currentA > b.maxA) {
+                limited = true;
+            }
+            if (active != b.active || conducting != b.closed || limited != b.limited) {
+                b.active = active; b.closed = conducting; b.limited = limited; changed = true;
+            }
         }
         if (changed) continue;
         // Simplified selective clearing: highest multiple of twice the rating first.
@@ -321,6 +361,10 @@ void ElectricalCircuit::repair(const QString &id)
 {
     if (contains(id)) { auto &b = m_branches[m_branchIndex.value(id)]; b.fault = {}; b.blown = false; m_dirty = true; }
 }
+void ElectricalCircuit::setBlown(const QString &id)
+{
+    if (contains(id) && m_branches[m_branchIndex.value(id)].kind == "fuse") { m_branches[m_branchIndex.value(id)].blown = true; m_dirty = true; }
+}
 void ElectricalCircuit::repairAll() { for (auto &b : m_branches) { b.fault = {}; b.blown = false; } m_dirty = true; }
 QStringList ElectricalCircuit::blownFuses() const
 {
@@ -354,7 +398,9 @@ bool ElectricalCircuit::supplied(const QString &consumer) const
     if (c.isEmpty()) return true; // no binding: preserve the original simulation
     const auto v = voltage(c.value("positive").toString(), c.value("negative").toString());
     const auto &load = m_branches.at(m_branchIndex.value(c.value("load").toString()));
-    return v && *v >= c.value("minimumV").toDouble() && std::abs(load.currentA) >= c.value("minimumA").toDouble();
+    // A source binding counts only delivered (forward) current.
+    const double current = load.kind == "source" ? load.currentA : std::abs(load.currentA);
+    return v && *v >= c.value("minimumV").toDouble() && current >= c.value("minimumA").toDouble();
 }
 QVariantMap ElectricalCircuit::snapshot() const
 {
@@ -369,6 +415,7 @@ QVariantMap ElectricalCircuit::snapshot() const
         branches.append(QVariantMap{{"id", b.id}, {"name", b.name}, {"kind", b.kind}, {"from", m_nodes[b.from]}, {"to", m_nodes[b.to]},
             {"currentA", b.currentA}, {"dropV", drop ? QVariant(*drop) : QVariant()}, {"known", drop.has_value()},
             {"closed", resistance(b) > 0}, {"blown", b.blown}, {"ratingA", b.ratingA}, {"volts", b.kind == "source" ? b.emf : 0.0},
+            {"active", b.kind == "source" ? b.active : resistance(b) > 0}, {"limited", b.limited},
             {"faulted", b.blown || b.fault.type != FaultType::None}, {"evidence", definitions.at(i).toObject().value("evidence").toObject().toVariantMap()}});
     }
     QVariantMap result{{"fitted", fitted()}, {"nodes", nodes}, {"branches", branches}};

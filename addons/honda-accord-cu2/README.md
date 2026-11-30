@@ -63,10 +63,11 @@ battery capacity, internal resistance, open-circuit curve and charge acceptance 
 lead-acid estimates, and its surface-charge settling is shortened to seconds for interactive
 training. Motors and bulbs use constant resistance; this omits inrush, back EMF and cold-
 filament current. Fuse clearing selects the largest overload above twice the rating, without a
-time/current curve. The alternator has no speed dependence, current limit or temperature
-compensation. ALTC is represented by its documented average voltage; the PCM strategy that
-lowers the set-point is not documented and not modelled. The ELD characteristic direction and
-full scale are estimated. Lamp fuse numbers and grounds are lumped because sheet 19-2 is a low-
+time/current curve. The alternator conducts forward only and is capped at an estimated 100 A; it
+has no speed dependence or temperature compensation. The P1297/P1298 thresholds and debounce are
+estimates. ALTC is represented by its documented average voltage; the PCM strategy that lowers
+the set-point is not documented and not modelled. The ELD characteristic direction and full
+scale are estimated. Lamp fuse numbers and grounds are lumped because sheet 19-2 is a low-
 resolution scan, and the light mains are assumed to pass through the ELD with No.3-1. PCM A7
 follows C10 IG1 as a sense switch, not firmware. Pump prime occurs on an ignition cycle, not on
 every possible PCM restart. Loss of pump supply stops the engine without calibrated residual

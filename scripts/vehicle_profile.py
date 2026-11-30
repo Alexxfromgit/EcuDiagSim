@@ -24,7 +24,8 @@ def validate_profile(profile, simulation):
         if not condition:
             raise ValueError(message)
 
-    require(profile.get("profileVersion") in (1, 2) and type(profile.get("profileVersion")) is int
+    # Integral floats (2.0) are accepted, as Qt's JSON reader and the schema do.
+    require(type(profile.get("profileVersion")) in (int, float) and profile.get("profileVersion") in (1, 2)
             and profile.get("simulation") == simulation and text(profile.get("summary")),
             "Invalid profile version, simulation or summary")
     require(set(profile) <= {"profileVersion", "simulation", "summary", "sources", "parameters", "markers", "modelRotationDeg", "electrical"},
@@ -125,7 +126,7 @@ def validate_electrical(circuit, evidence):
     for b in branches:
         require(isinstance(b, dict) and {"id", "name", "from", "to", "kind", "ohms", "evidence"} <= set(b)
                 and set(b) <= {"id", "name", "from", "to", "kind", "ohms", "volts", "evidence", "control", "coil", "pullInA",
-                               "ratingA", "normallyClosed", "lowVolts", "lowSense", "track"},
+                               "ratingA", "normallyClosed", "lowVolts", "lowSense", "track", "maxA", "rectifier"},
                 "Invalid circuit branch fields")
         require(isinstance(b["id"], str) and identifier.fullmatch(b["id"]) and b["id"].startswith("el_")
                 and b["id"] not in kinds and label(b["name"])
@@ -146,6 +147,8 @@ def validate_electrical(circuit, evidence):
                 and (isinstance(b.get("normallyClosed", False), bool) if b["kind"] == "relay" else "normallyClosed" not in b)
                 and ((bounded(b.get("lowVolts"), .1, 60) and node_pair(b.get("lowSense"), ("belowV",))
                       and bounded(b["lowSense"]["belowV"], 0, 60)) if b["kind"] == "source" and low else not low)
+                and ("maxA" not in b or (b["kind"] == "source" and bounded(b["maxA"], .1, 2000)))
+                and ("rectifier" not in b or (b["kind"] == "source" and isinstance(b["rectifier"], bool)))
                 and ("track" not in b or (b["kind"] == "source" and isinstance(track, dict)
                                           and set(track) == {"branch", "fullScaleA", "atZeroV", "atFullV"}
                                           and isinstance(track["branch"], str) and bounded(track["fullScaleA"], .1, 1000)

@@ -48,6 +48,11 @@ private slots:
     void eldFaults_data();
     void eldFaults();
     void batteryCircuitIsOptional();
+    void alternatorRectifierBlocksReverseCurrent();
+    void alternatorOutputIsLimited();
+    void openOutputCableSettlesEveryStep();
+    void chargingInputsAreWiredIndividually();
+    void reinjectingKeepsABlownFuse();
     void floatingNodesAreNotZeroVolts();
     void invalidFaultDoesNotReplaceTheExistingFault();
     void packagedLessons_data();
@@ -248,9 +253,11 @@ void tst_HondaElectrical::chargingCircuit()
     testutil::startEngine(sim);
     sim.run(2000);
     QVERIFY(sim.electrical().supplied("alternator"));
-    // Printed 243: 13.9-15.1 V regulated at the alternator output.
+    // Printed 243: 13.9-15.1 V regulated at the alternator output, measured with the headlights on.
+    sim.driver().headlamps = 2; sim.run(2000);
     const double b = *sim.electrical().voltage("alt_b", "engine_ground");
     QVERIFY2(b > 13.9 && b < 15.1, qPrintable(QString::number(b)));
+    sim.driver().headlamps = 0; sim.run(2000);
     QVERIFY(sim.vehicle().batteryVoltage() > 13.9);
 
     QVERIFY(sim.injectFault(target, openCircuit()));
@@ -331,7 +338,7 @@ void tst_HondaElectrical::pcmTerminalsMatchTheTerminalTable()
     Simulation sim(hondaConfig());
     sim.driver().ignition = Ignition::On; sim.run(3000);
     const auto &pcm = sim.vehicle().chargingSignals;
-    QVERIFY(pcm.fitted);
+    QVERIFY(pcm.eldWired && pcm.altLWired && pcm.altFWired && pcm.altCWired);
     // Printed 228-231: VCC about 5.0 V; B46 about 0 V with ignition ON; A24 0.1-4.8 V.
     QVERIFY(std::abs(*sim.electrical().voltage("pcm_5v", "pcm_gnd") - 5.0) < .1);
     QVERIFY(*pcm.altL < .5);
@@ -422,9 +429,111 @@ void tst_HondaElectrical::batteryCircuitIsOptional()
     VehicleConfig config; config.setProfile(profile);
     Simulation sim(config);
     QVERIFY(!sim.battery());
-    QVERIFY(!sim.vehicle().chargingSignals.fitted);
+    QVERIFY(!sim.vehicle().chargingSignals.altLWired && !sim.vehicle().chargingSignals.eldWired);
     testutil::startEngine(sim); sim.run(2000);
     QCOMPARE(*sim.electrical().voltage("battery"), sim.vehicle().batteryVoltage());
+}
+
+void tst_HondaElectrical::alternatorRectifierBlocksReverseCurrent()
+{
+    // A shorted C line drops the set-point below the charged battery's EMF. The rectifier must
+    // block instead of the alternator sinking battery current.
+    Simulation sim(hondaConfig());
+    testutil::startEngine(sim); sim.run(8000);
+    QVERIFY(sim.electrical().branchCurrent("el_alternator") > 1);
+    QVERIFY(sim.injectFault("el_altc_wire", {FaultType::ShortToGround}));
+    double worst = 0;
+    bool blocked = false;
+    for (int i = 0; i < 400; ++i) {
+        sim.run(10);
+        worst = std::min(worst, sim.electrical().branchCurrent("el_alternator"));
+        blocked = blocked || !sim.electrical().supplied("alternator");
+    }
+    QVERIFY2(worst > -0.01, qPrintable(QString::number(worst)));
+    QVERIFY(blocked); // not delivering while the battery sits above the low set-point
+    QVERIFY(!sim.ipc().state().battery); // the regulator is still active: no charge lamp
+}
+
+void tst_HondaElectrical::alternatorOutputIsLimited()
+{
+    // Minimal circuit: a 14.5 V / 0.0114 Ohm rectified source capped at 100 A feeding an ideal
+    // battery through 8 mOhm. Below 12.6 V it would deliver more than 100 A.
+    const auto object = [](std::initializer_list<QPair<QString, QJsonValue>> fields) {
+        QJsonObject o; for (const auto &f : fields) o.insert(f.first, f.second); return o;
+    };
+    QJsonArray branches;
+    branches.append(object({{"id", "el_src"}, {"name", "Source"}, {"from", "out"}, {"to", "ground"}, {"kind", "source"},
+        {"ohms", .0114}, {"volts", 14.5}, {"control", "always"}, {"rectifier", true}, {"maxA", 100}}));
+    branches.append(object({{"id", "el_cable"}, {"name", "Cable"}, {"from", "out"}, {"to", "battery"}, {"kind", "wire"}, {"ohms", .008}}));
+    ElectricalCircuit circuit(object({{"nodes", object({{"battery", "B"}, {"ground", "G"}, {"out", "O"}})},
+        {"branches", branches}, {"consumers", QJsonObject()}, {"primeMs", 0}}));
+    circuit.step(0, 11.0, {});
+    QCOMPARE(circuit.branchCurrent("el_src"), 100.0);           // constant-current at the cap
+    QVERIFY(std::abs(*circuit.voltage("out") - 11.8) < .01);     // 11 V + 100 A x 8 mOhm
+    circuit.step(20, 14.2, {});
+    QVERIFY(std::abs(circuit.branchCurrent("el_src") - .3 / .0194) < .01); // back to a voltage source
+    circuit.step(40, 15.0, {});
+    QCOMPARE(circuit.branchCurrent("el_src"), 0.0);             // rectifier blocks a higher battery
+    QVERIFY(circuit.voltage("out"));                             // and the solution still settles
+}
+
+void tst_HondaElectrical::openOutputCableSettlesEveryStep()
+{
+    // An idle rectified output carries ~0 A; rounding must not toggle it until the solver gives up.
+    Simulation sim(hondaConfig());
+    testutil::startEngine(sim); sim.run(2000);
+    QVERIFY(sim.injectFault("el_alt_b_cable", openCircuit()));
+    for (int i = 0; i < 200; ++i) {
+        sim.run(1);
+        QVERIFY2(sim.electrical().supplied("ECM") && sim.vehicle().engineRunning(), qPrintable(QString::number(i)));
+    }
+    QVERIFY(*sim.electrical().voltage("alt_b", "engine_ground") > 13.9);
+}
+
+void tst_HondaElectrical::chargingInputsAreWiredIndividually()
+{
+    const auto variant = [](const QStringList &keep) {
+        auto json = hondaConfig().profile()->document;
+        auto electrical = json.value("electrical").toObject();
+        auto inputs = electrical.value("signals").toObject();
+        for (const auto &key : inputs.keys()) if (!keep.contains(key)) inputs.remove(key);
+        electrical["signals"] = inputs; json["electrical"] = electrical;
+        QString error;
+        auto profile = VehicleProfile::parse(json, VehicleKind::AutomaticCar, &error);
+        if (!profile) qFatal("Invalid variant: %s", qPrintable(error));
+        VehicleConfig config; config.setProfile(profile); return config;
+    };
+    {
+        // L only: the charge lamp works and no ELD code can set.
+        Simulation sim(variant({"alt_l"}));
+        sim.driver().ignition = Ignition::On; sim.run(6000);
+        QVERIFY(sim.ipc().state().battery);
+        QVERIFY(!sim.ecm().dtcs().testFailed(dtc::P1298));
+        QVERIFY(!sim.vehicle().chargingSignals.eldWired);
+    }
+    {
+        // ELD only: its codes run, and the cluster keeps the generic charge-lamp logic.
+        Simulation sim(variant({"eld"}));
+        sim.driver().ignition = Ignition::On; sim.run(3000);
+        QVERIFY(sim.injectFault("el_eld_wire", openCircuit()));
+        sim.run(5000);
+        QVERIFY(sim.ecm().dtcs().testFailed(dtc::P1298));
+        QVERIFY(!sim.vehicle().chargingSignals.altLWired);
+    }
+}
+
+void tst_HondaElectrical::reinjectingKeepsABlownFuse()
+{
+    Simulation sim(hondaConfig());
+    sim.driver().ignition = Ignition::On; sim.run(100);
+    QVERIFY(sim.injectFault("el_inertia_switch", {FaultType::ShortToGround})); sim.run(20);
+    QVERIFY(sim.electrical().blownFuses().contains("el_pump_f9"));
+    QVERIFY(sim.injectFault("el_pump_f9", {FaultType::Resistance, .5, 0, true}));
+    QVERIFY(sim.injectFault("el_pump_f9", openCircuit()));
+    sim.run(20);
+    QVERIFY(sim.electrical().blownFuses().contains("el_pump_f9"));
+    sim.clearFault("el_pump_f9"); sim.clearFault("el_inertia_switch"); sim.run(20);
+    QVERIFY(sim.electrical().blownFuses().isEmpty()); // clearing still replaces the fuse
 }
 
 void tst_HondaElectrical::packagedLessons_data()
@@ -457,6 +566,16 @@ void tst_HondaElectrical::rejectsInvalidCircuits()
     // The Python package validator consumes the same mutations.
     const auto edit = [](auto &&self, QJsonValue value, const QJsonArray &path, int depth, const QJsonValue &replacement) -> QJsonValue {
         if (depth == path.size()) return replacement;
+        if (path.at(depth).isObject()) { // {"id": ...} selects an array element by its id
+            auto array = value.toArray();
+            const QString wanted = path.at(depth).toObject().value("id").toString();
+            for (int i = 0; i < array.size(); ++i)
+                if (array.at(i).toObject().value("id").toString() == wanted) {
+                    array[i] = self(self, array.at(i), path, depth + 1, replacement);
+                    return array;
+                }
+            qFatal("Conformance path names unknown id %s", qPrintable(wanted));
+        }
         if (path.at(depth).isDouble()) {
             auto array = value.toArray();
             const int index = path.at(depth).toInt();

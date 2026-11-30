@@ -164,6 +164,8 @@ Profile version 2 optionally adds `electrical` for automatic cars: 2–48 named 
 bindings and pump `primeMs`. Branches require source evidence and bounded resistance. Relay coils refer
 to load branches. A `source` is a controlled EMF (`volts`) behind its `ohms`, positive at `from`; it
 needs a `control` and may be gated by a load `coil`/`pullInA` pair, and it is open while inactive.
+A source with `rectifier: true` conducts only forward (an alternator output); any source may cap its
+delivered current with `maxA`.
 A source may switch to `lowVolts` while a sensed `lowSense` voltage is below `belowV` (a regulator
 control input) or `track` another branch's current linearly (a sensor output). A relay coil may also
 be a source, following its active state; `normallyClosed` inverts a relay contact. Switch controls are

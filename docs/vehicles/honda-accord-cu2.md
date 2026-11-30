@@ -106,8 +106,8 @@ was rewritten around the shared ground; lesson 04 now expects the PCM to go offl
 ## Charging chapter (0.3.0)
 
 The solver gained a `source` branch: a controlled EMF behind its resistance, gated by a control
-and optionally by a coil current, open while inactive (a rectifier blocks reverse current).
-C++, Python and the schema validate it identically; shared conformance cases cover it.
+and optionally by a coil current, open while inactive. C++ and Python validate it identically;
+the JSON Schema checks structure and ranges only (see the validation note in the 0.4.0 chapter).
 
 | Extracted circuit | Visually checked source |
 | --- | --- |
@@ -125,7 +125,10 @@ Known limits of 0.3.0 (battery, ELD and ALT signal lines) are addressed in 0.4.0
 
 ## Battery, charging signals and lighting chapter (0.4.0)
 
-Solver additions, validated identically by C++, Python and the schema with shared mutation cases:
+Solver additions, validated identically by C++ and Python against shared mutation cases. The JSON
+Schema checks structure and ranges; cases it cannot express (cross-references, uniqueness, and a
+trailing newline in IDs under Python regex semantics) are marked `schemaRejects: false`, and a test
+runs the schema over every case to keep those marks honest:
 
 - `battery`: the battery node becomes an EMF behind its internal resistance. The simulation owns
   a lead-acid state (state of charge and a polarization voltage whose resistance rises steeply as
@@ -147,6 +150,8 @@ Solver additions, validated identically by C++, Python and the schema with share
 | PCM VCC about 5.0 V | PDF 229-232 tables | Documented |
 | AS LT MAIN 50 A, DR LT MAIN 40 A, Multiplex lamp drivers; 55/60/5 W bulbs | PDF 513-514 | Feeds and wattages documented; lamp fuses/grounds lumped |
 | Battery 60 Ah, 0.010 Ohm, 85 % initial charge | No manual rating | Estimated (typical 520 A CCA) |
+| P1297/P1298 at A24 below 0.08 V / above 4.92 V for 3 s | PDF 226 gives codes and causes only | Thresholds and debounce estimated |
+| Alternator rectifier and 100 A output limit | PDF 244: at least 87.5 A at 13.5 V | Forward-only conduction modelled; limit estimated |
 
 Diagnostic behaviour now available: cranking sag to about 10.5 V; charging settles inside the
 documented 13.9-15.1 V; lamps drain the battery with the engine stopped and load the alternator
@@ -237,7 +242,7 @@ Electrical chapter verification (0.2.0):
   artifacts are in build/honda-electrical-review. Native Qt loaded the staged 0.2.0 package through
   the real model bridge, rendered WebGL frames and reported the correct 4.725 m normalized length.
 - Complete personal payload, including the uncommitted local GLB and integrity inventory, is staged
-  in build/honda-electrical-addons/honda-accord-cu2. The source PDFs remain in D:/HONDA.
+  in build/honda-electrical-addons/honda-accord-cu2. The source PDFs remain in the owner's local copy.
 
 
 Review and charging chapter verification (0.3.0):
@@ -273,3 +278,21 @@ Battery, charging signals and lighting verification (0.4.0):
   DevTools; remote debugging was enabled only for that verification process.
 - The complete personal payload, including the uncommitted local GLB and integrity inventory, is
   staged in build/honda-0.4-addons/honda-accord-cu2.
+
+
+Independent review follow-up (0.4.0):
+
+- A separate read-only review found an active alternator could draw current back from the battery
+  after a C-line short; sources now conduct forward only and the L terminal follows the regulator's
+  active state. Other fixes: per-input wiring flags (a missing ELD can no longer set P1298), a
+  100 A alternator limit, the generic motorcycle OBD PID 04 scale restored, anchored ID patterns
+  (no trailing newline), integral-float version numbers accepted by the Python tools, a blown fuse
+  kept when a fault is re-injected on it, ST staying live while the key is held, id-based
+  conformance paths, non-blank name patterns and a schema pass over the shared cases.
+- The rectifier is an explicit per-source `rectifier` flag: driven outputs (ELD, ALTC, FR) must
+  also sink current against their pull-ups. An idle rectified output uses a small reverse-current
+  tolerance so rounding cannot toggle it until the solver gives up.
+- Verification after the fixes: 15/15 CTest suites; the Honda suite has 64 checks, including a
+  per-millisecond settling check with the B cable open and a minimal-circuit current-limit test.
+  44 shared invalid-circuit cases; the new schema pass agrees with every `schemaRejects` mark.
+  Python suite 14 tests (5 platform/opt-in skips); Node viewer suite 18 passed.

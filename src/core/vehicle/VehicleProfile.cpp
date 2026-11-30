@@ -68,7 +68,8 @@ std::shared_ptr<const VehicleProfile> VehicleProfile::parse(const QJsonObject &j
         || !json.value(QStringLiteral("markers")).isObject()) return fail(QStringLiteral("Profile sections must be objects."));
     const auto sources = json.value(QStringLiteral("sources")).toObject();
     if (sources.isEmpty() || sources.size() > 64) return fail(QStringLiteral("Profile needs 1-64 sources."));
-    static const QRegularExpression id(QStringLiteral("^[a-z0-9][a-z0-9_-]{0,63}$"));
+    // Anchored without "$", which would also accept a trailing newline.
+    static const QRegularExpression id(QRegularExpression::anchoredPattern(QStringLiteral("[a-z0-9][a-z0-9_-]{0,63}")));
     for (auto it = sources.begin(); it != sources.end(); ++it) {
         const auto source = it.value().toObject();
         if (!id.match(it.key()).hasMatch() || source.size() != 2 || !text(source.value(QStringLiteral("title")))

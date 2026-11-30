@@ -31,9 +31,11 @@ const QList<DtcCatalogEntry> &dtcCatalog()
             "No engine speed signal while cranking or while the engine was running."},
         {P0562, "ECM", "System voltage low", "Supply voltage below 11.0 V with the engine running for 3 s."},
         {P1297, "ECM", "Electrical load detector (ELD) circuit low voltage",
-            "Honda PCM input A24 below 0.08 V for 3 s with the PCM powered (ELD output short to ground)."},
+            "Honda PCM input A24 below 0.08 V for 3 s with the PCM powered (ELD output short to ground). "
+            "Code and causes per the repair manual; the threshold and debounce are simulator estimates."},
         {P1298, "ECM", "Electrical load detector (ELD) circuit high voltage",
-            "Honda PCM input A24 above 4.92 V for 3 s with the PCM powered (ELD supply, ground or output open)."},
+            "Honda PCM input A24 above 4.92 V for 3 s with the PCM powered (ELD supply, ground or output open). "
+            "Code and causes per the repair manual; the threshold and debounce are simulator estimates."},
         {P0700, "ECM", "Transmission control system (MIL request)",
             "The TCM requests the malfunction indicator lamp over CAN."},
         {P0101, "ECM", "Mass air flow sensor range/performance",

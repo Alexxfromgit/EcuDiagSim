@@ -71,8 +71,11 @@ public:
     /// mean the vehicle has no such circuit (or the terminal is floating).
     struct ChargingSignals
     {
-        bool fitted = false; ///< the vehicle's circuit wires these PCM inputs
+        /// Which PCM inputs the vehicle's circuit wires; each enables only its own monitoring.
+        bool eldWired = false, altLWired = false, altFWired = false, altCWired = false;
         std::optional<double> eld, altL, altF, altC;
+        /// The ELD input as the PCM sees it: floating reads its 5 V pull-up.
+        double eldVolts() const { return eld.value_or(5.0); }
     } chargingSignals;
     bool runAllowed = true;     ///< ECM: run interlock (motorcycle engine stop / stand / tip-over)
     static constexpr double kAmbientTemp = 20.0;

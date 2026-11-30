@@ -312,7 +312,11 @@
           "additionalProperties": {
             "type": "string",
             "minLength": 1,
-            "maxLength": 200
+            "maxLength": 200,
+            "pattern": "\\S",
+            "not": {
+              "pattern": "[\\u0000-\\u001f]"
+            }
           }
         },
         "branches": {
@@ -466,7 +470,11 @@
         "name": {
           "type": "string",
           "minLength": 1,
-          "maxLength": 200
+          "maxLength": 200,
+          "pattern": "\\S",
+          "not": {
+            "pattern": "[\\u0000-\\u001f]"
+          }
         },
         "from": {
           "type": "string",
@@ -588,6 +596,14 @@
               "maximum": 60
             }
           }
+        },
+        "maxA": {
+          "type": "number",
+          "minimum": 0.1,
+          "maximum": 2000
+        },
+        "rectifier": {
+          "type": "boolean"
         }
       },
       "allOf": [
@@ -769,6 +785,16 @@
                 {
                   "required": [
                     "track"
+                  ]
+                },
+                {
+                  "required": [
+                    "maxA"
+                  ]
+                },
+                {
+                  "required": [
+                    "rectifier"
                   ]
                 }
               ]

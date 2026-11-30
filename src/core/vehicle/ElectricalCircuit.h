@@ -15,7 +15,8 @@ namespace ecusim {
 /// Branch kinds: wire, switch (driven by a named control), fuse (latches open on overload),
 /// relay (contact closes while its coil load carries the pickup current, or while a coil
 /// source is active; optionally normally closed), load, and source. A source is a controlled
-/// EMF behind its resistance, open while inactive (a rectifier blocks reverse current). Its EMF
+/// EMF behind its resistance, open while inactive. A "rectifier" source conducts only forward;
+/// any source may be limited to maxA, where it becomes a constant-current source. Its EMF
 /// may drop to a low value while a sensed voltage is low (a regulator control input) or track a
 /// branch current linearly (a sensor output). Those dynamic values use the previous solution.
 ///
@@ -36,6 +37,8 @@ public:
     bool setFault(const QString &id, const Fault &fault);
     void repair(const QString &id);
     void repairAll();
+    /// Marks a fuse blown (restores a latched state); ignored for other branches.
+    void setBlown(const QString &id);
     bool contains(const QString &id) const { return m_branchIndex.contains(id); }
     QList<FaultType> faultTypes(const QString &id) const;
     QStringList blownFuses() const;
@@ -59,8 +62,10 @@ private:
         QString id, name, kind, control;
         int from = 0, to = 0, coil = -1, track = -1, senseP = -1, senseN = -1;
         double ohms = 1, ratingA = 0, pullInA = .07, currentA = 0, volts = 0, emf = 0;
-        double lowVolts = 0, belowV = 0, fullScaleA = 1, atZeroV = 0, atFullV = 0;
-        bool closed = true, blown = false, normallyClosed = false;
+        double lowVolts = 0, belowV = 0, fullScaleA = 1, atZeroV = 0, atFullV = 0, maxA = 0;
+        /// For a source: closed = conducting; active = energised and commanded (a relay whose
+        /// coil is a source follows this); limited = held at maxA.
+        bool closed = true, blown = false, normallyClosed = false, active = false, limited = false, rectifier = false;
         Fault fault;
     };
     double resistance(const Branch &branch) const;

@@ -5,11 +5,11 @@
   "sources": {
     "owners": {
       "title": "Honda Accord owner manual, Russian edition (2008 PDF)",
-      "reference": "D:/HONDA/AccordVIIIguide.pdf"
+      "reference": "AccordVIIIguide.pdf (owner's local copy; not distributed)"
     },
     "repair": {
       "title": "Legion-Avtodata Accord 2008 onward, 2012 edition",
-      "reference": "D:/HONDA/Honda Accord s2008_LA.pdf"
+      "reference": "Honda Accord s2008_LA.pdf (owner's local copy; not distributed)"
     },
     "japan": {
       "title": "Honda Japan Accord factbook, December 2008; cross-market reference",
@@ -1037,7 +1037,7 @@
           "status": "derived",
           "source": "repair",
           "locator": "Printed 463 / PDF 465, K24Z charging sheet 2; Printed 479 / PDF 495, sheet 8-12 legend",
-          "note": "IG1-fed alternator (ACG) supply; the same BLK/RED circuit also feeds other IG1 loads that are not modelled. Connectivity follows the cited sheet; branch resistance and any pickup value are estimated, not measured Honda specifications."
+          "note": "IG1-fed alternator (ACG) supply. Rated 15 A on the fuse legends and charging sheet; the two DTC-table rows (PDF 224, 226) print 10 A, a conflict noted here; the same BLK/RED circuit also feeds other IG1 loads that are not modelled. Connectivity follows the cited sheet; branch resistance and any pickup value are estimated, not measured Honda specifications."
         }
       },
       {
@@ -1078,14 +1078,16 @@
           "status": "derived",
           "source": "repair",
           "locator": "Printed 243-244 / PDF 244-245, K24Z charging system check",
-          "note": "Regulated output 13.9-15.1 V at 2000 rpm with headlights on; at least 87.5 A at 13.5 V. Modelled as a 14.5 V Thevenin source, (14.5 - 13.5) / 87.5 = 0.0114 Ohm, active only while the engine runs with the IG terminal supplied. No speed dependence, current limit, temperature compensation or PCM ALTC duty control. A C terminal held low by the PCM or by a short selects an estimated 12.7 V low set-point; an open C line leaves the regulator at its standard set-point."
+          "note": "Regulated output 13.9-15.1 V at 2000 rpm with headlights on; at least 87.5 A at 13.5 V. Modelled as a 14.5 V Thevenin source, (14.5 - 13.5) / 87.5 = 0.0114 Ohm, active only while the engine runs with the IG terminal supplied. No speed dependence, current limit, temperature compensation or PCM ALTC duty control. A C terminal held low by the PCM or by a short selects an estimated 12.7 V low set-point; an open C line leaves the regulator at its standard set-point. The rectifier conducts only forward; output is capped at an estimated 100 A, just above the documented 87.5 A minimum, where the source becomes constant-current."
         },
         "lowVolts": 12.7,
         "lowSense": {
           "positive": "alt_c",
           "negative": "engine_ground",
           "belowV": 2.0
-        }
+        },
+        "maxA": 100,
+        "rectifier": true
       },
       {
         "id": "el_alt_b_cable",
@@ -1496,7 +1498,7 @@
           "status": "derived",
           "source": "repair",
           "locator": "Printed 463 / PDF 465, K24Z charging sheet 2; Printed 225 / PDF 226, K24Z DTC table",
-          "note": "Fed from the ACG 7 circuit; the DTC table lists ACG fuse No.7 among P1298 causes. Electronics current is estimated."
+          "note": "Fed from the ACG 7 circuit; the DTC table lists ACG fuse No.7 among P1298 causes. Electronics current is estimated. The A1 wire colour reads BLK/RED (the ACG circuit) but is ambiguous at the scan resolution (possibly BLU/RED); the ACG connection rests on the DTC cause list."
         }
       },
       {
