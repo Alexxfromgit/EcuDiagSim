@@ -406,6 +406,7 @@ void ElectricalCircuit::solve(double batteryV)
 void ElectricalCircuit::step(qint64 nowMs, double batteryV, const QHash<QString, bool> &controls)
 {
     if (!fitted()) return;
+    m_snapshotValid = false;
     if (!m_dirty && controls == m_controls) {
         if (nowMs - m_lastMs < 10) return;
         // Drift check: with the battery EMF within 1 mV of the last solve and no source or sensor
@@ -487,18 +488,19 @@ QList<FaultType> ElectricalCircuit::faultTypes(const QString &id) const
 bool ElectricalCircuit::setFault(const QString &id, const Fault &fault)
 {
     if (!contains(id) || (fault.type != FaultType::None && !faultTypes(id).contains(fault.type))) return false;
+    m_snapshotValid = false;
     if (fault.type == FaultType::Resistance && fault.hasP1 && (!std::isfinite(fault.p1) || fault.p1 < 0 || fault.p1 > 1e6)) return false;
     m_branches[m_branchIndex.value(id)].fault = fault; m_dirty = true; return true;
 }
 void ElectricalCircuit::repair(const QString &id)
 {
-    if (contains(id)) { auto &b = m_branches[m_branchIndex.value(id)]; b.fault = {}; b.blown = false; m_dirty = true; }
+    if (contains(id)) { auto &b = m_branches[m_branchIndex.value(id)]; b.fault = {}; b.blown = false; m_dirty = true; m_snapshotValid = false; }
 }
 void ElectricalCircuit::setBlown(const QString &id)
 {
-    if (contains(id) && m_branches[m_branchIndex.value(id)].kind == "fuse") { m_branches[m_branchIndex.value(id)].blown = true; m_dirty = true; }
+    if (contains(id) && m_branches[m_branchIndex.value(id)].kind == "fuse") { m_branches[m_branchIndex.value(id)].blown = true; m_dirty = true; m_snapshotValid = false; }
 }
-void ElectricalCircuit::repairAll() { for (auto &b : m_branches) { b.fault = {}; b.blown = false; } m_dirty = true; }
+void ElectricalCircuit::repairAll() { for (auto &b : m_branches) { b.fault = {}; b.blown = false; } m_dirty = true; m_snapshotValid = false; }
 QStringList ElectricalCircuit::blownFuses() const
 {
     QStringList ids; for (const auto &b : m_branches) if (b.blown) ids.append(b.id); return ids;
@@ -545,29 +547,50 @@ bool ElectricalCircuit::supplied(const QString &consumer) const
     const double current = load.isSource ? load.currentA : std::abs(load.currentA);
     return v && *v >= it->minimumV && current >= it->minimumA;
 }
+QVariantMap ElectricalCircuit::branchState(int i) const
+{
+    const auto &b = m_branches[i];
+    const auto drop = voltage(m_nodes[b.from], m_nodes[b.to]);
+    return QVariantMap{{"id", b.id}, {"name", b.name}, {"kind", b.kind}, {"from", m_nodes[b.from]}, {"to", m_nodes[b.to]},
+        {"currentA", b.currentA}, {"dropV", drop ? QVariant(*drop) : QVariant()}, {"known", drop.has_value()},
+        {"closed", resistance(b) > 0}, {"blown", b.blown}, {"ratingA", b.ratingA}, {"volts", b.isSource ? b.emf : 0.0},
+        {"active", b.isSource ? b.active : resistance(b) > 0}, {"limited", b.limited}, {"sensor", b.sensor},
+        {"faulted", b.blown || b.fault.type != FaultType::None},
+        {"evidence", m_definition.value("branches").toArray().at(i).toObject().value("evidence").toObject().toVariantMap()}};
+}
+
+QVariantMap ElectricalCircuit::batterySnapshot() const
+{
+    if (!internalBattery())
+        return {};
+    const auto terminal = batteryTerminalV();
+    const auto current = batteryCurrentA();
+    return QVariantMap{{"emfV", m_batteryEmf}, {"ohms", m_batteryOhms},
+        {"terminalV", terminal ? QVariant(*terminal) : QVariant()},
+        {"currentA", current ? QVariant(*current) : QVariant()}};
+}
+
+QVariantMap ElectricalCircuit::branchSnapshot(const QString &id) const
+{
+    const auto it = m_branchIndex.constFind(id);
+    return it == m_branchIndex.cend() ? QVariantMap() : branchState(*it);
+}
+
 QVariantMap ElectricalCircuit::snapshot() const
 {
+    if (m_snapshotValid)
+        return m_snapshot;
     QVariantList nodes, branches;
     const auto labels = m_definition.value("nodes").toObject();
     for (int i = 0; i < m_nodes.size(); ++i) nodes.append(QVariantMap{{"id", m_nodes[i]}, {"name", labels.value(m_nodes[i]).toString()},
         {"voltage", m_volts[i] ? QVariant(*m_volts[i]) : QVariant()}, {"known", m_volts[i].has_value()}});
-    const auto definitions = m_definition.value("branches").toArray();
-    for (int i = 0; i < m_branches.size(); ++i) {
-        const auto &b = m_branches[i];
-        const auto drop = voltage(m_nodes[b.from], m_nodes[b.to]);
-        branches.append(QVariantMap{{"id", b.id}, {"name", b.name}, {"kind", b.kind}, {"from", m_nodes[b.from]}, {"to", m_nodes[b.to]},
-            {"currentA", b.currentA}, {"dropV", drop ? QVariant(*drop) : QVariant()}, {"known", drop.has_value()},
-            {"closed", resistance(b) > 0}, {"blown", b.blown}, {"ratingA", b.ratingA}, {"volts", b.isSource ? b.emf : 0.0},
-            {"active", b.isSource ? b.active : resistance(b) > 0}, {"limited", b.limited}, {"sensor", b.sensor},
-            {"faulted", b.blown || b.fault.type != FaultType::None}, {"evidence", definitions.at(i).toObject().value("evidence").toObject().toVariantMap()}});
-    }
+    for (int i = 0; i < m_branches.size(); ++i)
+        branches.append(branchState(i));
     QVariantMap result{{"fitted", fitted()}, {"nodes", nodes}, {"branches", branches}};
-    if (internalBattery()) {
-        const auto current = batteryCurrentA();
-        result.insert("battery", QVariantMap{{"emfV", m_batteryEmf}, {"ohms", m_batteryOhms},
-            {"terminalV", batteryTerminalV() ? QVariant(*batteryTerminalV()) : QVariant()},
-            {"currentA", current ? QVariant(*current) : QVariant()}});
-    }
+    if (internalBattery())
+        result.insert("battery", batterySnapshot());
+    m_snapshot = result;
+    m_snapshotValid = true;
     return result;
 }
 } // namespace ecusim
