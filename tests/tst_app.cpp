@@ -131,7 +131,7 @@ void tst_App::vehicleDataSurvivesRebuilds()
         QCOMPARE(app.sim().vehicle().params().gearCount, 5);
         QCOMPARE(app.sim().sensors().fls.config().physMax, 65.0);
         QCOMPARE(app.vehicle().value(QStringLiteral("lengthM")).toDouble(), 4.725);
-        QVERIFY(!app.vehicle().value(QStringLiteral("profile")).toMap().isEmpty());
+        QVERIFY(!app.vehicleProfile().isEmpty());
     };
     check();
     app.reset();
@@ -142,7 +142,7 @@ void tst_App::vehicleDataSurvivesRebuilds()
     check();
     app.setVehicleId(QStringLiteral("sedan"));
     QCOMPARE(app.sim().vehicle().tankLitres(), 55.0);
-    QVERIFY(app.vehicle().value(QStringLiteral("profile")).toMap().isEmpty());
+    QVERIFY(app.vehicleProfile().isEmpty());
 }
 
 void tst_App::vehicleSelectionAndPersistence()
