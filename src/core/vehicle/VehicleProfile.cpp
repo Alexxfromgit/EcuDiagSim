@@ -132,7 +132,7 @@ std::shared_ptr<const VehicleProfile> VehicleProfile::parse(const QJsonObject &j
     if (maxEngineAirGps(p) > kMaxProfileAirGps)
         return fail(QStringLiteral("Displacement and redline exceed the air flow the MAF sensor can report."));
     if (maxGearedSpeedKph(p) > kMaxProfileSpeedKph)
-        return fail(QStringLiteral("Top gear at the rev limiter exceeds the speed the wheel sensors can report."));
+        return fail(QStringLiteral("The tallest gear (forward or reverse) at the rev limiter exceeds the speed the wheel sensors can report."));
     if (maxEngineFuelRateLph(p) > kMaxProfileFuelLph)
         return fail(QStringLiteral("Engine speed and torque exceed the fuel rate CAN can report."));
     if (json.contains(QStringLiteral("modelRotationDeg"))) {
