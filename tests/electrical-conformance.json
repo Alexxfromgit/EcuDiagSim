@@ -796,5 +796,60 @@
     ],
     "value": 0.1,
     "schemaRejects": false
+  },
+  {
+    "name": "consumer voltage threshold below 0.1 V",
+    "path": [
+      "electrical",
+      "consumers",
+      "throttle_actuator",
+      "minimumV"
+    ],
+    "value": 0.05
+  },
+  {
+    "name": "throttle drive bound to a load",
+    "path": [
+      "electrical",
+      "consumers",
+      "throttle_drive",
+      "load"
+    ],
+    "value": "el_throttle_actuator",
+    "schemaRejects": false
+  },
+  {
+    "name": "unknown PCM output control",
+    "path": [
+      "electrical",
+      "branches",
+      {
+        "id": "el_etcs_driver"
+      },
+      "control"
+    ],
+    "value": "etcs_motor"
+  },
+  {
+    "name": "camshaft sensor input on an unknown node",
+    "path": [
+      "electrical",
+      "sensors",
+      "cmp_a",
+      "positive"
+    ],
+    "value": "nowhere",
+    "schemaRejects": false
+  },
+  {
+    "name": "heater signal on an unknown node",
+    "path": [
+      "electrical",
+      "signals",
+      "af_heater",
+      "positive"
+    ],
+    "value": "nowhere",
+    "schemaRejects": false
   }
 ]

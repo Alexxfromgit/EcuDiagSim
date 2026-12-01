@@ -138,7 +138,14 @@ def validate_profile(profile, simulation):
         require(not maf or maf[-1][0] >= max_air, "The wired MAF characteristic ends below the engine's maximum air flow")
 
 
-SENSORS = ("ect", "ect2", "iat", "map", "maf", "tps", "tps_b", "app_a", "app_b", "ckp")
+SENSORS = ("ect", "ect2", "iat", "map", "maf", "tps", "tps_b", "app_a", "app_b", "ckp", "cmp_a", "cmp_b", "ks")
+SIGNALS = ("eld", "alt_l", "alt_f", "alt_c", "oil_pressure", "ig1etcs", "af_heater", "ho2s_heater")
+CONSUMERS = ("ECM", "TCM", "starter", "fuel_pump", "alternator", "throttle_actuator", "throttle_drive", "af_heater",
+             "ho2s_heater")
+SOURCE_CONSUMERS = ("alternator", "throttle_drive")
+CONTROLS = ("always", "ignition", "start", "park_neutral", "pump", "alternator", "parking", "low_beam", "high_beam",
+            "oil_pressure_low", "etcs_relay", "throttle_drive", "af_heater", "ho2s_heater")
+MAX_NODES, MAX_BRANCHES = 128, 192
 
 
 def curve(points):
@@ -183,7 +190,7 @@ def validate_electrical(circuit, evidence):
     require(bounded(circuit["primeMs"], 0, 10000) and int(circuit["primeMs"]) == circuit["primeMs"]
             and evidence(circuit["evidence"]), "Invalid circuit timing/evidence")
     nodes, branches, consumers = circuit["nodes"], circuit["branches"], circuit["consumers"]
-    require(isinstance(nodes, dict) and 2 <= len(nodes) <= 96 and {"battery", "ground"} <= set(nodes)
+    require(isinstance(nodes, dict) and 2 <= len(nodes) <= MAX_NODES and {"battery", "ground"} <= set(nodes)
             and all(identifier.fullmatch(k) and label(v) for k, v in nodes.items()), "Invalid circuit nodes")
     if "battery" in circuit:
         battery = circuit["battery"]
@@ -193,7 +200,7 @@ def validate_electrical(circuit, evidence):
     if "signals" in circuit:
         signals = circuit["signals"]
         require(isinstance(signals, dict) and bool(signals)
-                and set(signals) <= {"eld", "alt_l", "alt_f", "alt_c", "oil_pressure"}
+                and set(signals) <= set(SIGNALS)
                 and all(node_pair(v) for v in signals.values()), "Invalid circuit signals")
     # Sensor inputs: the PCM terminal pair each sensor is read at, and an optional characteristic.
     sensors = circuit.get("sensors", {})
@@ -209,7 +216,7 @@ def validate_electrical(circuit, evidence):
                     and isinstance(s["negative"], str) and s["negative"] in nodes and s["positive"] != s["negative"]
                     and evidence(s["evidence"]) and ("curve" not in s or curve(s["curve"])),
                     "Invalid circuit sensor")
-    require(isinstance(branches, list) and 1 <= len(branches) <= 160, "Invalid circuit branches")
+    require(isinstance(branches, list) and 1 <= len(branches) <= MAX_BRANCHES, "Invalid circuit branches")
     kinds = {}
     for b in branches:
         require(isinstance(b, dict) and {"id", "name", "from", "to", "kind", "ohms", "evidence"} <= set(b)
@@ -227,9 +234,7 @@ def validate_electrical(circuit, evidence):
         gated = "coil" in b or "pullInA" in b
         low = "lowVolts" in b or "lowSense" in b
         track = b.get("track")
-        controls = ("always", "ignition", "start", "park_neutral", "pump", "alternator", "parking", "low_beam", "high_beam",
-                    "oil_pressure_low")
-        require((b.get("control") in controls if b["kind"] in ("switch", "source") else "control" not in b)
+        require((b.get("control") in CONTROLS if b["kind"] in ("switch", "source") else "control" not in b)
                 and (bounded(b.get("ratingA"), .1, 500) if b["kind"] == "fuse" else "ratingA" not in b)
                 and (bounded(b.get("volts"), .1, 60) if b["kind"] == "source" else "volts" not in b)
                 and (isinstance(b.get("coil"), str) and bounded(b.get("pullInA"), .001, 20)
@@ -266,14 +271,14 @@ def validate_electrical(circuit, evidence):
     for name in sensors:
         require(any(b.get("sensor", {}).get("id") == name for b in branches), "Circuit sensor has no element")
     require(isinstance(consumers, dict) and bool(consumers)
-            and set(consumers) <= {"ECM", "TCM", "starter", "fuel_pump", "alternator"}, "Invalid circuit consumers")
+            and set(consumers) <= set(CONSUMERS), "Invalid circuit consumers")
     for name, c in consumers.items():
-        # The alternator binding observes a source's output; every other binding observes a load.
-        load_kind = "source" if name == "alternator" else "load"
+        # The alternator and throttle drive bindings observe a source's output; the others a load.
+        load_kind = "source" if name in SOURCE_CONSUMERS else "load"
         require(isinstance(c, dict) and set(c) == {"positive", "negative", "minimumV", "load", "minimumA"}
                 and isinstance(c["positive"], str) and c["positive"] in nodes
                 and isinstance(c["negative"], str) and c["negative"] in nodes and c["positive"] != c["negative"]
-                and bounded(c["minimumV"], 1, 16) and bounded(c["minimumA"], .001, 500)
+                and bounded(c["minimumV"], .1, 16) and bounded(c["minimumA"], .001, 500)
                 and isinstance(c["load"], str) and kinds.get(c["load"]) == load_kind, "Invalid circuit consumer")
         load = next(b for b in branches if b["id"] == c["load"])
         require(load["from"] == c["positive"] and load["to"] == c["negative"], "Consumer/load terminals differ")

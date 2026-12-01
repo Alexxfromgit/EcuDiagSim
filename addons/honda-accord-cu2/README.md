@@ -1,4 +1,4 @@
-# Honda Accord CU2, personal package 0.6.0
+# Honda Accord CU2, personal package 0.7.0
 
 Target: 2009 European saloon, Type S, K24Z3 2.4 petrol, five-speed automatic,
 left-hand drive. The owner accepts the supplied 2011 exterior as the visual model.
@@ -56,16 +56,29 @@ This is an initial simulation profile, not a complete reproduction of Honda cont
   crank without start and P0335), the oil pressure switch on B7 (the PCM requests the lamp; replaces the
   generic oil sensor) and ECT sensor 2 at the radiator outlet (P2184/P2185). More components have 3D
   markers from the ESM location indexes.
+- Electronic throttle power (0.7.0): fuse No. 18 DBW feeds the ETCS control relay, whose coil the PCM
+  grounds through A21; the relay output reaches PCM C1 IG1ETCS, which powers the actuator driver
+  (C3/C4, throttle body pins 5/6). A dead C1 sets P1659, an open actuator circuit P2101, a short in
+  its wiring P2118 once the pedal is pressed, and A21 grounded P1658 at the key-on relay check. The
+  PCM then shuts the electronic throttle down for the drive cycle: the plate rests at its default
+  position, a fast idle that ignores the pedal.
+- Camshaft sensors A (C45, supplied from fuse No. 7 ACG) and B (C31, from PGM-FI main relay 1) set
+  P0340/P0365; the engine keeps running on the crankshaft sensor. The knock sensor (C46) sets P0325,
+  tested at 3,000 rpm or more as the ESM troubleshoots it.
+- Exhaust sensor heaters: the A/F sensor heater (2.0-2.7 Ohm) is fed by fuse No. 14 through the
+  PGM-FI subrelay (A22) and switched by C9; the secondary HO2S heater (5.4-7.3 Ohm) by fuse No. 7
+  and B4. They return through the PCM power grounds PG1/PG2. Faults set P0135/P0141. One blown
+  fuse 7 shows the charge lamp, P0340 and P0141 together.
 - Open circuits, added series resistance and output-to-ground shorts affect downstream loads.
   Fuses latch open after a short; repair the root fault and replace the fuse separately. A
   virtual voltmeter in Faults can measure between any two listed nodes. Each branch shows its
   current, voltage drop and source assumptions; isolated nodes display a floating reading.
-- Ten packaged lessons check capacity/starting, the two-second fuel-pump prime, loaded ground
+- Eleven packaged lessons check capacity/starting, the two-second fuel-pump prime, loaded ground
   tests, P/N lead versus PCM lead versus shared G101 faults, short-circuit/fuse repair (with the
   PCM going offline because fuse 9 feeds its IG1 input), the charging circuit, the PCM charging
   signals and ELD codes, battery/lighting load with a B-cable voltage-drop test, the sensor
-  supplies and shared returns, the pedal/throttle track redundancy, and the crank sensor, oil pressure
-  switch and ECT2 circuits. They run in tests.
+  supplies and shared returns, the pedal/throttle track redundancy, the crank sensor, oil pressure
+  switch and ECT2 circuits, and the ETCS, camshaft, knock and heater circuits. They run in tests.
 
 ## Remaining approximations
 
@@ -74,12 +87,16 @@ consumption, ABS/VSA and SRS models. Parameters omitted from profile.json inheri
 car training defaults. Full throttle performance is not calibrated to the car. ECM and TCM
 remain separate logical training nodes; the real automatic uses a PCM. The TCM does not receive
 a separate physical marker. BCM is a logical representation, not a complete MICU/Multiplex
-network. DTCs other than P0562, P1297/P1298 and the sensor circuit codes listed above, UDS
+network. DTCs other than P0562, P1297/P1298 and the circuit codes listed above, UDS
 services, CAN IDs and wiring paths remain the simulator's training definitions. D/S paddle
-logic, EPS, immobilizer, HVAC, the A/F and secondary oxygen sensors, knock, cam/crank sensor
-wiring, ECT2 and the transmission sensors are not yet implemented. Sensor characteristics
-between documented points, pull-up/pull-down and track resistances, the 50 mA VCC limit, DTC debounce
-and the limp reactions are estimates. The viewer's animated harness is schematic;
+logic, EPS, immobilizer, HVAC, the A/F and secondary oxygen sensor signals (only their heaters
+are wired), VTC/VTEC solenoids, ignition coils and the transmission sensors are not yet
+implemented. Sensor characteristics between documented points, pull-up/pull-down and track
+resistances, the 50 mA VCC limit, DTC debounce and the limp reactions are estimates. The
+throttle actuator is a 1.5 Ohm resistance (the ESM only gives the 1.0 Ohm replacement limit)
+driven by an averaged 2.0 V source; the plate's 6 % default position, the ETCS thresholds and the
+key-on relay check are estimates. Heater duty cycles, knock retard and the PCM's run strategy
+without camshaft signals are not modelled. The viewer's animated harness is schematic;
 electrical branches use the separate extracted functional circuit and do not acquire invented 3D
 wire routes.
 

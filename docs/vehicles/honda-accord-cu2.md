@@ -262,14 +262,57 @@ its ground open) as a chattering relay held released, instead of failing the who
 the PCM ground open, the oil switch pull-up gives the floating PCM ground a sneak return, so it reads
 about 7 V rather than near battery voltage. Lesson 10 covers the three circuits. Add-on 0.6.0.
 
+## Electronic throttle, camshaft, knock and heater circuits (0.7.0)
+
+Traced from the ESM wiring diagram sheets 1 (under-hood fuse/relay box, LHD) and 12 (K24Z3 PCM),
+the 49P terminal tables and the K24Z DTC troubleshooting pages.
+
+| Circuit | ESM evidence | Behaviour |
+| --- | --- | --- |
+| ETCS control relay: fuse No. 18 DBW (15 A) to relay pin 1, coil pin 4 from the PGM-FI main relay 1 output, coil return pin 3 to A21 (WHT), output pin 2 to C1 IG1ETCS (BLU, YEL/GRN) | Sheet 1 D; sheet 12; P1658/P1659 troubleshooting; fuse index (fuse 18) | C1 at battery voltage and A21 about 0 V with the ignition ON. A dead C1 (fuse, relay, coil feed, A21 or C1 wire) sets P1659; A21 grounded keeps the relay energised during the key-on check: P1658 |
+| Throttle actuator: PCM C3 ETCSM- (GRN/YEL) and C4 ETCSM+ (BLU/RED) to throttle body pins 5/6, C2 PGM ETCS (BLK) to G101 | Sheet 12; terminal table (C3 about 0/2.0 V released/pressed, C4 about 0 V); P2101 and P2118 troubleshooting | An open actuator or lead sets P2101; a lead shorted to ground stays in range at the idle holding level and sets P2118 once the pedal is pressed, as the ESM test does. The PCM shuts the ETCS down for the drive cycle; the plate rests at its default position (fast idle, pedal ignored) |
+| CMP sensor A: pin 3 BLK/YEL from fuse No. 7 ACG, pin 2 BRN/YEL logic ground, pin 1 BLU/WHT to C45 | Sheet 12; P0340 troubleshooting (battery voltage at pin 3 from fuse 7, about 5 V at pin 1 unplugged) | No pulses: P0340; the engine keeps running on the CKP sensor |
+| CMP sensor B: pin 3 YEL/BLK from PGM-FI main relay 1, pin 2 BRN/YEL, pin 1 GRN to C31 | Sheet 12; P0365 troubleshooting; fuse index (fuse 17) | No pulses: P0365 |
+| Knock sensor: pin 1 RED/BLU (shielded) to C46, case grounded to the block | Sheet 12; P0325 troubleshooting (held at 3,000-4,000 rpm) | An open or grounded C46 sets P0325 at 3,000 rpm or more, not at idle |
+| A/F sensor heater: fuse No. 14 FI SUB (15 A) feeds the PGM-FI subrelay coil (returned by A22 SUBRLY) and contact; contact to sensor pin 3 (WHT, WHT/BLK), heater 2.0-2.7 Ohm, pin 4 GRN to C9 AFSHTC | Sheet 1 B-C; sheet 12; P0135 troubleshooting; terminal table (C9 battery voltage key-on, pulses warm) | No heater current while switched on, or no voltage at C9 while off: P0135 |
+| Secondary HO2S heater: pin 4 BLK/YEL from fuse No. 7, heater 5.4-7.3 Ohm, pin 3 BLK/WHT to B4 SO2SHTC | Sheet 12; P0141 troubleshooting; terminal table (B4) | As the A/F heater: P0141. One open fuse 7 gives the charge lamp, P0340 and P0141 together |
+| PCM power grounds PG1 B10 and PG2 B1 (BLK) to G101 | Sheet 12; terminal table | The heater drivers return through them, not through the C44/C48 logic ground |
+
+| Value | Evidence | Status |
+| --- | --- | --- |
+| Heater resistances 2.35 / 6.35 Ohm | P0135 step 10 (2.0-2.7 Ohm), P0141 step 8 (5.4-7.3 Ohm) | Documented ranges, middle used; hot resistance rise not modelled |
+| Actuator 1.5 Ohm | P2118 step 12 replaces the body at about 1.0 Ohm or less | Estimated above the documented limit |
+| Actuator drive: averaged 2.0 V at C3 behind 0.1 Ohm, 10 % holding level, 10 A limit; C4 low side 0.1 Ohm | Terminal table C3/C4 readings | Estimated |
+| Default plate position 6 % (fast idle about 1,170 rpm in P) | None | Estimated |
+| ETCS thresholds 6 V (C1), 30 mA (open), 4 A (short); 100 ms key-on relay check; debounces | Code titles and troubleshooting only | Estimated |
+| CMP/knock 1.0-4.0 V pulse window, 2.2 kOhm CMP pull-ups, 47 kOhm knock bias | ESM unplugged reading about 5 V at the CMP signal | Pull-ups derived, values estimated |
+| Heater check 6 V / 1 A, 10 kOhm driver sense, 2 s debounce; heaters on continuously while running | Terminal table (battery voltage key-on, pulses warm) | Estimated; duty cycle not modelled |
+
+Engine and validators: circuits may now have 128 nodes and 192 branches (the Honda circuit uses 123
+and 175). A source whose control is `throttle_drive` follows a drive level set by the PCM (an
+averaged PWM duty). New signal inputs `ig1etcs`, `af_heater` and `ho2s_heater`, consumer bindings
+`throttle_actuator` (the motor current: whether the plate is driven), `throttle_drive` (the driver
+current the PCM monitors) and the two heaters, and digital sensors `cmp_a`, `cmp_b` and `ks`. A
+consumer's minimum voltage may be as low as 0.1 V. A wired ETCS replaces the generic P0121 monitor,
+which the Honda code table does not have. DIDs 0x103E-0x1045 report C1, the actuator driver
+current, C45, C31, C46, C9, B4 and the ETCS state.
+
+Known limits: the A/F sensor and secondary HO2S signal circuits (C29/C30, B36) are not wired, so the
+heaters have no effect on mixture control; knock retard, VTC and the PCM's strategy without camshaft
+signals are not modelled; the knock signal is represented by an average level so DC wiring faults
+show. The ignition coil relay (fuse 13, coil returned by A7 with PGM-FI main relay 1) and the
+ignition coils are next on sheet 1 and 12. Lesson 11 covers the circuits. Add-on 0.7.0.
+
 ## Remaining work and acceptance criteria
 
 1. **Extend electrical coverage.** Starting, PGM-FI, charging, battery, PCM charging inputs, the
-   VCC1/3/4/5 sensor supplies with MAP, ECT1, IAT, MAF, TP and pedal sensors, and headlamp loads are
-   implemented. Add ECT2, the A/F and secondary oxygen sensors, knock and cam/crank wiring, the ETCS
-   relay and throttle motor, the remaining body loads, then replace estimated electrical properties
-   with applicable specifications. Expand
-   shared-supply regression scenarios for every newly extracted circuit.
+   VCC1/3/4/5 sensor supplies with MAP, ECT1, ECT2, IAT, MAF, TP and pedal sensors, the crankshaft,
+   camshaft and knock sensors, the oil pressure switch, the ETCS relay and throttle actuator, the
+   exhaust sensor heaters and headlamp loads are implemented. Add the A/F and secondary oxygen sensor
+   signals (replacing the generic narrowband cell), the ignition coil relay and coils, VTC/VTEC
+   solenoids, the transmission sensors on SG2/VCC2, the remaining body loads, then replace estimated
+   electrical properties with applicable specifications. Expand shared-supply regression scenarios
+   for every newly extracted circuit.
 2. **PCM and engine management.** Model combined PCM diagnostic
    identity, immobilizer, documented sensor architecture, throttle and idle learning. Fuel-pump
    prime and the P/N starting circuit are implemented. Verify crank/no-start/stall and repair sequences. No invented Honda CAN IDs.
@@ -432,3 +475,19 @@ ESM circuits verification (0.6.0):
 - Python suite: 17 tests including the knowledge-base converter (5 platform/opt-in skips); CI now runs
   every tests/test_*.py. Node viewer suite: 18 passed. Offline browser check passed against
   build/honda-0.6-addons with 67 components; review images in build/honda-0.6-review.
+
+
+Electronic throttle, camshaft, knock and heater verification (0.7.0):
+
+- ESM sheets 1 (B-C and D) and 12 (K24Z3 PCM) read at native resolution and traced pin by pin against
+  the 49P terminal tables and the P0135, P0141, P0325, P0340, P0365, P1658, P1659, P2101 and P2118
+  troubleshooting pages.
+- Release build with warnings as errors; all 15 CTest suites passed. The Honda electrical suite has
+  111 checks, adding the ETCS terminal-table voltages, every ETCS supply and actuator fault with its
+  default-position fast idle and next-cycle recovery, the stuck-on relay, both camshaft sensors (and
+  that a stall sets neither code), one open fuse 7 with three symptoms, the knock sensor's rpm
+  condition, every heater supply, driver and wiring fault, the Honda/generic code split and lesson 11.
+- Python suite: 17 tests (5 platform/opt-in skips), with jsonschema available; 68 shared invalid-
+  circuit cases, and the schema pass agrees with every `schemaRejects` mark. Node viewer suite: 18
+  passed. No markers or viewer code changed, so the offline browser and native Qt checks were not
+  repeated.

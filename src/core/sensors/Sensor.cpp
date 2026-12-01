@@ -268,6 +268,14 @@ SensorSet::SensorSet()
         QStringLiteral("ECM"), 0.0, 100.0, 0.5, 4.5, 0.0, false, QStringLiteral("Pedal B"), QStringLiteral("APP"), false});
     ckp = Sensor({QStringLiteral("ckp"), QStringLiteral("Crankshaft position sensor"), QStringLiteral("rpm"),
         QStringLiteral("ECM"), 0.0, 8000.0, 0.0, 0.0, 0.0, true, QStringLiteral("Crankshaft"), QStringLiteral("CKP")});
+    // Digital sensors fitted only when a circuit wires them: their pulses follow the engine speed.
+    // The knock sensor's vibration signal is represented the same way (activity while turning).
+    cmpA = Sensor({QStringLiteral("cmp_a"), QStringLiteral("Camshaft position sensor A (intake)"), QStringLiteral("rpm"),
+        QStringLiteral("ECM"), 0.0, 8000.0, 0.0, 0.0, 0.0, true, QStringLiteral("Camshaft A"), QStringLiteral("CMP"), false});
+    cmpB = Sensor({QStringLiteral("cmp_b"), QStringLiteral("Camshaft position sensor B (exhaust)"), QStringLiteral("rpm"),
+        QStringLiteral("ECM"), 0.0, 8000.0, 0.0, 0.0, 0.0, true, QStringLiteral("Camshaft B"), QStringLiteral("CMP"), false});
+    ks = Sensor({QStringLiteral("ks"), QStringLiteral("Knock sensor"), QStringLiteral("rpm"), QStringLiteral("ECM"), 0.0,
+        8000.0, 0.0, 0.0, 0.0, true, QStringLiteral("Knock sensor"), QStringLiteral("KS"), false});
     // Rider switches: 0.5 V off, 4.5 V active through a resistor ladder, pull-up in the ECM, so
     // an open circuit (5 V) and a short to ground (0 V) are both outside the valid window.
     const auto riderSwitch = [](const char *id, const char *name, const char *shortName, const char *label) {
@@ -311,6 +319,8 @@ void SensorSet::update(const VehicleModel &vehicle, const DriverInputs &driver, 
     const double pedal = std::clamp(driver.throttlePedal, 0.0, 1.0) * 100.0;
     if (appA.config().fitted) appA.update(pedal, nowMs);
     if (appB.config().fitted) appB.update(pedal, nowMs);
+    for (Sensor *s : {&cmpA, &cmpB, &ks})
+        if (s->config().fitted) s->update(vehicle.engineRpm(), nowMs);
     if (riderControls()) {
         stand.update(driver.sideStand ? 1.0 : 0.0, nowMs);
         clutchSwitch.update(driver.clutch > DriverInputs::kClutchDisengaged ? 1.0 : 0.0, nowMs);
@@ -340,6 +350,9 @@ Sensor *SensorSet::circuitSensor(const QString &id)
     if (id == QLatin1String("tps_b")) return &tpsB;
     if (id == QLatin1String("app_a")) return &appA;
     if (id == QLatin1String("app_b")) return &appB;
+    if (id == QLatin1String("cmp_a")) return &cmpA;
+    if (id == QLatin1String("cmp_b")) return &cmpB;
+    if (id == QLatin1String("ks")) return &ks;
     return nullptr;
 }
 
@@ -384,7 +397,8 @@ void SensorSet::fitKind(VehicleKind kind)
     refit(tft, [&](Sensor::Config &c) { c.fitted = kind == VehicleKind::AutomaticCar; });
     refit(gearPos, [&](Sensor::Config &c) { c.fitted = kind != VehicleKind::AutomaticCar; });
     refit(fls, [&](Sensor::Config &c) { c.physMax = p.tankL; });
-    refit(ckp, [&](Sensor::Config &c) { c.physMax = p.ckpMaxRpm; });
+    for (Sensor *s : {&ckp, &cmpA, &cmpB, &ks})
+        refit(*s, [&](Sensor::Config &c) { c.physMax = p.ckpMaxRpm; });
     for (size_t i = 0; i < wss.size(); ++i)
         refit(wss[i], [&](Sensor::Config &c) { c.fitted = p.wheelFitted[i]; });
     const bool bike = kind == VehicleKind::Motorcycle;
@@ -402,9 +416,11 @@ void SensorSet::fitParameters(const VehicleParameters &parameters)
     auto fuel = fls.config();
     fuel.physMax = parameters.tankL;
     fls = Sensor(fuel);
-    auto crank = ckp.config();
-    crank.physMax = parameters.ckpMaxRpm;
-    ckp = Sensor(crank);
+    for (Sensor *s : {&ckp, &cmpA, &cmpB, &ks}) {
+        auto c = s->config();
+        c.physMax = parameters.ckpMaxRpm;
+        *s = Sensor(c);
+    }
     // A meter sized for the engine: the generic range unless a large engine draws more air.
     auto air = maf.config();
     air.physMax = std::max(kGenericMafMaxGps, std::ceil(maxEngineAirGps(parameters) * kMafHeadroom));
@@ -423,7 +439,8 @@ void SensorSet::fitEngineObd(bool fitted)
 QList<Sensor *> SensorSet::all()
 {
     // Table order: wheels, then the engine and transmission sensors.
-    QList<Sensor *> list{&wss[0], &wss[1], &wss[2], &wss[3], &ckp, &ect, &ect2, &iat, &map, &tps, &tpsB, &appA, &appB};
+    QList<Sensor *> list{&wss[0], &wss[1], &wss[2], &wss[3], &ckp, &cmpA, &cmpB, &ks, &ect, &ect2, &iat, &map, &tps,
+        &tpsB, &appA, &appB};
     if (maf.config().fitted)
         list << &maf << &o2;
     if (sas.config().fitted)

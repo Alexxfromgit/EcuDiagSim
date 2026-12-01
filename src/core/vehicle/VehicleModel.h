@@ -82,6 +82,21 @@ public:
     /// Engine oil pressure switch input (PCM B7 on the Honda), when the vehicle's circuit wires it.
     bool oilSwitchWired = false;
     std::optional<double> oilSwitchVolts;
+    /// Honda PCM power outputs read back by the PCM, when the vehicle's circuit wires them: the
+    /// ETCS control relay output (IG1ETCS), the throttle actuator current and the exhaust sensor
+    /// heater drivers. Unset values mean no such circuit (or a floating terminal).
+    struct PcmPowerInputs
+    {
+        bool etcsWired = false, afHeaterWired = false, ho2sHeaterWired = false;
+        std::optional<double> ig1etcs;              ///< ETCS power input against the PCM ground
+        std::optional<double> driveA;               ///< current the PCM's actuator driver delivers
+        std::optional<double> afHeater, ho2sHeater; ///< heater driver terminals against the PCM ground
+        bool afHeaterSupplied = true, ho2sHeaterSupplied = true; ///< heater current flows
+    } pcmPower;
+    /// The throttle actuator receives drive current. Without it the plate's return springs hold
+    /// it at the default position (an estimated 6 % opening): a fast idle that ignores the pedal.
+    bool throttleActuatorAvailable = true;
+    static constexpr double kThrottleDefault = 0.06;
     bool runAllowed = true;     ///< ECM: run interlock (motorcycle engine stop / stand / tip-over)
     static constexpr double kAmbientTemp = 20.0;
     // Reference values of the car (VehicleParameters::of() has those of every kind).

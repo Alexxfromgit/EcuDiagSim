@@ -80,6 +80,16 @@ constexpr quint32 P2135 = saeDtc('P', 0x2135); ///< throttle position sensor A/B
 constexpr quint32 P2138 = saeDtc('P', 0x2138); ///< pedal position sensor A/B correlation
 constexpr quint32 P2184 = saeDtc('P', 0x2184); ///< engine coolant temperature sensor 2 circuit low
 constexpr quint32 P2185 = saeDtc('P', 0x2185); ///< engine coolant temperature sensor 2 circuit high
+constexpr quint32 P0340 = saeDtc('P', 0x0340); ///< camshaft position sensor A no signal
+constexpr quint32 P0365 = saeDtc('P', 0x0365); ///< camshaft position sensor B no signal
+constexpr quint32 P0325 = saeDtc('P', 0x0325); ///< knock sensor circuit
+// Honda ETCS power and actuator, and exhaust sensor heaters: only with the matching wired circuit.
+constexpr quint32 P1658 = saeDtc('P', 0x1658); ///< ETCS control relay ON malfunction
+constexpr quint32 P1659 = saeDtc('P', 0x1659); ///< ETCS control relay OFF malfunction
+constexpr quint32 P2101 = saeDtc('P', 0x2101); ///< electronic throttle control system malfunction
+constexpr quint32 P2118 = saeDtc('P', 0x2118); ///< throttle actuator current range/performance
+constexpr quint32 P0135 = saeDtc('P', 0x0135); ///< A/F sensor (sensor 1) heater circuit
+constexpr quint32 P0141 = saeDtc('P', 0x0141); ///< secondary HO2S (sensor 2) heater circuit
 // ABS: wheel speed sensors FL, FR, RL, RR with a failure type byte
 constexpr quint32 kWheelBase[4] = {0x0035, 0x0040, 0x0045, 0x0050};
 constexpr quint8 FtbShortGround = 0x11;
