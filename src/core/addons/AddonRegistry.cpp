@@ -514,10 +514,17 @@ InstalledAddon AddonRegistry::readAddon(const QString &directory, const QVersion
             const QString path = v.value(QLatin1String("profile")).toString();
             if (schema != QJsonValue(2) || !paths.contains(path) || !path.endsWith(QLatin1String(".json")))
                 return fail(QStringLiteral("Vehicle profiles require schema 2 and a declared JSON file."));
-            QString problem;
-            const auto profile = readJsonObject(dir.filePath(path), &problem);
-            if (problem.isEmpty()) vehicle.profile = VehicleProfile::parse(profile, *simulation, &problem);
-            if (!vehicle.profile) return fail(QStringLiteral("Profile %1: %2").arg(path, problem));
+            // Parsed from the same verified bytes as lessons: never a file changed after hashing.
+            const auto content = readVerified(dir.filePath(path), digests.value(path), kMaxJsonBytes);
+            if (!content)
+                return fail(QStringLiteral("Profile %1 is unreadable, changed on disk or larger than 1 MB.").arg(path));
+            QJsonParseError parse;
+            const auto profileDocument = QJsonDocument::fromJson(*content, &parse);
+            QString problem = parse.error == QJsonParseError::NoError && profileDocument.isObject() ? QString() : QStringLiteral("invalid JSON");
+            if (problem.isEmpty())
+                vehicle.profile = VehicleProfile::parse(profileDocument.object(), *simulation, &problem);
+            if (!vehicle.profile)
+                return fail(QStringLiteral("Profile %1: %2").arg(path, problem));
         }
         const QString model = v.value(QLatin1String("model")).toString();
         if (!paths.contains(model) || !model.endsWith(QLatin1String(".glb")))
