@@ -160,7 +160,9 @@ CAN `EngineTorque`, and the wheel radius gives a rolling circumference within th
 capacities and engine speed limits: the crank sensor range must cover the limiter overshoot, idle
 must stay below the inherited idle-hold speed (and so below the overrun fuel cut-off), and
 displacement and redline may demand at most 500 g/s of air, for which the MAF range is fitted with
-25 % headroom. Text limits count Unicode characters, and IDs must match the whole pattern.
+25 % headroom. Top gear at the rev limiter may reach at most 380 km/h (the wheel speed sensors
+measure up to 400 km/h), and full load at any engine speed may burn at most 640 l/h (CAN `FuelRate`
+carries 655.35 l/h). Text limits count Unicode characters, and IDs must match the whole pattern.
 The current plant still uses a torque parabola and generic control logic; numeric overrides do
 not establish OEM calibration or diagnostic compatibility.
 

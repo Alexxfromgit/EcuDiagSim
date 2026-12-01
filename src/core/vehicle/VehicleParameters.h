@@ -2,7 +2,9 @@
 
 #include "vehicle/VehicleConfig.h"
 
+#include <algorithm>
 #include <array>
+#include <numbers>
 
 namespace ecusim {
 
@@ -77,6 +79,48 @@ constexpr double maxEngineAirGps(const VehicleParameters &p)
 {
     return engineAirGps(p, p.redlineRpm + kRevLimiterOvershootRpm, 1.0);
 }
+
+/// Full-load torque at an engine speed: a parabola around the peak (VehicleModel::maxTorque).
+constexpr double engineTorqueNm(const VehicleParameters &p, double rpm)
+{
+    const double x = (rpm - p.peakTorqueRpm) / p.torqueSpanRpm;
+    return std::max(0.0, p.peakTorqueNm * (1.0 - x * x));
+}
+
+/// Fuel consumption of the running engine: friction and pumping losses grow with engine speed,
+/// the useful work costs about 0.3 l/kWh. The plant and the profile limits share it.
+constexpr double engineFuelRateLph(const VehicleParameters &p, double rpm, double torqueNm)
+{
+    const double powerKw = std::max(0.0, torqueNm) * rpm * 2.0 * std::numbers::pi / 60.0 / 1000.0;
+    return 0.25 * rpm / p.idleRpm + 0.30 * powerKw;
+}
+
+/// The most fuel the engine can burn: full load at every speed up to the rev limiter (above the
+/// redline the limiter closes the throttle), with the idle controller's torque at low speed.
+constexpr double maxEngineFuelRateLph(const VehicleParameters &p)
+{
+    double most = 0.0;
+    for (double rpm = 0.0; rpm <= p.redlineRpm + kRevLimiterOvershootRpm; rpm += 1.0) {
+        double torque = rpm > p.redlineRpm ? 0.0 : engineTorqueNm(p, rpm);
+        if (rpm < p.idleHoldRpm)
+            torque = std::max(torque, p.idleHoldTorqueNm);
+        most = std::max(most, engineFuelRateLph(p, rpm, torque));
+    }
+    return most;
+}
+
+/// Road speed in the top gear at the rev limiter: the most the vehicle can reach under power.
+constexpr double maxGearedSpeedKph(const VehicleParameters &p)
+{
+    const double top = p.ratios[static_cast<size_t>(p.gearCount)] * p.finalDrive;
+    return (p.redlineRpm + kRevLimiterOvershootRpm) / 60.0 / top * 2.0 * std::numbers::pi * p.wheelRadiusM * 3.6;
+}
+
+/// Limits a profile must keep so healthy readings fit their sensors and CAN signals (with margin):
+/// the wheel speed sensors measure up to 400 km/h (WheelSpeed_* carry 409.5), and CAN FuelRate
+/// carries 655.35 l/h. scripts/vehicle_profile.py applies the same limits.
+inline constexpr double kMaxProfileSpeedKph = 380.0;
+inline constexpr double kMaxProfileFuelLph = 640.0;
 
 /// The MAF range is fitted this far above the engine's maximum air flow. A profile may demand at
 /// most kMaxProfileAirGps, so the fitted range stays within the 655.35 g/s that OBD PID 0x10 and
