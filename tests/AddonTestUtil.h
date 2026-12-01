@@ -10,25 +10,46 @@
 #include <QJsonObject>
 #include <QtEndian>
 
+constexpr quint32 kGlbJson = 0x4e4f534a, kGlbBin = 0x004e4942;
+
+/// A binary glTF file (tests/test_addon_packaging.py builds the same bytes): the JSON chunk,
+/// declared jsonOverrun bytes longer than it is, then an optional BIN chunk; extraLength makes
+/// the header declare more bytes than the file has.
+inline QByteArray addonTestGlbWith(QByteArray json, quint32 firstType = kGlbJson, const QByteArray &binary = {},
+    quint32 version = 2, quint32 extraLength = 0, quint32 jsonOverrun = 0, bool withBinary = false)
+{
+    while (json.size() % 4)
+        json.append(' ');
+    QByteArray body;
+    auto append = [](QByteArray &bytes, quint32 value) {
+        char word[4];
+        qToLittleEndian(value, word);
+        bytes.append(word, 4);
+    };
+    append(body, static_cast<quint32>(json.size()) + jsonOverrun);
+    append(body, firstType);
+    body += json;
+    if (withBinary) {
+        QByteArray padded = binary;
+        while (padded.size() % 4)
+            padded.append('\0');
+        append(body, static_cast<quint32>(padded.size()));
+        append(body, kGlbBin);
+        body += padded;
+    }
+    QByteArray bytes("glTF");
+    append(bytes, version);
+    append(bytes, 12 + static_cast<quint32>(body.size()) + extraLength);
+    return bytes + body;
+}
+
 /// A minimal complete binary glTF 2.0 file; extraLength declares more bytes than present,
 /// padding enlarges the JSON chunk (large models for timing tests).
 inline QByteArray addonTestGlb(quint32 version = 2, quint32 extraLength = 0, qsizetype padding = 0)
 {
     QByteArray json = R"({"asset":{"version":"2.0"},"scenes":[{}],"scene":0})";
     json.append(QByteArray(padding, ' '));
-    while (json.size() % 4)
-        json.append(' ');
-    QByteArray bytes("glTF");
-    auto append = [&](quint32 value) {
-        char word[4];
-        qToLittleEndian(value, word);
-        bytes.append(word, 4);
-    };
-    append(version);
-    append(20 + static_cast<quint32>(json.size()) + extraLength);
-    append(static_cast<quint32>(json.size()));
-    append(0x4e4f534a);
-    return bytes + json;
+    return addonTestGlbWith(json, kGlbJson, {}, version, extraLength);
 }
 
 /// Adds the packager's "files" inventory (every file but the manifest) and writes addon.json.

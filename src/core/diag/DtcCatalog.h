@@ -52,6 +52,8 @@ constexpr quint32 P0463 = saeDtc('P', 0x0463);
 constexpr quint32 P0522 = saeDtc('P', 0x0522);
 constexpr quint32 P0523 = saeDtc('P', 0x0523);
 constexpr quint32 P0524 = saeDtc('P', 0x0524);
+// ECM, manual gearbox: gear shift position circuit (SAE J2012 P0914)
+constexpr quint32 P0914 = saeDtc('P', 0x0914);
 // ECM: throttle adaptation (SAE J2012 P2176)
 constexpr quint32 P2176 = saeDtc('P', 0x2176);
 // ECM, motorcycle rider interlock switch circuits. P16xx is the manufacturer-controlled range:

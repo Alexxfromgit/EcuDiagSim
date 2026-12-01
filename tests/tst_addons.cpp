@@ -11,19 +11,34 @@
 #include <QSignalSpy>
 #include <QTemporaryDir>
 #include <QTest>
+#include <QScopeGuard>
 #include <QThread>
 #include <QVersionNumber>
+
+#include <filesystem>
+
+#ifdef Q_OS_WIN
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#else
+#include <unistd.h>
+#endif
 
 using namespace ecusim;
 
 namespace {
 const QVersionNumber kApp(0, 5, 0);
 
-/// RFC 7386 JSON merge patch: objects merge, null removes, anything else replaces.
+/// RFC 7386 JSON merge patch: objects merge, null removes, anything else replaces. The string
+/// "@null" sets a literal JSON null (merge patch alone cannot express one).
 QJsonValue mergePatch(const QJsonValue &target, const QJsonValue &patch)
 {
     if (patch.isUndefined())
         return target; // no patch for this part of the package
+    if (patch == QJsonValue(QStringLiteral("@null")))
+        return QJsonValue(QJsonValue::Null);
     if (!patch.isObject())
         return patch;
     QJsonObject result = target.isObject() ? target.toObject() : QJsonObject();
@@ -39,12 +54,24 @@ QJsonValue mergePatch(const QJsonValue &target, const QJsonValue &patch)
 
 QByteArray conformanceBytes(const QString &content)
 {
+    const QByteArray minimal = R"({"asset":{"version":"2.0"},"scenes":[{}],"scene":0})";
     if (content == QLatin1String("@glb"))
         return addonTestGlb();
     if (content == QLatin1String("@glb-v1"))
         return addonTestGlb(1);
     if (content == QLatin1String("@glb-truncated"))
         return addonTestGlb(2, 64);
+    if (content == QLatin1String("@glb-header-only"))
+        return addonTestGlb().left(12).replace(8, 4, QByteArray("\x0c\0\0\0", 4));
+    if (content == QLatin1String("@glb-bin-first"))
+        return addonTestGlbWith(minimal, kGlbBin);
+    if (content == QLatin1String("@glb-chunk-overrun"))
+        return addonTestGlbWith(minimal, kGlbJson, {}, 2, 0, 8);
+    if (content == QLatin1String("@glb-external-buffer"))
+        return addonTestGlbWith(R"({"asset":{"version":"2.0"},"buffers":[{"uri":"model.bin","byteLength":4}]})");
+    if (content == QLatin1String("@glb-with-bin"))
+        return addonTestGlbWith(R"({"asset":{"version":"2.0"},"buffers":[{"byteLength":4}]})", kGlbJson,
+            QByteArray("\1\2\3\4", 4), 2, 0, 0, true);
     return content.toUtf8();
 }
 } // namespace
@@ -66,6 +93,12 @@ private slots:
     void noChangeSignalWithoutAChange();
     void duplicateVehiclesDisableBothPackages();
     void missingFolderIsNotCreated();
+    void rejectsHardLinkedContent();
+    void verifiedReadsRefuseReplacedFiles();
+    void digestsFollowTheManifest();
+    void rejectedPackagesOfferNoLicense();
+    void uninstallWaitsForARunningInstaller();
+    void waitForScanHonoursItsTimeout();
 };
 
 // The cases tests/test_addon_packaging.py runs against the packager, here against the registry.
@@ -331,6 +364,151 @@ void tst_Addons::missingFolderIsNotCreated()
     QVERIFY(!QFileInfo::exists(missing)); // scanning has no side effects
     writeAddonFixture(missing, "late", "late-bike", "motorcycle");
     QTRY_COMPARE_WITH_TIMEOUT(registry.installedCount(), 1, 10000); // the metadata poll notices it
+}
+
+void tst_Addons::rejectsHardLinkedContent()
+{
+    // A hard link is another name for content that may live outside the package.
+    QTemporaryDir root;
+    const QString directory = writeAddonFixture(root.path(), "linked", "linked-bike", "motorcycle");
+    QVERIFY(AddonRegistry::readAddon(directory, kApp, nullptr).valid());
+    const QString outside = QDir(root.path()).filePath(QStringLiteral("outside.txt"));
+    QVERIFY(QFile::copy(QDir(directory).filePath(QStringLiteral("LICENSE.txt")), outside));
+    QVERIFY(QFile::remove(QDir(directory).filePath(QStringLiteral("LICENSE.txt"))));
+    std::error_code error;
+    std::filesystem::create_hard_link(outside.toStdWString(), QDir(directory).filePath(QStringLiteral("LICENSE.txt")).toStdWString(), error);
+    QVERIFY2(!error, error.message().c_str());
+    const InstalledAddon addon = AddonRegistry::readAddon(directory, kApp, nullptr);
+    QVERIFY(!addon.valid());
+    QVERIFY2(addon.error.contains(QStringLiteral("Hard-linked")), qPrintable(addon.error));
+}
+
+void tst_Addons::verifiedReadsRefuseReplacedFiles()
+{
+    QTemporaryDir root;
+    const QByteArray model = addonTestGlb();
+    const QString directory = writeAddonFixture(root.path(), "served", "served-bike", "motorcycle", model);
+    const InstalledAddon addon = AddonRegistry::readAddon(directory, kApp, nullptr);
+    QVERIFY2(addon.valid(), qPrintable(addon.error));
+    const AddonVehicle &vehicle = addon.vehicles.first();
+    QCOMPARE(vehicle.modelSha256, QString::fromLatin1(QCryptographicHash::hash(model, QCryptographicHash::Sha256).toHex()));
+    QCOMPARE(AddonRegistry::readVerified(vehicle.modelPath, vehicle.modelSha256).value_or(QByteArray()), model);
+    QVERIFY(!AddonRegistry::readVerified(vehicle.modelPath, vehicle.modelSha256, model.size() - 1)); // size limit
+    QVERIFY(!AddonRegistry::readVerified(vehicle.modelPath, QStringLiteral("not a digest")));
+    // Same size, other bytes (what swapping the file after validation would serve): refused.
+    QByteArray other = model;
+    other[other.size() - 1] = 'x';
+    writeAddonFile(directory, QStringLiteral("model.glb"), other);
+    QVERIFY(!AddonRegistry::readVerified(vehicle.modelPath, vehicle.modelSha256));
+}
+
+void tst_Addons::digestsFollowTheManifest()
+{
+    // An update with a same-size file whose times are kept (the POSIX installer writes every
+    // archive member with mtime 0) must be hashed again, not judged by the old digest.
+    QTemporaryDir root;
+    const QString directory = writeAddonFixture(root.path(), "same-size", "same-size-bike", "motorcycle");
+    DigestCache cache;
+    QVERIFY(AddonRegistry::readAddon(directory, kApp, &cache).valid());
+    const QString license = QDir(directory).filePath(QStringLiteral("LICENSE.txt"));
+    QFile file(license);
+    QVERIFY(file.open(QIODevice::ReadWrite));
+    const QDateTime modified = file.fileTime(QFileDevice::FileModificationTime);
+    const QByteArray original = file.readAll();
+    QByteArray changed = original;
+    changed[0] = changed[0] == 'X' ? 'Y' : 'X';
+    QVERIFY(file.seek(0));
+    QCOMPARE(file.write(changed), changed.size());
+    file.close();
+    QVERIFY(file.open(QIODevice::ReadWrite));
+    QVERIFY(file.setFileTime(modified, QFileDevice::FileModificationTime));
+    file.close();
+    // The new package's manifest lists the new digest: valid, although size and time are unchanged.
+    QFile manifest(QDir(directory).filePath(QStringLiteral("addon.json")));
+    QVERIFY(manifest.open(QIODevice::ReadOnly));
+    QJsonObject doc = QJsonDocument::fromJson(manifest.readAll()).object();
+    manifest.close();
+    doc.remove(QStringLiteral("files"));
+    writeAddonManifest(directory, doc);
+    const InstalledAddon updated = AddonRegistry::readAddon(directory, kApp, &cache);
+    QVERIFY2(updated.valid(), qPrintable(updated.error));
+}
+
+void tst_Addons::rejectedPackagesOfferNoLicense()
+{
+    QTemporaryDir root;
+    const QString directory = writeAddonFixture(root.path(), "no-license", "no-license-bike", "motorcycle");
+    QFile manifest(QDir(directory).filePath(QStringLiteral("addon.json")));
+    QVERIFY(manifest.open(QIODevice::ReadOnly));
+    QJsonObject doc = QJsonDocument::fromJson(manifest.readAll()).object();
+    manifest.close();
+    doc[QStringLiteral("licenseFile")] = QDir::toNativeSeparators(QDir::rootPath() + QStringLiteral("Windows/notepad.exe"));
+    QVERIFY(manifest.open(QIODevice::WriteOnly | QIODevice::Truncate));
+    manifest.write(QJsonDocument(doc).toJson());
+    manifest.close();
+    const InstalledAddon addon = AddonRegistry::readAddon(directory, kApp, nullptr);
+    QVERIFY(!addon.valid());
+    QVERIFY(addon.licenseFile.isEmpty()); // never a path outside the package to open
+    // Failing later (a vehicle problem) does not leave one either.
+    doc[QStringLiteral("licenseFile")] = QStringLiteral("LICENSE.txt");
+    doc.remove(QStringLiteral("files"));
+    QJsonArray vehicles = doc.value(QStringLiteral("vehicles")).toArray();
+    QJsonObject vehicle = vehicles.first().toObject();
+    vehicle[QStringLiteral("simulation")] = QStringLiteral("tractor");
+    vehicles[0] = vehicle;
+    doc[QStringLiteral("vehicles")] = vehicles;
+    writeAddonManifest(directory, doc);
+    QVERIFY(AddonRegistry::readAddon(directory, kApp, nullptr).licenseFile.isEmpty());
+}
+
+void tst_Addons::uninstallWaitsForARunningInstaller()
+{
+    QTemporaryDir root;
+    const QString directory = writeAddonFixture(root.path(), "busy", "busy-bike", "motorcycle");
+    AddonRegistry registry(root.path(), QStringLiteral("0.5.0"));
+    QVERIFY(registry.waitForScan());
+    QVERIFY(registry.vehicle("busy-bike"));
+    {
+        // What a running installer holds (scripts/package-addon.py).
+#ifdef Q_OS_WIN
+        const QString name = AddonRegistry::installMutexName(QStringLiteral("busy"));
+        const HANDLE installer = CreateMutexW(nullptr, FALSE, reinterpret_cast<LPCWSTR>(name.utf16()));
+        QVERIFY(installer);
+        const auto release = qScopeGuard([&] { CloseHandle(installer); });
+#else
+        const QString lock = QDir(root.path()).filePath(QStringLiteral(".lock-busy"));
+        QVERIFY(QDir().mkdir(lock));
+        writeAddonFile(lock, QStringLiteral("pid"), QByteArray::number(::getppid()) + '\n'); // a live process
+        const auto release = qScopeGuard([&] { QDir(lock).removeRecursively(); });
+#endif
+        QVERIFY(registry.uninstall(QStringLiteral("busy")).contains(QStringLiteral("installer")));
+        QVERIFY(QFileInfo::exists(directory));
+    }
+#ifndef Q_OS_WIN
+    // A lock whose process is gone (installer killed) is stale and replaced.
+    const QString lock = QDir(root.path()).filePath(QStringLiteral(".lock-busy"));
+    QVERIFY(QDir().mkdir(lock));
+    writeAddonFile(lock, QStringLiteral("pid"), QByteArray("999999999\n"));
+#endif
+    QVERIFY(registry.uninstall(QStringLiteral("busy")).isEmpty());
+    QVERIFY(!QFileInfo::exists(directory));
+    QVERIFY(!QFileInfo::exists(QDir(root.path()).filePath(QStringLiteral(".lock-busy")))); // released
+}
+
+void tst_Addons::waitForScanHonoursItsTimeout()
+{
+    QTemporaryDir root;
+    // Large enough that hashing takes clearly longer than the timeout below.
+    writeAddonFixture(root.path(), "slow", "slow-car", "manual-car", addonTestGlb(2, 0, 64 * 1024 * 1024));
+    AddonRegistry registry(root.path(), QStringLiteral("0.5.0"));
+    QElapsedTimer timer;
+    timer.start();
+    const bool finished = registry.waitForScan(1);
+    QVERIFY(timer.elapsed() < 1000); // returned at the deadline, not when hashing completed
+    if (!finished)
+        QVERIFY(registry.scanning());
+    QVERIFY(registry.waitForScan());
+    QCOMPARE(registry.installedCount(), 1);
 }
 
 QTEST_GUILESS_MAIN(tst_Addons)

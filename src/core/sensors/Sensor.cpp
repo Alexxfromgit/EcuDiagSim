@@ -272,6 +272,10 @@ SensorSet::SensorSet()
         return Sensor({QString::fromLatin1(id), QString::fromLatin1(name), {}, QStringLiteral("ECM"), 0.0, 1.0, 0.5,
             4.5, 5.0, false, QString::fromLatin1(shortName), QString::fromLatin1(label), false});
     };
+    // Gear position: a resistor ladder, -1 (R) .. 6 over 0.5..4.5 V, pull-up in the ECM. Open
+    // circuit (5 V) and short to ground (0 V) are outside the window: the gear is then unknown.
+    gearPos = Sensor({QStringLiteral("gear_position"), QStringLiteral("Gear position sensor"), {}, QStringLiteral("ECM"),
+        -1.0, 6.0, 0.5, 4.5, 5.0, false, QStringLiteral("Gear position"), QStringLiteral("GEAR"), false});
     stand = riderSwitch("side_stand", "Side stand switch", "Stand down", "STAND");
     clutchSwitch = riderSwitch("clutch_switch", "Clutch lever switch", "Clutch pulled", "CLUTCH");
     stopSwitch = riderSwitch("engine_stop", "Engine stop switch", "Engine stop", "STOP");
@@ -286,6 +290,8 @@ void SensorSet::update(const VehicleModel &vehicle, const DriverInputs &driver, 
     tps.update(vehicle.throttlePos() * 100.0, nowMs);
     ckp.update(vehicle.engineRpm(), nowMs);
     tft.update(vehicle.transTemp(), nowMs);
+    if (gearPos.config().fitted)
+        gearPos.update(vehicle.engagedGear(), nowMs);
     eop.update(vehicle.oilPressureBar(), nowMs);
     fls.update(vehicle.fuelLevel(), nowMs);
     if (sas.config().fitted) {
@@ -374,6 +380,7 @@ void SensorSet::fitKind(VehicleKind kind)
     };
     // Only an automatic gearbox has a fluid temperature sensor (in its control unit's loom).
     refit(tft, [&](Sensor::Config &c) { c.fitted = kind == VehicleKind::AutomaticCar; });
+    refit(gearPos, [&](Sensor::Config &c) { c.fitted = kind != VehicleKind::AutomaticCar; });
     refit(fls, [&](Sensor::Config &c) { c.physMax = p.tankL; });
     refit(ckp, [&](Sensor::Config &c) { c.physMax = p.ckpMaxRpm; });
     for (size_t i = 0; i < wss.size(); ++i)
@@ -415,7 +422,7 @@ QList<Sensor *> SensorSet::all()
         list << &maf << &o2;
     if (sas.config().fitted)
         list << &sas << &yaw;
-    list << &eop << &fls << &tft << &stand << &clutchSwitch << &stopSwitch << &tilt;
+    list << &eop << &fls << &tft << &gearPos << &stand << &clutchSwitch << &stopSwitch << &tilt;
     list.removeIf([](Sensor *s) { return !s->config().fitted; });
     return list;
 }

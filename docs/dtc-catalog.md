@@ -31,8 +31,9 @@ until the DTC is confirmed and the lamp is requested; before that it is only *pe
 | P0522 | Engine oil pressure sensor circuit low | sensor voltage < 0.2 V (open circuit, short to ground) for 2 s | 1 | OIL lamp (fail-safe), no MIL |
 | P0523 | Engine oil pressure sensor circuit high | sensor voltage > 4.8 V for 2 s | 1 | OIL lamp (fail-safe), no MIL |
 | P0524 | Engine oil pressure too low | < 0.4 bar with the engine running for more than 3 s, for 2 s | 1 | OIL lamp, no MIL |
+| P0914 | Gear shift position circuit (manual gearbox only) | gear position sensor voltage outside 0.2–4.8 V for 0.2 s | 1 | gear unknown: `CurrentGear` = 15 (invalid), never treated as neutral, MIL |
 | P2176 | Throttle actuator control system, idle position not learned | new throttle body, adaptation (routine 0x0201) not run, 0.2 s | 1 | limp: throttle ≤ 25 %, MIL |
-| U0101-87 | Lost communication with TCM | TCM_Status missing | 1 | no lamp |
+| U0101-87 | Lost communication with TCM | TCM_Status missing (automatic gearbox only) | 1 | no lamp |
 | U0121-87 | Lost communication with ABS | ABS_Status missing | 1 | no lamp |
 | U0140-87 | Lost communication with BCM | BCM_Status missing | 1 | no lamp |
 | U0415-82 | Invalid data from ABS: alive counter | counter of 0x0B0 unchanged for 10 frames | 1 | no lamp |

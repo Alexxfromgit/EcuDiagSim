@@ -12,6 +12,7 @@
 
 #include <atomic>
 #include <memory>
+#include <optional>
 
 namespace ecusim {
 
@@ -19,6 +20,7 @@ namespace ecusim {
 struct AddonLesson
 {
     QString path;          ///< absolute path of the lesson file
+    QString sha256;
     QString name, description, guide, level;
     QStringList topics, equipment, simulations;
     int steps = 0;
@@ -27,6 +29,7 @@ struct AddonLesson
 struct AddonVehicle
 {
     QString id, name, description, addonId, modelPath, revision;
+    QString modelSha256; ///< the model's digest from the verified inventory (see readVerified)
     VehicleKind simulation = VehicleKind::AutomaticCar;
     QStringList equipmentOptions, defaultEquipment;
     QList<AddonLesson> lessons;
@@ -36,15 +39,21 @@ struct AddonVehicle
 struct InstalledAddon
 {
     QString id, name, version, publisher, description, license, licenseFile, directory, error, revision;
+    QString licenseSha256;
     QList<AddonVehicle> vehicles;
     bool valid() const { return error.isEmpty(); }
 };
 
-/// SHA-256 of a file, remembered with the size and modification time it was computed for.
+/// SHA-256 of a file, remembered with the file metadata and the package manifest it was
+/// computed for. Any difference in size, modification, metadata change or creation time, or a
+/// new manifest (every installer update writes one), makes the file hashed again.
 struct FileDigest
 {
     qint64 size = -1;
     qint64 modifiedMs = 0;
+    qint64 changedMs = 0; ///< metadata change time (POSIX ctime: not settable by a program)
+    qint64 bornMs = 0;    ///< creation time, where the file system records it
+    QString revision;     ///< SHA-256 of the manifest that declared the file
     QString sha256;
 };
 using DigestCache = QHash<QString, FileDigest>;
@@ -67,8 +76,10 @@ constexpr int kMaxDescriptionLength = 2000;
 /// validation. Installers publish a finished directory by rename, never by incremental copying.
 ///
 /// Validation hashes every file, so it runs on a worker thread: the registry starts empty and
-/// emits changed() when the first scan completes. Digests are cached by path, size and
-/// modification time, so later rescans only hash files that changed. Changes are found by
+/// emits changed() when the first scan completes. Digests are cached by path, file metadata and
+/// manifest (FileDigest), so later rescans only hash files that changed. Content handed to
+/// another component at use time (such as a vehicle model or license) is read once more and
+/// checked against its inventory digest (readVerified). Changes are found by
 /// watching the root folder (installs, updates and removals rename entries in it) and by a
 /// two-second metadata poll (names, sizes, times; no hashing) for anything else.
 class AddonRegistry : public QObject
@@ -93,10 +104,25 @@ public:
     /// Requests a scan in the background; requests during a running scan are coalesced.
     void rescan();
     /// Runs any requested scan to completion, processing events. For tests and start-up
-    /// options that need the catalog. Returns false on timeout.
+    /// options that need the catalog. Never blocks longer than the timeout, even while the
+    /// worker thread is stuck in file I/O; returns false on timeout (the scan keeps running and
+    /// its result is applied when it finishes).
     bool waitForScan(int timeoutMs = 60000);
-    /// Removes a discovered package only within this registry's root. Returns a user-facing error.
+    /// Removes a discovered package only within this registry's root, holding the installers'
+    /// per-package lock (see InstallerLock in the .cpp), so an installer running at the same time
+    /// cannot publish the package again. Returns a user-facing error.
     QString uninstall(const QString &id);
+    /// Windows: the named mutexes of the install/remove handshake (see InstallerLock in the .cpp).
+    /// Setup holds the install mutex from its first step; the app holds the remove mutex while
+    /// it deletes the package. Each creates its own first and then looks for the other's.
+    static QString installMutexName(const QString &id) { return QStringLiteral("EcuDiagSimAddonInstall-") + id; }
+    static QString removeMutexName(const QString &id) { return QStringLiteral("EcuDiagSimAddonRemove-") + id; }
+
+    /// The bytes of a package file, or nothing unless they are at most maxBytes long and their
+    /// SHA-256 equals the digest recorded by validation. Reads and checks the same bytes it
+    /// returns, so a file replaced (or relinked) after validation is refused.
+    static std::optional<QByteArray> readVerified(const QString &path, const QString &sha256,
+        qint64 maxBytes = addonlimits::kMaxFileBytes);
 
     /// Validates one package directory. Thread-safe; uses and updates the digest cache.
     static InstalledAddon readAddon(const QString &directory, const QVersionNumber &appVersion,

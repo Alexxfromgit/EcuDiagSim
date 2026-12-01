@@ -156,6 +156,8 @@ struct SensorSet
     Sensor tps;                ///< throttle position (ECM); track A where the body has two
     Sensor ckp;                ///< crankshaft position / engine speed (ECM)
     Sensor tft;                ///< transmission fluid temperature (TCM)
+    /// Gearbox position sensor on a manual gearbox: -1 reverse, 0 neutral, 1..6 (ECM).
+    Sensor gearPos;
     Sensor eop;                ///< engine oil pressure (ECM)
     Sensor fls;                ///< fuel level sender, float potentiometer in the tank (ECM)
     // engine OBD pack (fitted only with Equipment::EngineObd)
@@ -176,8 +178,8 @@ struct SensorSet
     Sensor stopSwitch;         ///< engine stop switch: 1 = STOP (ECM)
     Sensor tilt;               ///< tip-over sensor: 1 = lying on its side (ECM)
     /// Adapts the sensor set to the simulation kind: ranges from VehicleParameters, no fluid
-    /// temperature sensor without an automatic gearbox, two wheels and rider switches on a
-    /// motorcycle.
+    /// temperature sensor without an automatic gearbox, a gear position sensor with a manual
+    /// one, two wheels and rider switches on a motorcycle.
     void fitKind(VehicleKind kind);
     void fitParameters(const VehicleParameters &parameters);
     bool riderControls() const { return stand.config().fitted; }
