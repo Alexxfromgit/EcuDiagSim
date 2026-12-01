@@ -235,6 +235,10 @@ void tst_App::builtinLessonsFollowTheProfile()
         parameters[QLatin1String(name)] = record;
     }
     smallTank[QStringLiteral("parameters")] = parameters;
+    // The lesson filter depends on the parameters only. Without the circuits each lesson check
+    // takes a fraction of the time under the sanitizers (vehicleDataSurvivesRebuilds covers the
+    // check on the full profile).
+    smallTank.remove(QStringLiteral("electrical"));
     writeProfileAddon(root.path(), QStringLiteral("small-tank"), QStringLiteral("small-tank-car"), smallTank);
     auto markersOnly = hondaProfile();
     markersOnly[QStringLiteral("parameters")] = QJsonObject();
@@ -264,9 +268,17 @@ void tst_App::builtinLessonsFollowTheProfile()
     app.runScenario(wheelLesson);
     QVERIFY(app.message().contains(QStringLiteral("Still checking")));
     QCOMPARE(app.scenarioState(), QStringLiteral("idle"));
+    // Review finding: --scenario 1 picked from the list while the check was pending. A number is
+    // resolved once the list is final, against the list the Lessons tab shows.
     listChanged.clear();
-    QVERIFY(app.waitForLessonCheck());
+    QVERIFY(app.runStartupScenario(QStringLiteral("1")));
+    QVERIFY(!app.lessonCheckPending());
     QVERIFY(!listChanged.isEmpty());
+    QCOMPARE(app.scenarioName(), app.scenarios().first().toMap().value(QStringLiteral("name")).toString());
+    QVERIFY(!app.runStartupScenario(QStringLiteral("999")));
+    QVERIFY(app.message().contains(QStringLiteral("No lesson number 999")));
+    app.stopScenario();
+
     QVERIFY(lessonPaths(app).contains(wheelLesson));
     QVERIFY(!lessonPaths(app).contains(fuelLesson));
     app.runScenario(fuelLesson);
@@ -274,17 +286,6 @@ void tst_App::builtinLessonsFollowTheProfile()
     QCOMPARE(app.scenarioState(), QStringLiteral("idle"));
     app.runScenario(wheelLesson);
     QCOMPARE(app.scenarioState(), QStringLiteral("running"));
-
-    // Review finding: --scenario 1 picked from the list while the check was pending. A number is
-    // resolved once the list is final, against the list the Lessons tab shows.
-    app.setVehicleId(QStringLiteral("markers-only-car"));
-    app.setVehicleId(QStringLiteral("small-tank-car"));
-    QVERIFY(app.lessonCheckPending());
-    QVERIFY(app.runStartupScenario(QStringLiteral("1")));
-    QVERIFY(!app.lessonCheckPending());
-    QCOMPARE(app.scenarioName(), app.scenarios().first().toMap().value(QStringLiteral("name")).toString());
-    QVERIFY(!app.runStartupScenario(QStringLiteral("999")));
-    QVERIFY(app.message().contains(QStringLiteral("No lesson number 999")));
 
     app.setVehicleId(QStringLiteral("sedan"));
     QVERIFY(!app.lessonCheckPending());
