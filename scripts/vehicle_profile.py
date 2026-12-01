@@ -52,7 +52,8 @@ def validate_profile(profile, simulation):
         if not condition:
             raise ValueError(message)
 
-    require(profile.get("profileVersion") in (1, 2) and type(profile.get("profileVersion")) is int
+    # Integral floats (2.0) are accepted, as Qt's JSON reader and the schema do.
+    require(type(profile.get("profileVersion")) in (int, float) and profile.get("profileVersion") in (1, 2)
             and profile.get("simulation") == simulation and text(profile.get("summary")),
             "Invalid profile version, simulation or summary")
     require(set(profile) <= {"profileVersion", "simulation", "summary", "sources", "parameters", "markers", "modelRotationDeg", "electrical"},
@@ -145,40 +146,77 @@ def validate_electrical(circuit, evidence):
     def bounded(v, low, high):
         return number(v) and low <= v <= high
 
+    def node_pair(v, extra=()):
+        allowed = {"positive", "negative", *extra}
+        return (isinstance(v, dict) and set(v) == allowed and isinstance(v["positive"], str) and v["positive"] in nodes
+                and isinstance(v["negative"], str) and v["negative"] in nodes and v["positive"] != v["negative"])
+
     identifier = re.compile(r"[a-z][a-z0-9_]{0,63}\Z")
-    require(isinstance(circuit, dict) and set(circuit) == {"nodes", "branches", "consumers", "primeMs", "evidence"},
+    require(isinstance(circuit, dict) and {"nodes", "branches", "consumers", "primeMs", "evidence"} <= set(circuit)
+            and set(circuit) <= {"nodes", "branches", "consumers", "primeMs", "evidence", "battery", "signals"},
             "Invalid circuit sections")
     require(bounded(circuit["primeMs"], 0, 10000) and int(circuit["primeMs"]) == circuit["primeMs"]
             and evidence(circuit["evidence"]), "Invalid circuit timing/evidence")
     nodes, branches, consumers = circuit["nodes"], circuit["branches"], circuit["consumers"]
     require(isinstance(nodes, dict) and 2 <= len(nodes) <= 48 and {"battery", "ground"} <= set(nodes)
             and all(identifier.fullmatch(k) and label(v) for k, v in nodes.items()), "Invalid circuit nodes")
+    if "battery" in circuit:
+        battery = circuit["battery"]
+        require(isinstance(battery, dict) and set(battery) == {"ohms", "capacityAh", "initialSoc", "evidence"}
+                and bounded(battery["ohms"], .001, 1) and bounded(battery["capacityAh"], 1, 300)
+                and bounded(battery["initialSoc"], .05, 1) and evidence(battery["evidence"]), "Invalid battery model")
+    if "signals" in circuit:
+        signals = circuit["signals"]
+        require(isinstance(signals, dict) and bool(signals) and set(signals) <= {"eld", "alt_l", "alt_f", "alt_c"}
+                and all(node_pair(v) for v in signals.values()), "Invalid circuit signals")
     require(isinstance(branches, list) and 1 <= len(branches) <= 96, "Invalid circuit branches")
     kinds = {}
     for b in branches:
         require(isinstance(b, dict) and {"id", "name", "from", "to", "kind", "ohms", "evidence"} <= set(b)
-                and set(b) <= {"id", "name", "from", "to", "kind", "ohms", "evidence", "control", "coil", "pullInA", "ratingA"},
+                and set(b) <= {"id", "name", "from", "to", "kind", "ohms", "volts", "evidence", "control", "coil", "pullInA",
+                               "ratingA", "normallyClosed", "lowVolts", "lowSense", "track", "maxA", "rectifier"},
                 "Invalid circuit branch fields")
         require(isinstance(b["id"], str) and identifier.fullmatch(b["id"]) and b["id"].startswith("el_")
                 and b["id"] not in kinds and label(b["name"])
                 and isinstance(b["from"], str) and b["from"] in nodes and isinstance(b["to"], str)
                 and b["to"] in nodes and b["from"] != b["to"]
-                and b["kind"] in ("wire", "switch", "fuse", "relay", "load")
+                and b["kind"] in ("wire", "switch", "fuse", "relay", "load", "source")
                 and bounded(b["ohms"], .001, 1e6) and evidence(b["evidence"]), "Invalid circuit branch")
-        require((b.get("control") in ("always", "ignition", "start", "park_neutral", "pump") if b["kind"] == "switch" else "control" not in b)
+        # A source may be gated by a coil (an alternator field input); a relay must be.
+        gated = "coil" in b or "pullInA" in b
+        low = "lowVolts" in b or "lowSense" in b
+        track = b.get("track")
+        controls = ("always", "ignition", "start", "park_neutral", "pump", "alternator", "parking", "low_beam", "high_beam")
+        require((b.get("control") in controls if b["kind"] in ("switch", "source") else "control" not in b)
                 and (bounded(b.get("ratingA"), .1, 500) if b["kind"] == "fuse" else "ratingA" not in b)
-                and (isinstance(b.get("coil"), str) and bounded(b.get("pullInA"), .001, 20) if b["kind"] == "relay"
-                     else "coil" not in b and "pullInA" not in b), "Invalid control or rating")
+                and (bounded(b.get("volts"), .1, 60) if b["kind"] == "source" else "volts" not in b)
+                and (isinstance(b.get("coil"), str) and bounded(b.get("pullInA"), .001, 20)
+                     if b["kind"] == "relay" or (b["kind"] == "source" and gated) else not gated)
+                and (isinstance(b.get("normallyClosed", False), bool) if b["kind"] == "relay" else "normallyClosed" not in b)
+                and ((bounded(b.get("lowVolts"), .1, 60) and node_pair(b.get("lowSense"), ("belowV",))
+                      and bounded(b["lowSense"]["belowV"], 0, 60)) if b["kind"] == "source" and low else not low)
+                and ("maxA" not in b or (b["kind"] == "source" and bounded(b["maxA"], .1, 2000)))
+                and ("rectifier" not in b or (b["kind"] == "source" and isinstance(b["rectifier"], bool)))
+                and ("track" not in b or (b["kind"] == "source" and isinstance(track, dict)
+                                          and set(track) == {"branch", "fullScaleA", "atZeroV", "atFullV"}
+                                          and isinstance(track["branch"], str) and bounded(track["fullScaleA"], .1, 1000)
+                                          and bounded(track["atZeroV"], 0, 60) and bounded(track["atFullV"], 0, 60))),
+                "Invalid control or rating")
         kinds[b["id"]] = b["kind"]
     for b in branches:
-        require(b["kind"] != "relay" or kinds.get(b["coil"]) == "load", "Unknown relay coil")
-    require(isinstance(consumers, dict) and bool(consumers) and set(consumers) <= {"ECM", "TCM", "starter", "fuel_pump"},
-            "Invalid circuit consumers")
-    for c in consumers.values():
+        # A relay coil may be a load (pickup current) or a source (follows its active state).
+        require("coil" not in b or kinds.get(b["coil"]) == "load"
+                or (b["kind"] == "relay" and kinds.get(b["coil"]) == "source"), "Unknown relay or source coil")
+        require("track" not in b or b["track"]["branch"] in kinds, "Unknown tracked branch")
+    require(isinstance(consumers, dict) and bool(consumers)
+            and set(consumers) <= {"ECM", "TCM", "starter", "fuel_pump", "alternator"}, "Invalid circuit consumers")
+    for name, c in consumers.items():
+        # The alternator binding observes a source's output; every other binding observes a load.
+        load_kind = "source" if name == "alternator" else "load"
         require(isinstance(c, dict) and set(c) == {"positive", "negative", "minimumV", "load", "minimumA"}
                 and isinstance(c["positive"], str) and c["positive"] in nodes
                 and isinstance(c["negative"], str) and c["negative"] in nodes and c["positive"] != c["negative"]
                 and bounded(c["minimumV"], 1, 16) and bounded(c["minimumA"], .001, 500)
-                and isinstance(c["load"], str) and kinds.get(c["load"]) == "load", "Invalid circuit consumer")
+                and isinstance(c["load"], str) and kinds.get(c["load"]) == load_kind, "Invalid circuit consumer")
         load = next(b for b in branches if b["id"] == c["load"])
         require(load["from"] == c["positive"] and load["to"] == c["negative"], "Consumer/load terminals differ")

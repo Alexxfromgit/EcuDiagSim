@@ -180,10 +180,24 @@ packager also supports schema-2 packages for the existing platform installers.
 
 
 Profile version 2 optionally adds `electrical` for automatic cars: 2–48 named nodes including
-`battery` and `ground`, 1–96 branches (`wire`, `switch`, `fuse`, `relay`, `load`), consumer bindings
-and pump `primeMs`. Branches require source evidence and bounded resistance. Relay coils refer
-to load branches. Consumers bind both terminals, a matching load branch and minimum voltage/current;
-unbound consumers retain the original training behavior. See the published schema and Honda
+`battery` and `ground`, 1–96 branches (`wire`, `switch`, `fuse`, `relay`, `load`, `source`), consumer
+bindings and pump `primeMs`. Branches require source evidence and bounded resistance. Relay coils refer
+to load branches. A `source` is a controlled EMF (`volts`) behind its `ohms`, positive at `from`; it
+needs a `control` and may be gated by a load `coil`/`pullInA` pair, and it is open while inactive.
+A source with `rectifier: true` conducts only forward (an alternator output); any source may cap its
+delivered current with `maxA`.
+A source may switch to `lowVolts` while a sensed `lowSense` voltage is below `belowV` (a regulator
+control input) or `track` another branch's current linearly (a sensor output). A relay coil may also
+be a source, following its active state; `normallyClosed` inverts a relay contact. Switch controls are
+`always`, `ignition`, `start`, `park_neutral`, `pump`, `alternator`, `parking`, `low_beam` and
+`high_beam`. An optional `battery` section (`ohms`, `capacityAh`, `initialSoc`) replaces the ideal
+battery with an EMF behind its internal resistance whose state of charge and polarization evolve
+with the circuit current; the result becomes the vehicle's battery voltage. Optional `signals`
+(`eld`, `alt_l`, `alt_f`, `alt_c`) name node pairs the engine controller reads as charging-system
+inputs, which enables its charge-lamp request and ELD codes P1297/P1298.
+Consumers (`ECM`, `TCM`, `starter`, `fuel_pump`, `alternator`) bind both terminals, a matching branch
+(a load, or the source for `alternator`) and minimum voltage/current; unbound consumers retain the
+original training behavior. See the published schema and Honda
 profile for the contract. Application/package validation additionally checks node references,
 unique branch IDs, relay/load references and consumer terminal consistency. These are local DC
 training circuits; profiles contain no executable control code or original ECU calibration.

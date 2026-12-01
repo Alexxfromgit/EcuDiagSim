@@ -1,0 +1,171 @@
+{
+  "name": "Accord CU2: charging circuit",
+  "description": "Check the alternator against the documented 13.9-15.1 V regulated output, then separate a missing IG (ACG fuse 7) supply from a broken B output cable by measuring at the alternator and at the battery. The alternator is a 14.5 V source derived from the documented output test; speed dependence, current limiting and PCM ALTC control are not modelled.",
+  "simulations": [
+    "automatic-car"
+  ],
+  "level": "Intermediate",
+  "topics": [
+    "Honda CU2",
+    "Electrical",
+    "Charging"
+  ],
+  "steps": [
+    {
+      "action": "ignition",
+      "value": "off"
+    },
+    {
+      "action": "wait",
+      "ms": 50
+    },
+    {
+      "action": "startEngine"
+    },
+    {
+      "action": "wait",
+      "ms": 4000
+    },
+    {
+      "action": "expect",
+      "signal": "EngineRunning",
+      "value": 1
+    },
+    {
+      "action": "headlamps",
+      "value": "low"
+    },
+    {
+      "action": "wait",
+      "ms": 2000
+    },
+    {
+      "action": "expect",
+      "voltage": "alt_b",
+      "reference": "engine_ground",
+      "op": ">",
+      "value": 13.9,
+      "note": "Printed 243: regulated output 13.9-15.1 V, measured with the headlights on."
+    },
+    {
+      "action": "expect",
+      "voltage": "alt_b",
+      "reference": "engine_ground",
+      "op": "<",
+      "value": 15.1
+    },
+    {
+      "action": "headlamps",
+      "value": "off"
+    },
+    {
+      "action": "wait",
+      "ms": 2000
+    },
+    {
+      "action": "expect",
+      "voltage": "battery",
+      "reference": "ground",
+      "op": ">",
+      "value": 13.9
+    },
+    {
+      "action": "inject",
+      "target": "el_acg_f7",
+      "fault": "open"
+    },
+    {
+      "action": "wait",
+      "ms": 3000
+    },
+    {
+      "action": "expect",
+      "voltage": "battery",
+      "reference": "ground",
+      "op": "<",
+      "value": 13.0,
+      "note": "Without charging the engine runs on the battery and its voltage falls."
+    },
+    {
+      "action": "expect",
+      "voltage": "ig1",
+      "reference": "ground",
+      "op": ">",
+      "value": 11
+    },
+    {
+      "action": "expect",
+      "voltage": "acg",
+      "reference": "ground",
+      "op": "<",
+      "value": 0.1,
+      "note": "No IG supply at alternator pin 1: check cabin fuse 7."
+    },
+    {
+      "action": "expect",
+      "voltage": "alt_b",
+      "reference": "engine_ground",
+      "op": "<",
+      "value": 13.0,
+      "note": "No output at the B terminal either: the regulator is not woken."
+    },
+    {
+      "action": "clearFault",
+      "target": "el_acg_f7"
+    },
+    {
+      "action": "wait",
+      "ms": 3000
+    },
+    {
+      "action": "expect",
+      "voltage": "battery",
+      "reference": "ground",
+      "op": ">",
+      "value": 13.9
+    },
+    {
+      "action": "inject",
+      "target": "el_alt_b_cable",
+      "fault": "open"
+    },
+    {
+      "action": "wait",
+      "ms": 3000
+    },
+    {
+      "action": "expect",
+      "voltage": "battery",
+      "reference": "ground",
+      "op": "<",
+      "value": 13.0
+    },
+    {
+      "action": "expect",
+      "voltage": "alt_b",
+      "reference": "engine_ground",
+      "op": ">",
+      "value": 13.9,
+      "note": "Output is present at the B terminal but does not reach the battery: check the B cable and No.1 100 A path."
+    },
+    {
+      "action": "clearFault",
+      "target": "el_alt_b_cable"
+    },
+    {
+      "action": "wait",
+      "ms": 3000
+    },
+    {
+      "action": "expect",
+      "voltage": "battery",
+      "reference": "ground",
+      "op": ">",
+      "value": 13.9
+    },
+    {
+      "action": "ignition",
+      "value": "off"
+    }
+  ]
+}

@@ -1,6 +1,6 @@
 {
   "name": "Accord CU2: pump short and fuse replacement",
-  "description": "Diagnose a short downstream of the inertia cutoff and replace cabin fuse 9 after repairing the root cause. Fuse clearing is an estimated instantaneous model, not a Honda time/current curve.",
+  "description": "Diagnose a short on the inertia-switch output and replace cabin fuse 9 after repairing the root cause. Fuse 9 also feeds PCM C10 IG1, so the PCM goes offline with the pump. Fuse clearing is an estimated instantaneous model, not a Honda time/current curve.",
   "simulations": [
     "automatic-car"
   ],
@@ -60,7 +60,8 @@
     {
       "action": "expect",
       "ecuOnline": "ECM",
-      "value": true
+      "value": false,
+      "note": "Fuse 9 also supplies PCM C10 IG1: a pump-circuit short removes PCM wake."
     },
     {
       "action": "clearFault",
@@ -84,7 +85,12 @@
     },
     {
       "action": "wait",
-      "ms": 20
+      "ms": 500
+    },
+    {
+      "action": "expect",
+      "ecuOnline": "ECM",
+      "value": true
     },
     {
       "action": "expect",

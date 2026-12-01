@@ -21,6 +21,14 @@ Simulation::Simulation(const VehicleConfig &config)
     m_sensors.fitParameters(m_config.parameters());
     if (m_config.manual())
         m_driver.selector = Selector::N; // the selector mirrors the manual gear: neutral
+    if (m_electrical.internalBattery())
+        m_battery.emplace(m_electrical.batteryCapacityAh(), m_electrical.batteryInitialSoc());
+    // Controllers decide at construction which inputs they monitor.
+    const auto wired = m_electrical.definition().value(QStringLiteral("signals")).toObject();
+    m_vehicle.chargingSignals.eldWired = wired.contains(QStringLiteral("eld"));
+    m_vehicle.chargingSignals.altLWired = wired.contains(QStringLiteral("alt_l"));
+    m_vehicle.chargingSignals.altFWired = wired.contains(QStringLiteral("alt_f"));
+    m_vehicle.chargingSignals.altCWired = wired.contains(QStringLiteral("alt_c"));
     m_ctx = std::make_unique<SimContext>(SimContext{m_bus, m_dbc, m_vehicle, m_driver, m_sensors, m_config});
     m_abs = std::make_unique<AbsEcu>(*m_ctx);
     m_ecm = std::make_unique<Ecm>(*m_ctx);
@@ -130,12 +138,28 @@ void Simulation::updateElectrical()
     // A loss of the common PCM supply disables both existing logical training controllers.
     const bool pump = ignition && (nowMs() < m_primeUntilMs || m_vehicle.engineRpm() > 50.0)
         && !m_ecm->powerFault() && m_ecm->fuelPumpPermitted() && m_vehicle.runAllowed;
-    m_electrical.step(nowMs(), m_vehicle.batteryVoltage(), {{"ignition", ignition},
-        {"start", m_driver.ignition == Ignition::Start && !m_vehicle.engineRunning()},
-        {"park_neutral", m_driver.selector == Selector::P || m_driver.selector == Selector::N}, {"pump", pump}});
+    // With a battery model the circuit sees its EMF and returns the terminal voltage under load;
+    // otherwise the plant's generic voltage is an ideal reference.
+    const double source = m_battery ? m_battery->emf() : m_vehicle.batteryVoltage();
+    const bool lowBeam = m_driver.headlamps >= 2;
+    m_electrical.step(nowMs(), source, {{"ignition", ignition},
+        {"start", m_driver.ignition == Ignition::Start}, // ST stays live while the key is held
+        {"park_neutral", m_driver.selector == Selector::P || m_driver.selector == Selector::N}, {"pump", pump},
+        {"alternator", m_vehicle.engineRunning() && !m_vehicle.alternatorFailed},
+        {"parking", m_driver.headlamps >= 1}, {"low_beam", lowBeam}, {"high_beam", lowBeam && m_driver.highBeam}});
+    if (m_battery) {
+        m_battery->step(static_cast<double>(kStepUs) / 1e6, m_electrical.batteryCurrentA().value_or(0.0));
+        m_vehicle.circuitBatteryVoltage = m_electrical.batteryTerminalV().value_or(m_battery->emf());
+    }
+    auto &inputs = m_vehicle.chargingSignals;
+    inputs.eld = m_electrical.signal(QStringLiteral("eld"));
+    inputs.altL = m_electrical.signal(QStringLiteral("alt_l"));
+    inputs.altF = m_electrical.signal(QStringLiteral("alt_f"));
+    inputs.altC = m_electrical.signal(QStringLiteral("alt_c"));
     for (Ecu *e : ecus()) e->setCircuitSupply(m_electrical.supplied(e->identity().name));
     m_vehicle.starterSupplyAvailable = m_electrical.supplied(QStringLiteral("starter"));
     m_vehicle.fuelPumpAvailable = m_electrical.supplied(QStringLiteral("fuel_pump"));
+    m_vehicle.alternatorOutputAvailable = m_electrical.supplied(QStringLiteral("alternator"));
 }
 
 void Simulation::run(int milliseconds)
@@ -315,7 +339,10 @@ bool Simulation::injectFault(const QString &targetId, const Fault &fault)
         return false;
     if (fault.type == FaultType::Resistance && fault.hasP1
         && (!std::isfinite(fault.p1) || fault.p1 < 0 || fault.p1 > 1e6)) return false;
+    // Replacing a fault on a branch must not silently replace a fuse it has already blown.
+    const bool blown = m_electrical.blownFuses().contains(targetId);
     clearFault(targetId);
+    if (blown) m_electrical.setBlown(targetId);
     applyFault(targetId, fault);
     m_activeFaults.append({targetId, fault});
     return true;

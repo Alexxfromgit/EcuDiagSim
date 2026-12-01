@@ -185,6 +185,9 @@ void tst_VehicleWorkspace::diagramAndLifecycle()
     negative->setProperty("currentIndex", probeIndex(QStringLiteral("g603")));
     app.setIgnition(1); app.step(100);
     QTRY_VERIFY(meter->property("text").toString().endsWith(QStringLiteral(" V")));
+    auto *battery = faults->findChild<QObject *>(QStringLiteral("electricalBatteryState"));
+    QVERIFY(battery);
+    QTRY_VERIFY(battery->property("text").toString().contains(QStringLiteral("% charged  ·  discharging")));
     QVERIFY(app.injectFault(QStringLiteral("el_g603"), QStringLiteral("resistance"), QStringLiteral("2"), {}));
     app.step(100);
     QCOMPARE(positive->property("currentValue").toString(), QStringLiteral("pump_pin2"));

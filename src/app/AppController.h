@@ -40,6 +40,7 @@ class AppController : public QObject
     Q_PROPERTY(QVariantList electricalNodes READ electricalNodes NOTIFY vehicleChanged)
     // Small per-frame view of the circuit, for panels that do not need every branch.
     Q_PROPERTY(bool electricalFitted READ electricalFitted NOTIFY frameUpdated)
+    Q_PROPERTY(QVariantMap electricalBattery READ electricalBattery NOTIFY frameUpdated)
 
     // --- settings (saved between runs) ---
     Q_PROPERTY(bool startOnLaunch READ startOnLaunch WRITE setStartOnLaunch NOTIFY settingsChanged)
@@ -133,9 +134,10 @@ class AppController : public QObject
     Q_PROPERTY(UpdateService *updates READ updates CONSTANT)
 
 public:
-    QVariantMap electrical() const { return m_sim->electrical().snapshot(); }
+    QVariantMap electrical() const;
     QVariantList electricalNodes() const { return electrical().value(QStringLiteral("nodes")).toList(); }
     bool electricalFitted() const;
+    QVariantMap electricalBattery() const;
     /// One circuit branch as in electrical().branches, or undefined for an unknown ID. Typed QVariant
     /// on purpose: Qt 6.8's QML compiler crashes reading a property of a returned QVariantMap.
     Q_INVOKABLE QVariant electricalBranch(const QString &id) const;
