@@ -44,10 +44,12 @@ public:
     /// Runs a lesson on a simulation of its own: `config` plus the equipment the lesson lists, as
     /// the app runs it. True when it passes. Lessons written for the generic vehicles are checked
     /// this way before they are offered for a vehicle profile with other physics.
-    static bool passesOn(const VehicleConfig &config, const QByteArray &json);
+    /// Setting `cancel` abandons the run at the next step and counts it as not passing.
+    static bool passesOn(const VehicleConfig &config, const QByteArray &json,
+        const std::atomic_bool *cancel = nullptr);
     static constexpr int kMaxLessonMs = 300'000; ///< simulated time after which a lesson counts as stuck
-    /// passesOn() for each lesson (path, JSON), one after another on the thread pool. The result
-    /// lists the paths that pass; setting `cancel` stops the check before the next lesson.
+    /// passesOn() for each lesson (path, JSON), side by side on the thread pool. The result lists
+    /// the paths that pass, in the given order; setting `cancel` abandons the lessons still running.
     static QFuture<QStringList> passingLessons(const VehicleConfig &config,
         QList<std::pair<QString, QByteArray>> lessons, std::shared_ptr<const std::atomic_bool> cancel);
 
