@@ -4,7 +4,7 @@
 #include "ecu/Ecus.h"
 
 #include <QFile>
-#include <QtConcurrent/QtConcurrentTask>
+#include <QtConcurrent/QtConcurrent>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QStringList>
