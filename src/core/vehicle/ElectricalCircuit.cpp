@@ -23,7 +23,8 @@ bool keys(const QJsonObject &o, const QSet<QString> &allowed)
 }
 bool label(const QJsonValue &v)
 {
-    if (!v.isString() || v.toString().trimmed().isEmpty() || v.toString().size() > 200) return false;
+    // Characters (code points), as the packager and the schema count them, not UTF-16 units.
+    if (!v.isString() || v.toString().trimmed().isEmpty() || QStringView(v.toString()).toUcs4().size() > 200) return false;
     for (auto c : v.toString()) if (c.unicode() < 32) return false;
     return true;
 }

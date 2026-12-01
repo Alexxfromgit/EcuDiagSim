@@ -54,6 +54,41 @@ struct Rig
         return lines;
     }
 };
+
+QJsonObject hondaProfile()
+{
+    QFile file(QStringLiteral(ECUSIM_SOURCE_DIR "/addons/honda-accord-cu2/profile.json"));
+    if (!file.open(QIODevice::ReadOnly))
+        qFatal("Cannot read the Honda profile fixture");
+    return QJsonDocument::fromJson(file.readAll()).object();
+}
+
+/// A schema-2 automatic car add-on that ships the given vehicle profile.
+void writeProfileAddon(const QString &root, const QString &id, const QString &vehicleId, const QJsonObject &profile)
+{
+    const auto directory = writeAddonFixture(root, id, vehicleId, QStringLiteral("automatic-car"));
+    writeAddonFile(directory, QStringLiteral("profile.json"), QJsonDocument(profile).toJson());
+    QFile input(QDir(directory).filePath(QStringLiteral("addon.json")));
+    if (!input.open(QIODevice::ReadOnly))
+        qFatal("Cannot read the add-on fixture");
+    auto manifest = QJsonDocument::fromJson(input.readAll()).object();
+    input.close();
+    manifest[QStringLiteral("schemaVersion")] = 2;
+    auto vehicles = manifest.value(QStringLiteral("vehicles")).toArray();
+    auto vehicle = vehicles.at(0).toObject();
+    vehicle[QStringLiteral("profile")] = QStringLiteral("profile.json");
+    vehicles[0] = vehicle;
+    manifest[QStringLiteral("vehicles")] = vehicles;
+    writeAddonManifest(directory, manifest);
+}
+
+QStringList lessonPaths(const AppController &app)
+{
+    QStringList paths;
+    for (const QVariant &v : app.scenarios())
+        paths << v.toMap().value(QStringLiteral("path")).toString();
+    return paths;
+}
 } // namespace
 
 class tst_App : public QObject
@@ -64,6 +99,7 @@ private slots:
     void initTestCase();
     void opensPaused();
     void vehicleDataSurvivesRebuilds();
+    void builtinLessonsFollowTheProfile();
     void vehicleSelectionAndPersistence();
     void savedVehicleIsRestoredAfterTheScan();
     void unknownStartupVehicleUsesTheSedan();
@@ -119,21 +155,7 @@ void tst_App::vehicleDataSurvivesRebuilds()
         QSettings().setValue(QLatin1String(AppController::kVehicleKey), QStringLiteral("sedan"));
     });
     qputenv("ECUSIM_ADDONS_DIR", root.path().toUtf8());
-    const auto directory = writeAddonFixture(root.path(), "profile-test", "profile-car", "automatic-car");
-    QFile source(QStringLiteral(ECUSIM_SOURCE_DIR "/addons/honda-accord-cu2/profile.json"));
-    QVERIFY(source.open(QIODevice::ReadOnly));
-    writeAddonFile(directory, QStringLiteral("profile.json"), source.readAll());
-    QFile input(QDir(directory).filePath(QStringLiteral("addon.json")));
-    QVERIFY(input.open(QIODevice::ReadOnly));
-    auto manifest = QJsonDocument::fromJson(input.readAll()).object();
-    input.close();
-    manifest[QStringLiteral("schemaVersion")] = 2;
-    auto vehicles = manifest.value(QStringLiteral("vehicles")).toArray();
-    auto vehicle = vehicles.at(0).toObject();
-    vehicle[QStringLiteral("profile")] = QStringLiteral("profile.json");
-    vehicles[0] = vehicle;
-    manifest[QStringLiteral("vehicles")] = vehicles;
-    writeAddonManifest(directory, manifest);
+    writeProfileAddon(root.path(), QStringLiteral("profile-test"), QStringLiteral("profile-car"), hondaProfile());
     AppController app;
     QVERIFY(app.waitForAddons());
     app.setVehicleId(QStringLiteral("profile-car"));
@@ -143,6 +165,10 @@ void tst_App::vehicleDataSurvivesRebuilds()
         QCOMPARE(app.sim().sensors().fls.config().physMax, 65.0);
         QCOMPARE(app.vehicle().value(QStringLiteral("lengthM")).toDouble(), 4.725);
         QVERIFY(!app.vehicleProfile().isEmpty());
+        // The 3D view receives the same document as JSON, separately from the per-refresh state.
+        const auto json = QJsonDocument::fromJson(app.vehicleProfileJson().toUtf8()).object();
+        QCOMPARE(json.value(QStringLiteral("parameters")).toObject().value(QStringLiteral("tankL")).toObject()
+                     .value(QStringLiteral("value")).toDouble(), 65.0);
     };
     check();
     QVERIFY(app.electrical().value(QStringLiteral("fitted")).toBool());
@@ -173,11 +199,80 @@ void tst_App::vehicleDataSurvivesRebuilds()
     check();
     app.setEquipment({QStringLiteral("srs")});
     check();
+    QVERIFY(app.waitForLessonCheck());
+    QVERIFY(!app.scenarios().isEmpty());
     app.runScenario(app.scenarios().first().toMap().value(QStringLiteral("path")).toString());
+    QCOMPARE(app.scenarioState(), QStringLiteral("running"));
     check();
+    // The ABS is coded for the profile's tyres, and the scan tool suggests that coding.
+    QCOMPARE(app.sim().abs().circumferenceMm(), 2101);
+    app.scanner()->setTarget(2);
+    QCOMPARE(app.scanner()->codings().value(0).toMap().value(QStringLiteral("example")).toString(), QStringLiteral("00 08 35"));
     app.setVehicleId(QStringLiteral("sedan"));
     QCOMPARE(app.sim().vehicle().tankLitres(), 55.0);
     QVERIFY(app.vehicleProfile().isEmpty());
+    QVERIFY(app.vehicleProfileJson().isEmpty());
+}
+
+// Review finding: the built-in lessons assume the generic vehicles. A profile with a 30 l tank and
+// 20 l of fuel starts fine, yet lesson 18 expects more than 35 l: it must not be offered.
+void tst_App::builtinLessonsFollowTheProfile()
+{
+    QTemporaryDir root;
+    const auto previous = qgetenv("ECUSIM_ADDONS_DIR");
+    const auto restore = qScopeGuard([&] {
+        qputenv("ECUSIM_ADDONS_DIR", previous);
+        QSettings().setValue(QLatin1String(AppController::kVehicleKey), QStringLiteral("sedan"));
+    });
+    qputenv("ECUSIM_ADDONS_DIR", root.path().toUtf8());
+    auto smallTank = hondaProfile();
+    auto parameters = smallTank.value(QStringLiteral("parameters")).toObject();
+    const auto evidence = parameters.value(QStringLiteral("tankL")).toObject();
+    for (const auto &[name, value] : {std::pair{"tankL", 30.0}, std::pair{"startFuelL", 20.0}}) {
+        auto record = evidence;
+        record[QStringLiteral("value")] = value;
+        parameters[QLatin1String(name)] = record;
+    }
+    smallTank[QStringLiteral("parameters")] = parameters;
+    writeProfileAddon(root.path(), QStringLiteral("small-tank"), QStringLiteral("small-tank-car"), smallTank);
+    auto markersOnly = hondaProfile();
+    markersOnly[QStringLiteral("parameters")] = QJsonObject();
+    writeProfileAddon(root.path(), QStringLiteral("markers-only"), QStringLiteral("markers-only-car"), markersOnly);
+
+    const QString wheelLesson = QStringLiteral(":/ecusim/scenarios/01_wheel_speed_sensor.json");
+    const QString fuelLesson = QStringLiteral(":/ecusim/scenarios/18_fuel_sender_open.json");
+    AppController app;
+    QVERIFY(app.waitForAddons());
+    const QStringList generic = lessonPaths(app);
+    QVERIFY(generic.contains(fuelLesson));
+
+    // Markers only: the generic physics, so every lesson is offered at once.
+    app.setVehicleId(QStringLiteral("markers-only-car"));
+    QVERIFY(!app.lessonCheckPending());
+    QCOMPARE(lessonPaths(app), generic);
+
+    // Changed physics: no built-in lesson until it is known to pass on this profile.
+    QSignalSpy listChanged(&app, &AppController::scenariosChanged);
+    app.setVehicleId(QStringLiteral("small-tank-car"));
+    QVERIFY(app.lessonCheckPending());
+    QVERIFY(!lessonPaths(app).contains(wheelLesson));
+    app.runScenario(wheelLesson);
+    QVERIFY(app.message().contains(QStringLiteral("Still checking")));
+    QCOMPARE(app.scenarioState(), QStringLiteral("idle"));
+    listChanged.clear();
+    QVERIFY(app.waitForLessonCheck());
+    QVERIFY(!listChanged.isEmpty());
+    QVERIFY(lessonPaths(app).contains(wheelLesson));
+    QVERIFY(!lessonPaths(app).contains(fuelLesson));
+    app.runScenario(fuelLesson);
+    QVERIFY(app.message().contains(QStringLiteral("written for the generic vehicle")));
+    QCOMPARE(app.scenarioState(), QStringLiteral("idle"));
+    app.runScenario(wheelLesson);
+    QCOMPARE(app.scenarioState(), QStringLiteral("running"));
+
+    app.setVehicleId(QStringLiteral("sedan"));
+    QVERIFY(!app.lessonCheckPending());
+    QCOMPARE(lessonPaths(app), generic);
 }
 
 void tst_App::vehicleSelectionAndPersistence()

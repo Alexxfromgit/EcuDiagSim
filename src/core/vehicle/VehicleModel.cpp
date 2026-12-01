@@ -48,10 +48,7 @@ double VehicleModel::speedKphFor(double rpm, int gear) const
 
 double VehicleModel::expectedAirGps(double rpm, double throttle01) const
 {
-    // Four-stroke: one displacement every two revolutions, air at 1.2 g/l, 85 % filling; the
-    // throttle plate sets the manifold pressure (the closed plate still lets idle air through).
-    const double manifold = 0.16 + 0.84 * std::clamp(throttle01, 0.0, 1.0);
-    return rpm / 120.0 * m_params->displacementL * 1.2 * 0.85 * manifold;
+    return engineAirGps(*m_params, rpm, throttle01);
 }
 
 double VehicleModel::o2SensorVolts() const
@@ -184,7 +181,7 @@ void VehicleModel::step(double dt, const DriverInputs &driver)
             const double stallRpm = p.idleRpm + m_throttle * 1700.0;
             target = std::max(coupledRpm, stallRpm);
         }
-        m_rpm = approach(m_rpm, std::min(target, p.redlineRpm + 200.0), dt, 0.25);
+        m_rpm = approach(m_rpm, std::min(target, p.redlineRpm + kRevLimiterOvershootRpm), dt, 0.25);
 
         const double effThrottle = m_rpm > p.redlineRpm ? 0.0 : m_throttle; // rev limiter
         m_torque = effThrottle * maxTorque(m_rpm);

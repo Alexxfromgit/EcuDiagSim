@@ -18,14 +18,21 @@ static void initializeProfileResources()
 
 namespace ecusim {
 namespace {
-bool text(const QJsonValue &v, int maximum = 2000)
+bool text(const QJsonValue &v, qsizetype maximum = 2000)
 {
-    if (!v.isString() || v.toString().trimmed().isEmpty() || v.toString().size() > maximum)
+    const QString s = v.toString();
+    if (!v.isString() || s.trimmed().isEmpty())
         return false;
-    for (QChar c : v.toString())
-        if (c.unicode() < 32 && c != QLatin1Char('\n'))
+    // Count Unicode characters (code points), as the packager and the JSON schema do; a QString
+    // stores characters outside the BMP as two UTF-16 units.
+    qsizetype characters = 0;
+    for (qsizetype i = 0; i < s.size(); ++i) {
+        if (s.at(i).unicode() < 32 && s.at(i) != QLatin1Char('\n'))
             return false;
-    return true;
+        if (!(s.at(i).isLowSurrogate() && i > 0 && s.at(i - 1).isHighSurrogate()))
+            ++characters;
+    }
+    return characters <= maximum;
 }
 
 bool evidence(const QJsonObject &record, const QJsonObject &sources)
@@ -115,9 +122,15 @@ std::shared_ptr<const VehicleProfile> VehicleProfile::parse(const QJsonObject &j
         }
     }
     const auto &p = result->parameters;
+    // The engine runs up to the rev limiter's overshoot, which the crank sensor must still measure.
+    // Idle stays below the inherited idle-hold speed (and so below the overrun fuel cut-off);
+    // otherwise a closed throttle at idle would brake the engine and cut its fuel.
     if (p.startFuelL > p.tankL || p.lowFuelL >= p.tankL || p.idleRpm >= p.redlineRpm
-        || p.peakTorqueRpm >= p.redlineRpm || p.ckpMaxRpm < p.redlineRpm)
+        || p.peakTorqueRpm >= p.redlineRpm || p.ckpMaxRpm < p.redlineRpm + kRevLimiterOvershootRpm
+        || p.idleRpm >= p.idleHoldRpm || p.idleHoldRpm >= p.fuelCutRpm)
         return fail(QStringLiteral("Inconsistent fuel or engine parameter limits."));
+    if (maxEngineAirGps(p) > kMaxProfileAirGps)
+        return fail(QStringLiteral("Displacement and redline exceed the air flow the MAF sensor can report."));
     if (json.contains(QStringLiteral("modelRotationDeg"))) {
         const auto rotation = json.value(QStringLiteral("modelRotationDeg")).toObject();
         const auto value = rotation.value(QStringLiteral("value"));
@@ -143,6 +156,12 @@ std::shared_ptr<const VehicleProfile> VehicleProfile::parse(const QJsonObject &j
             return fail(QStringLiteral("Electrical circuits require profile version 2 and an automatic car."));
         if (!ElectricalCircuit::validate(json.value("electrical").toObject(),
                 [&](const QJsonObject &record) { return evidence(record, sources); }, error)) return {};
+        // A wired air flow meter replaces the generic, engine-sized one: its characteristic must
+        // reach the engine's maximum air flow, or a healthy meter saturates and reads as faulty.
+        const auto maf = json.value("electrical").toObject().value("sensors").toObject().value("maf").toObject()
+                             .value("curve").toArray();
+        if (!maf.isEmpty() && maf.last().toArray().at(0).toDouble() < maxEngineAirGps(p))
+            return fail(QStringLiteral("The wired MAF characteristic ends below the engine's maximum air flow."));
     }
     return result;
 }
