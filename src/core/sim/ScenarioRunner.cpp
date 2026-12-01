@@ -3,6 +3,7 @@
 #include "sim/Simulation.h"
 
 #include <QFile>
+#include <QtConcurrent/QtConcurrentRun>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QStringList>
@@ -37,6 +38,33 @@ QStringList ScenarioRunner::lessonSimulations(const QJsonObject &lesson)
     for (const QJsonValue &v : value.toArray())
         kinds.append(v.toString());
     return kinds;
+}
+
+bool ScenarioRunner::passesOn(const VehicleConfig &config, const QByteArray &json)
+{
+    const QJsonObject lesson = QJsonDocument::fromJson(json).object();
+    Simulation sim(config.united(VehicleConfig::fromJson(lesson.value(QLatin1String("equipment")).toArray())));
+    if (!sim.scenario().loadJson(json))
+        return false;
+    sim.scenario().start();
+    sim.runUntil([&sim] { return sim.scenario().finished(); }, kMaxLessonMs);
+    return sim.scenario().state() == State::Passed;
+}
+
+QFuture<QStringList> ScenarioRunner::passingLessons(const VehicleConfig &config,
+    QList<std::pair<QString, QByteArray>> lessons, std::shared_ptr<const std::atomic_bool> cancel)
+{
+    // Each lesson builds its own Simulation from copies: nothing is shared with the caller's.
+    return QtConcurrent::run([config, lessons = std::move(lessons), cancel = std::move(cancel)] {
+        QStringList passed;
+        for (const auto &[path, json] : lessons) {
+            if (cancel && cancel->load())
+                break;
+            if (passesOn(config, json))
+                passed.append(path);
+        }
+        return passed;
+    });
 }
 
 bool ScenarioRunner::loadJson(const QByteArray &json, QString *error)
