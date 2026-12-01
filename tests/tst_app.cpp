@@ -1,6 +1,7 @@
 // View models behind the QML UI, driven headless: AppController, ScannerViewModel, TraceModel.
 #include "AppController.h"
 #include "AddonTestUtil.h"
+#include "TestUtil.h"
 #include <QScopeGuard>
 #include "WindowGeometry.h"
 
@@ -1357,5 +1358,5 @@ void tst_App::updatesInADevelopmentBuild()
         QStringLiteral("https://github.com/Alexxfromgit/EcuDiagSim/releases/tag/v" ECUSIM_VERSION));
 }
 
-QTEST_GUILESS_MAIN(tst_App)
+ECUSIM_TEST_SHARDED_MAIN(tst_App)
 #include "tst_app.moc"
