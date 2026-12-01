@@ -7,6 +7,9 @@ import re
 RULES = json.loads((Path(__file__).resolve().parents[1] /
                    "resources/vehicle-profiles/parameter-rules.json").read_text(encoding="utf-8"))
 IDENTIFIER = re.compile(r"[a-z0-9][a-z0-9_-]{0,63}\Z")
+# Shared with src/core/vehicle/VehicleParameters.h (kRevLimiterOvershootRpm, kMaxProfileAirGps).
+REV_LIMITER_OVERSHOOT_RPM = 200
+MAX_PROFILE_AIR_GPS = 500
 
 
 def text(value):
@@ -58,17 +61,27 @@ def validate_profile(profile, simulation):
             require(key in RULES and number(value) and RULES[key][0] <= value <= RULES[key][1],
                     f"Unknown or out-of-range parameter: {key}")
         values[key] = value
-    defaults = {"tankL": 15 if simulation == "motorcycle" else 55,
-                "startFuelL": 12 if simulation == "motorcycle" else 40,
-                "lowFuelL": 3 if simulation == "motorcycle" else 7,
-                "idleRpm": 1300 if simulation == "motorcycle" else 800,
-                "redlineRpm": 12000 if simulation == "motorcycle" else 6200,
-                "peakTorqueRpm": 8500 if simulation == "motorcycle" else 3800,
-                "ckpMaxRpm": 15000 if simulation == "motorcycle" else 8000}
+    # The simulation's defaults (src/core/vehicle/VehicleParameters.h). idleHoldRpm and fuelCutRpm
+    # are not profile parameters; a profile inherits them.
+    bike = simulation == "motorcycle"
+    defaults = {"tankL": 15 if bike else 55,
+                "startFuelL": 12 if bike else 40,
+                "lowFuelL": 3 if bike else 7,
+                "displacementL": 0.649 if bike else 2.0,
+                "idleRpm": 1300 if bike else 800,
+                "idleHoldRpm": 1600 if bike else 1100,
+                "fuelCutRpm": 1900 if bike else 1300,
+                "redlineRpm": 12000 if bike else 6200,
+                "peakTorqueRpm": 8500 if bike else 3800,
+                "ckpMaxRpm": 15000 if bike else 8000}
     p = defaults | values
     require(p["startFuelL"] <= p["tankL"] and p["lowFuelL"] < p["tankL"]
             and p["idleRpm"] < p["redlineRpm"] and p["peakTorqueRpm"] < p["redlineRpm"]
-            and p["ckpMaxRpm"] >= p["redlineRpm"], "Inconsistent fuel or engine limits")
+            and p["ckpMaxRpm"] >= p["redlineRpm"] + REV_LIMITER_OVERSHOOT_RPM
+            and p["idleRpm"] < p["idleHoldRpm"] < p["fuelCutRpm"], "Inconsistent fuel or engine limits")
+    # Wide open at the rev limiter (VehicleParameters.h maxEngineAirGps).
+    max_air = (p["redlineRpm"] + REV_LIMITER_OVERSHOOT_RPM) / 120 * p["displacementL"] * 1.2 * 0.85 * (0.16 + 0.84)
+    require(max_air <= MAX_PROFILE_AIR_GPS, "Displacement and redline exceed the MAF sensor's air flow range")
     if "modelRotationDeg" in profile:
         entry = profile["modelRotationDeg"]
         require(record(entry), "Invalid model rotation evidence")
@@ -85,6 +98,9 @@ def validate_profile(profile, simulation):
         require(profile["profileVersion"] == 2 and simulation == "automatic-car",
                 "Electrical circuits require profile version 2 and an automatic car")
         validate_electrical(profile["electrical"], record)
+        # A wired MAF replaces the engine-sized one; its characteristic must cover the engine.
+        maf = profile["electrical"].get("sensors", {}).get("maf", {}).get("curve")
+        require(not maf or maf[-1][0] >= max_air, "The wired MAF characteristic ends below the engine's maximum air flow")
 
 
 SENSORS = ("ect", "ect2", "iat", "map", "maf", "tps", "tps_b", "app_a", "app_b", "ckp")
