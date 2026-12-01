@@ -169,16 +169,8 @@ int main(int argc, char *argv[])
         }
         if (parser.isSet(speedOpt))
             controller->setSpeedFactor(parser.value(speedOpt).toDouble());
-        if (parser.isSet(scenarioOpt)) {
-            const QString value = parser.value(scenarioOpt);
-            bool isNumber = false;
-            const int number = value.toInt(&isNumber);
-            const QVariantList bundled = controller->scenarios();
-            if (isNumber && number >= 1 && number <= bundled.size())
-                controller->runScenario(bundled.at(number - 1).toMap().value(QStringLiteral("path")).toString());
-            else
-                controller->runScenario(value);
-        }
+        if (parser.isSet(scenarioOpt) && !controller->runStartupScenario(parser.value(scenarioOpt)))
+            qWarning("--scenario: %s", qPrintable(controller->message()));
     }
     if (parser.isSet(tabOpt))
         root->setProperty("currentTab", parser.value(tabOpt).toInt());
