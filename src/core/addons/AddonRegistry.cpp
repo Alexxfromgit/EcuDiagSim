@@ -147,8 +147,8 @@ bool cancelled(const std::atomic_bool *cancel) { return cancel && cancel->load()
 
 bool safeRelativePath(const QString &path)
 {
-    static const QRegularExpression pattern(QStringLiteral("^[A-Za-z0-9][A-Za-z0-9._-]*(/[A-Za-z0-9][A-Za-z0-9._-]*)*$"));
-    static const QRegularExpression reserved(QStringLiteral("^(CON|PRN|AUX|NUL|COM[0-9]|LPT[0-9])$"));
+    static const QRegularExpression pattern(QRegularExpression::anchoredPattern(QStringLiteral("[A-Za-z0-9][A-Za-z0-9._-]*(/[A-Za-z0-9][A-Za-z0-9._-]*)*")));
+    static const QRegularExpression reserved(QRegularExpression::anchoredPattern(QStringLiteral("(CON|PRN|AUX|NUL|COM[0-9]|LPT[0-9])")));
     if (path.size() > kMaxTextLength || !pattern.match(path).hasMatch())
         return false;
     for (const auto &part : path.split(QLatin1Char('/'))) {
@@ -216,7 +216,7 @@ bool plainText(const QJsonValue &value, int maxLength, bool required, bool multi
 
 bool version(const QString &text, QVersionNumber *result)
 {
-    static const QRegularExpression semver(QStringLiteral("^[0-9]+\\.[0-9]+\\.[0-9]+$"));
+    static const QRegularExpression semver(QRegularExpression::anchoredPattern(QStringLiteral("[0-9]+\\.[0-9]+\\.[0-9]+")));
     if (!semver.match(text).hasMatch())
         return false;
     *result = QVersionNumber::fromString(text);
@@ -355,8 +355,8 @@ QString AddonRegistry::defaultDirectory()
 
 bool AddonRegistry::validId(const QString &id)
 {
-    static const QRegularExpression pattern(QStringLiteral("^[a-z0-9][a-z0-9-]{0,63}$"));
-    static const QRegularExpression reserved(QStringLiteral("^(con|prn|aux|nul|com[0-9]|lpt[0-9])$"));
+    static const QRegularExpression pattern(QRegularExpression::anchoredPattern(QStringLiteral("[a-z0-9][a-z0-9-]{0,63}")));
+    static const QRegularExpression reserved(QRegularExpression::anchoredPattern(QStringLiteral("(con|prn|aux|nul|com[0-9]|lpt[0-9])")));
     return pattern.match(id).hasMatch() && !reserved.match(id).hasMatch();
 }
 
@@ -427,7 +427,7 @@ InstalledAddon AddonRegistry::readAddon(const QString &directory, const QVersion
     QSet<QString> paths, folded;
     QHash<QString, QString> digests; // path -> verified SHA-256
     qint64 total = 0;
-    static const QRegularExpression hex(QStringLiteral("^[0-9a-f]{64}$"));
+    static const QRegularExpression hex(QRegularExpression::anchoredPattern(QStringLiteral("[0-9a-f]{64}")));
     for (const auto &value : files) {
         const auto entry = value.toObject();
         const QString path = entry.value(QLatin1String("path")).toString();
@@ -573,7 +573,7 @@ InstalledAddon AddonRegistry::readAddon(const QString &directory, const QVersion
 
 std::optional<QByteArray> AddonRegistry::readVerified(const QString &path, const QString &sha256, qint64 maxBytes)
 {
-    static const QRegularExpression hex(QStringLiteral("^[0-9a-f]{64}$"));
+    static const QRegularExpression hex(QRegularExpression::anchoredPattern(QStringLiteral("[0-9a-f]{64}")));
     const QFileInfo info(path);
     QFile file(path);
     if (!hex.match(sha256).hasMatch() || info.isSymLink() || !info.isFile() || !file.open(QIODevice::ReadOnly))

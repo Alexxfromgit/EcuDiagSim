@@ -230,6 +230,9 @@ void tst_Addons::rejectsUnsafeAndUndeclaredContent()
 {
     QVERIFY(!AddonRegistry::validId(QStringLiteral("con")));
     QVERIFY(!AddonRegistry::validId(QStringLiteral("lpt1")));
+    QVERIFY(AddonRegistry::validId(QStringLiteral("test-car")));
+    QVERIFY(!AddonRegistry::validId(QStringLiteral("test-car\n")));
+    QVERIFY(!AddonRegistry::validId(QStringLiteral("con\n")));
     QTemporaryDir root;
     const QString directory = writeAddonFixture(root.path(), "test-car", "road-car", "manual-car");
     QFile manifest(QDir(directory).filePath("addon.json"));
@@ -239,6 +242,21 @@ void tst_Addons::rejectsUnsafeAndUndeclaredContent()
     auto files = doc.value("files").toArray();
     auto first = files.at(0).toObject();
     first["path"] = "../outside.glb";
+    files[0] = first;
+    doc["files"] = files;
+    QVERIFY(manifest.open(QIODevice::WriteOnly | QIODevice::Truncate));
+    manifest.write(QJsonDocument(doc).toJson());
+    manifest.close();
+    QVERIFY(AddonRegistry::readAddon(directory, kApp, nullptr).error.contains("Unsafe"));
+    // A digest with a trailing line feed is malformed, not merely a mismatch (PCRE2's "$"
+    // would match before it; the packager and schema reject it).
+    writeAddonFixture(root.path(), "test-car", "road-car", "manual-car");
+    QVERIFY(manifest.open(QIODevice::ReadOnly));
+    doc = QJsonDocument::fromJson(manifest.readAll()).object();
+    manifest.close();
+    files = doc.value("files").toArray();
+    first = files.at(0).toObject();
+    first["sha256"] = first.value("sha256").toString() + QLatin1Char('\n');
     files[0] = first;
     doc["files"] = files;
     QVERIFY(manifest.open(QIODevice::WriteOnly | QIODevice::Truncate));
@@ -399,6 +417,7 @@ void tst_Addons::verifiedReadsRefuseReplacedFiles()
     QCOMPARE(AddonRegistry::readVerified(vehicle.modelPath, vehicle.modelSha256).value_or(QByteArray()), model);
     QVERIFY(!AddonRegistry::readVerified(vehicle.modelPath, vehicle.modelSha256, model.size() - 1)); // size limit
     QVERIFY(!AddonRegistry::readVerified(vehicle.modelPath, QStringLiteral("not a digest")));
+    QVERIFY(!AddonRegistry::readVerified(vehicle.modelPath, vehicle.modelSha256 + QLatin1Char('\n')));
     // Same size, other bytes (what swapping the file after validation would serve): refused.
     QByteArray other = model;
     other[other.size() - 1] = 'x';
