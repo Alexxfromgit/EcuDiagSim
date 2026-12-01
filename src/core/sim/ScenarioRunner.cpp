@@ -4,7 +4,7 @@
 #include "ecu/Ecus.h"
 
 #include <QFile>
-#include <QtConcurrent/QtConcurrentRun>
+#include <QtConcurrent/QtConcurrentTask>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QStringList>
@@ -57,29 +57,39 @@ QStringList ScenarioRunner::lessonSimulations(const QJsonObject &lesson)
     return kinds;
 }
 
-bool ScenarioRunner::passesOn(const VehicleConfig &config, const QByteArray &json)
+bool ScenarioRunner::passesOn(const VehicleConfig &config, const QByteArray &json, const std::atomic_bool *cancel)
 {
+    const auto cancelled = [cancel] { return cancel && cancel->load(std::memory_order_relaxed); };
+    if (cancelled())
+        return false;
     const QJsonObject lesson = QJsonDocument::fromJson(json).object();
     Simulation sim(config.united(VehicleConfig::fromJson(lesson.value(QLatin1String("equipment")).toArray())));
     if (!sim.scenario().loadJson(json))
         return false;
     sim.scenario().start();
-    sim.runUntil([&sim] { return sim.scenario().finished(); }, kMaxLessonMs);
-    return sim.scenario().state() == State::Passed;
+    sim.runUntil([&] { return sim.scenario().finished() || cancelled(); }, kMaxLessonMs);
+    return !cancelled() && sim.scenario().state() == State::Passed;
 }
 
 QFuture<QStringList> ScenarioRunner::passingLessons(const VehicleConfig &config,
     QList<std::pair<QString, QByteArray>> lessons, std::shared_ptr<const std::atomic_bool> cancel)
 {
-    // Each lesson builds its own Simulation from copies: nothing is shared with the caller's.
-    return QtConcurrent::run([config, lessons = std::move(lessons), cancel = std::move(cancel)] {
+    // Each lesson builds its own Simulation from copies: nothing is shared with the caller's or
+    // between lessons, so they run in parallel. One task per lesson, below the default priority,
+    // hands a thread back after each lesson: an add-on scan queued meanwhile is not held up.
+    QStringList paths;
+    QList<QFuture<bool>> runs;
+    for (auto &[path, json] : lessons) {
+        paths.append(path);
+        runs.append(QtConcurrent::task([config, json = std::move(json), cancel] {
+            return passesOn(config, json, cancel.get());
+        }).withPriority(-1).spawn());
+    }
+    return QtFuture::whenAll(runs.begin(), runs.end()).then([paths](const QList<QFuture<bool>> &done) {
         QStringList passed;
-        for (const auto &[path, json] : lessons) {
-            if (cancel && cancel->load())
-                break;
-            if (passesOn(config, json))
-                passed.append(path);
-        }
+        for (qsizetype i = 0; i < done.size(); ++i)
+            if (done.at(i).result())
+                passed.append(paths.at(i));
         return passed;
     });
 }
