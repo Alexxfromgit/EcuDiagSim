@@ -16,9 +16,10 @@ MAX_PROFILE_FUEL_LPH = 640
 
 
 def max_geared_speed_kph(p):
-    """VehicleParameters.h maxGearedSpeedKph: top gear at the rev limiter."""
-    top = p["ratios"][-1] * p["finalDrive"]
-    return (p["redlineRpm"] + REV_LIMITER_OVERSHOOT_RPM) / 60.0 / top * 2.0 * math.pi * p["wheelRadiusM"] * 3.6
+    """VehicleParameters.h maxGearedSpeedKph: the tallest gear, forward or reverse (0: none), at the rev limiter."""
+    tallest = min([p["ratios"][-1]] + ([p["reverseRatio"]] if p["reverseRatio"] > 0 else []))
+    return (p["redlineRpm"] + REV_LIMITER_OVERSHOOT_RPM) / 60.0 / (tallest * p["finalDrive"]) \
+        * 2.0 * math.pi * p["wheelRadiusM"] * 3.6
 
 
 def max_fuel_rate_lph(p):
@@ -103,6 +104,7 @@ def validate_profile(profile, simulation):
                 "ckpMaxRpm": 15000 if bike else 8000,
                 "wheelRadiusM": 0.31,
                 "finalDrive": 4.7 if bike else 3.2,
+                "reverseRatio": 0 if bike else 3.40,
                 "ratios": [2.73, 1.94, 1.55, 1.30, 1.13, 0.96] if bike else [4.17, 2.34, 1.52, 1.14, 0.87, 0.69]}
     p = defaults | values
     require(p["startFuelL"] <= p["tankL"] and p["lowFuelL"] < p["tankL"]
@@ -113,7 +115,7 @@ def validate_profile(profile, simulation):
     max_air = (p["redlineRpm"] + REV_LIMITER_OVERSHOOT_RPM) / 120 * p["displacementL"] * 1.2 * 0.85 * (0.16 + 0.84)
     require(max_air <= MAX_PROFILE_AIR_GPS, "Displacement and redline exceed the MAF sensor's air flow range")
     require(max_geared_speed_kph(p) <= MAX_PROFILE_SPEED_KPH,
-            "Top gear at the rev limiter exceeds the speed the wheel sensors can report")
+            "The tallest gear (forward or reverse) at the rev limiter exceeds the speed the wheel sensors can report")
     require(max_fuel_rate_lph(p) <= MAX_PROFILE_FUEL_LPH, "Engine speed and torque exceed the fuel rate CAN can report")
     if "modelRotationDeg" in profile:
         entry = profile["modelRotationDeg"]
