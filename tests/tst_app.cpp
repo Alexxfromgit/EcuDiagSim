@@ -20,6 +20,13 @@
 
 #include <algorithm>
 
+#ifdef Q_OS_WIN
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#endif
+
 using namespace ecusim;
 
 namespace {
@@ -59,8 +66,12 @@ private slots:
     void vehicleDataSurvivesRebuilds();
     void vehicleSelectionAndPersistence();
     void savedVehicleIsRestoredAfterTheScan();
+    void unknownStartupVehicleUsesTheSedan();
     void lessonListsFollowTheSimulation();
     void addonsGateVehiclesAndRemovalRestoresTheSedan();
+    void refusedAddonRemovalKeepsTheSimulation();
+    void addonLicenseIsVerifiedWhenOpened();
+    void addonLessonIsVerifiedWhenStarted();
     void addonUpdateResetsOnlyWhenItChanged();
     void modelFileIsBoundToTheSelectedVehicle();
     void manualControlsAreGuarded();
@@ -239,6 +250,23 @@ void tst_App::savedVehicleIsRestoredAfterTheScan()
     QSettings().setValue(QLatin1String(AppController::kVehicleKey), QStringLiteral("sedan"));
 }
 
+void tst_App::unknownStartupVehicleUsesTheSedan()
+{
+    const QLatin1String key(AppController::kVehicleKey);
+    const auto previous = QSettings().value(key);
+    const auto restore = qScopeGuard([&] { QSettings().setValue(key, previous); });
+    QSettings().setValue(key, QStringLiteral("test-manual-car"));
+    AppController app;
+    QVERIFY(app.waitForAddons());
+    QCOMPARE(app.vehicleId(), QStringLiteral("test-manual-car"));
+
+    QVERIFY(!app.setStartupVehicle(QStringLiteral("unknown-vehicle")));
+    QCOMPARE(app.vehicleId(), QStringLiteral("sedan"));
+    QCOMPARE(QSettings().value(key).toString(), QStringLiteral("test-manual-car"));
+    app.runScenario(QStringLiteral(":/ecusim/scenarios/01_wheel_speed_sensor.json"));
+    QCOMPARE(app.scenarioState(), QStringLiteral("running"));
+}
+
 void tst_App::lessonListsFollowTheSimulation()
 {
     AppController app;
@@ -309,7 +337,6 @@ void tst_App::addonsGateVehiclesAndRemovalRestoresTheSedan()
     QVERIFY(!app.motorcycle());
     QCOMPARE(app.vehicle().value(QStringLiteral("simulation")).toString(), QStringLiteral("manual-car"));
     QVERIFY(app.modelAssetSize() > 0);
-    QVERIFY(app.installedAddons().first().toMap().value(QStringLiteral("licenseFile")).toString().endsWith(QLatin1String("LICENSE.txt")));
     app.setRunning(true);
     QVERIFY(app.removeAddon(QStringLiteral("independent-car")));
     QCOMPARE(app.vehicleId(), QStringLiteral("sedan"));
@@ -325,6 +352,90 @@ void tst_App::addonsGateVehiclesAndRemovalRestoresTheSedan()
     QVERIFY(QDir(QDir(root.path()).filePath(QStringLiteral("independent-car"))).removeRecursively());
     QTRY_COMPARE_WITH_TIMEOUT(app.vehicleId(), QStringLiteral("sedan"), 10000);
     QVERIFY(app.message().contains(QStringLiteral("unavailable")));
+}
+
+void tst_App::refusedAddonRemovalKeepsTheSimulation()
+{
+    QTemporaryDir root;
+    QVERIFY(root.isValid());
+    const auto previous = qgetenv("ECUSIM_ADDONS_DIR");
+    const auto restore = qScopeGuard([&] { qputenv("ECUSIM_ADDONS_DIR", previous); });
+    qputenv("ECUSIM_ADDONS_DIR", root.path().toUtf8());
+    const QString id = QStringLiteral("busy-app-test");
+    const QString vehicle = QStringLiteral("busy-app-car");
+    const QString directory = writeAddonFixture(root.path(), id, vehicle, QStringLiteral("manual-car"), addonTestGlb(), true);
+    AppController app;
+    QVERIFY(app.waitForAddons());
+    app.setVehicleId(vehicle);
+    const auto restoreVehicle = qScopeGuard([&] { app.setVehicleId(QStringLiteral("sedan")); });
+    app.runScenario(QDir(directory).filePath(QStringLiteral("lessons/packaged.json")));
+    QCOMPARE(app.scenarioState(), QStringLiteral("running"));
+    app.setThrottle(17);
+    const int revision = app.modelRevision();
+
+#ifdef Q_OS_WIN
+    const QString mutexName = AddonRegistry::installMutexName(id);
+    const HANDLE installer = CreateMutexW(nullptr, FALSE, reinterpret_cast<LPCWSTR>(mutexName.utf16()));
+    QVERIFY(installer);
+    const auto release = qScopeGuard([&] { CloseHandle(installer); });
+#else
+    const QString lock = root.filePath(QStringLiteral(".lock-") + id);
+    writeAddonFile(lock, QStringLiteral("pid"), QByteArray::number(QCoreApplication::applicationPid()) + '\n');
+#endif
+
+    QVERIFY(!app.removeAddon(id));
+    QVERIFY(app.message().contains(QStringLiteral("installer")));
+    QCOMPARE(app.vehicleId(), vehicle);
+    QCOMPARE(app.modelRevision(), revision);
+    QCOMPARE(app.scenarioState(), QStringLiteral("running"));
+    QVERIFY(app.running());
+    QCOMPARE(app.throttle(), 17.0);
+}
+
+void tst_App::addonLicenseIsVerifiedWhenOpened()
+{
+    QTemporaryDir root;
+    QVERIFY(root.isValid());
+    const auto previous = qgetenv("ECUSIM_ADDONS_DIR");
+    const auto restore = qScopeGuard([&] { qputenv("ECUSIM_ADDONS_DIR", previous); });
+    qputenv("ECUSIM_ADDONS_DIR", root.path().toUtf8());
+    const QString id = QStringLiteral("license-test");
+    const QString directory = writeAddonFixture(root.path(), id, QStringLiteral("licensed"), QStringLiteral("manual-car"));
+    AppController app;
+    QVERIFY(app.waitForAddons());
+    QCOMPARE(app.addonLicenseText(id), QStringLiteral("Synthetic test data, no third-party vehicle assets.\n"));
+
+    writeAddonFile(directory, QStringLiteral("LICENSE.txt"), QByteArray("The content changed since the scan.\n"));
+    QCOMPARE(app.installedAddonCount(), 1);
+    QVERIFY(app.addonLicenseText(id).isEmpty());
+    QVERIFY(app.addonLicenseText(QStringLiteral("unknown-package")).isEmpty());
+}
+
+void tst_App::addonLessonIsVerifiedWhenStarted()
+{
+    QTemporaryDir root;
+    QVERIFY(root.isValid());
+    const auto previous = qgetenv("ECUSIM_ADDONS_DIR");
+    const auto restore = qScopeGuard([&] { qputenv("ECUSIM_ADDONS_DIR", previous); });
+    qputenv("ECUSIM_ADDONS_DIR", root.path().toUtf8());
+    const QString vehicle = QStringLiteral("lesson-test-car");
+    const QString directory = writeAddonFixture(root.path(), QStringLiteral("lesson-test"), vehicle,
+        QStringLiteral("manual-car"), addonTestGlb(), true);
+    const QString path = QDir(directory).filePath(QStringLiteral("lessons/packaged.json"));
+    AppController app;
+    QVERIFY(app.waitForAddons());
+    app.setVehicleId(vehicle);
+    const auto restoreVehicle = qScopeGuard([&] { app.setVehicleId(QStringLiteral("sedan")); });
+    app.runScenario(path);
+    QCOMPARE(app.scenarioName(), QStringLiteral("Packaged lesson for ") + vehicle);
+    QCOMPARE(app.scenarioState(), QStringLiteral("running"));
+
+    writeAddonFile(directory, QStringLiteral("lessons/packaged.json"),
+        QByteArray(R"({"name":"Changed lesson","simulations":["manual-car"],"steps":[{"action":"wait","ms":100}]})"));
+    app.runScenario(path);
+    QVERIFY(app.message().contains(QStringLiteral("changed or is unreadable")));
+    QCOMPARE(app.scenarioName(), QStringLiteral("Packaged lesson for ") + vehicle);
+    QCOMPARE(app.scenarioState(), QStringLiteral("running"));
 }
 
 void tst_App::addonUpdateResetsOnlyWhenItChanged()
@@ -370,15 +481,23 @@ void tst_App::modelFileIsBoundToTheSelectedVehicle()
     writeAddonFixture(directory.path(), QStringLiteral("other-car"), QStringLiteral("other-car"), QStringLiteral("manual-car"));
     AppController app;
     QVERIFY(app.waitForAddons());
-    QVERIFY(app.modelAssetFile(QStringLiteral("large-car")).isEmpty()); // not selected
+    QVERIFY(!app.modelAsset(QStringLiteral("large-car"))); // not selected
     app.setVehicleId(QStringLiteral("large-car"));
     QCOMPARE(app.modelAssetSize(), qint64(model.size()));
     QCOMPARE(app.modelAssetName(), QStringLiteral("model.glb"));
-    QCOMPARE(app.modelAssetFile(QStringLiteral("large-car")), QDir(installed).filePath(QStringLiteral("model.glb")));
-    QVERIFY(app.modelAssetFile(QStringLiteral("other-car")).isEmpty()); // only the selected vehicle
-    QVERIFY(app.modelAssetFile(QStringLiteral("sedan")).isEmpty());
+    const auto asset = app.modelAsset(QStringLiteral("large-car"));
+    QVERIFY(asset);
+    QCOMPARE(asset->path, QDir(installed).filePath(QStringLiteral("model.glb")));
+    // What the model handler serves: the validated bytes, and nothing once the file is replaced.
+    QCOMPARE(AddonRegistry::readVerified(asset->path, asset->sha256).value_or(QByteArray()), model);
+    QByteArray replaced = model;
+    replaced[replaced.size() - 1] = 'x';
+    writeAddonFile(installed, QStringLiteral("model.glb"), replaced);
+    QVERIFY(!AddonRegistry::readVerified(asset->path, asset->sha256));
+    QVERIFY(!app.modelAsset(QStringLiteral("other-car"))); // only the selected vehicle
+    QVERIFY(!app.modelAsset(QStringLiteral("sedan")));
     app.setVehicleId(QStringLiteral("sedan"));
-    QVERIFY(app.modelAssetFile(QStringLiteral("large-car")).isEmpty());
+    QVERIFY(!app.modelAsset(QStringLiteral("large-car")));
     QCOMPARE(app.modelAssetSize(), 0);
 }
 
@@ -401,10 +520,24 @@ void tst_App::manualControlsAreGuarded()
     QCOMPARE(app.selector(), 3); // the selector mirrors the gear for the views
     app.setManualGear(-1);
     QCOMPARE(app.manualGear(), -1);
+    QVERIFY(app.gearReachable(-1, 6)); // the car's H-pattern gearbox skips gears freely
     app.setVehicleId(QStringLiteral("test-motorcycle"));
     app.setClutch(100);
     app.setManualGear(-1); // no reverse on the motorcycle
     QCOMPARE(app.manualGear(), 0);
+    // Sequential gearbox, 1-N-2-3-4-5-6: one position per lever stroke.
+    QVERIFY(!app.gearReachable(0, 6));
+    QVERIFY(app.gearReachable(0, 1) && app.gearReachable(0, 2) && app.gearReachable(1, 2) && app.gearReachable(2, 1));
+    QVERIFY(!app.gearReachable(1, 3) && !app.gearReachable(3, 0));
+    app.setManualGear(6);
+    QCOMPARE(app.manualGear(), 0);
+    QVERIFY(app.message().contains(QStringLiteral("Sequential")));
+    for (int gear : {1, 2, 3, 4, 5, 6}) {
+        app.setManualGear(gear);
+        QCOMPARE(app.manualGear(), gear);
+    }
+    app.setManualGear(2); // no skipping down either
+    QCOMPARE(app.manualGear(), 6);
     app.setSteering(90);
     QCOMPARE(app.steering(), 35.0);
     app.setVehicleId(QStringLiteral("sedan"));

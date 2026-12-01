@@ -14,7 +14,8 @@ configures one of them for each of its vehicles.
   **System Settings → Privacy & Security → Open Anyway** (macOS 15+) or Control-click → Open.
 - Linux: `chmod +x <package>.run`, then `./<package>.run`. `--uninstall` removes that package.
 - In the main app, Settings lists installed packages with version, publisher, license and the
-  reason a package is unavailable. Remove uninstalls a package's data. Windows add-ons are
+  reason a package is unavailable. **License** displays the verified license file as plain text
+  (up to 1 MB). **Remove** uninstalls a package's data. Windows add-ons are
   managed there, not as separate entries under Installed apps.
 
 The app may stay open during installation: installers publish a finished package by renaming it
@@ -24,7 +25,8 @@ simulation; removing it returns to the original sedan. Other packages are unaffe
 
 An interrupted installation (power loss, a killed installer) is completed by the next run of any
 installer for that package: a package moved aside for an update is restored or discarded, and
-partial copies and stale locks are removed.
+partial copies and stale locks are removed. An installer refuses to replace an installation or
+backup folder whose manifest does not identify that add-on.
 
 Data lives outside the application and survives application updates:
 
@@ -113,6 +115,12 @@ The builder needs Python 3.11+. Formats: `check` (validate only), `stage` (valid
 payload folder), `linux` (self-extracting `.run`), `macos` (DMG with a native installer app; build
 on macOS) and `windows` (Inno Setup 6 executable; build on Windows). Payloads are data only, so
 one Mac package serves Intel and Apple silicon and no installer contains CPU-specific add-on code.
+
+To test a release as users get it on Windows, `scripts/build-installers.ps1 -Version X.Y.Z` builds
+and tests the app, packs its Velopack installer, and builds a `windows` installer for every package
+in `addons/` and in a sibling `EcuDiagSim-AddOns/packages` checkout, into `dist/`. Models kept
+outside a package folder are passed with `-Models @{ '<package id>' = '<path to .glb>' }`; see the
+script's help (`Get-Help ./scripts/build-installers.ps1 -Full`) for the other options.
 
 The builder and the application implement the same rules; `tests/addon-conformance.json` holds
 the cases both test suites run, and a test checks that their size limits are equal.
