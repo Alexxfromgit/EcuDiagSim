@@ -20,6 +20,7 @@ namespace ecusim {
 struct AddonLesson
 {
     QString path;          ///< absolute path of the lesson file
+    QString sha256;
     QString name, description, guide, level;
     QStringList topics, equipment, simulations;
     int steps = 0;
@@ -37,6 +38,7 @@ struct AddonVehicle
 struct InstalledAddon
 {
     QString id, name, version, publisher, description, license, licenseFile, directory, error, revision;
+    QString licenseSha256;
     QList<AddonVehicle> vehicles;
     bool valid() const { return error.isEmpty(); }
 };
@@ -75,8 +77,8 @@ constexpr int kMaxDescriptionLength = 2000;
 /// Validation hashes every file, so it runs on a worker thread: the registry starts empty and
 /// emits changed() when the first scan completes. Digests are cached by path, file metadata and
 /// manifest (FileDigest), so later rescans only hash files that changed. Content handed to
-/// another component at use time (the vehicle model) is read once more and checked against its
-/// inventory digest (readVerified), so a file replaced after validation is never served. Changes are found by
+/// another component at use time (such as a vehicle model or license) is read once more and
+/// checked against its inventory digest (readVerified). Changes are found by
 /// watching the root folder (installs, updates and removals rename entries in it) and by a
 /// two-second metadata poll (names, sizes, times; no hashing) for anything else.
 class AddonRegistry : public QObject

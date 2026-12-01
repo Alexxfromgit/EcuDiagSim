@@ -14,7 +14,8 @@ configures one of them for each of its vehicles.
   **System Settings → Privacy & Security → Open Anyway** (macOS 15+) or Control-click → Open.
 - Linux: `chmod +x <package>.run`, then `./<package>.run`. `--uninstall` removes that package.
 - In the main app, Settings lists installed packages with version, publisher, license and the
-  reason a package is unavailable. Remove uninstalls a package's data. Windows add-ons are
+  reason a package is unavailable. **License** displays the verified license file as plain text
+  (up to 1 MB). **Remove** uninstalls a package's data. Windows add-ons are
   managed there, not as separate entries under Installed apps.
 
 The app may stay open during installation: installers publish a finished package by renaming it
@@ -24,7 +25,8 @@ simulation; removing it returns to the original sedan. Other packages are unaffe
 
 An interrupted installation (power loss, a killed installer) is completed by the next run of any
 installer for that package: a package moved aside for an update is restored or discarded, and
-partial copies and stale locks are removed.
+partial copies and stale locks are removed. An installer refuses to replace an installation or
+backup folder whose manifest does not identify that add-on.
 
 Data lives outside the application and survives application updates:
 

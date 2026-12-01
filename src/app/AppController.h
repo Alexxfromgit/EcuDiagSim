@@ -164,6 +164,7 @@ public:
     QString addonsDirectory() const { return m_addons.directory(); }
     Q_INVOKABLE void refreshAddons() { m_addons.rescan(); }
     Q_INVOKABLE bool removeAddon(const QString &id);
+    Q_INVOKABLE QString addonLicenseText(const QString &id) const;
     /// Waits for pending add-on scans (tests, command-line start-up). False on timeout.
     bool waitForAddons(int timeoutMs = 60000) { return m_addons.waitForScan(timeoutMs); }
     QString modelAssetName() const;
@@ -180,9 +181,9 @@ public:
         const auto *vehicle = vehicleId == m_vehicleId ? m_addons.vehicle(vehicleId) : nullptr;
         return vehicle ? std::optional<ModelAsset>(ModelAsset{vehicle->modelPath, vehicle->modelSha256}) : std::nullopt;
     }
-    /// Start-up: forget a saved add-on vehicle that has not been restored yet (the first scan did
-    /// not finish in time), so a later restore cannot reset what the start-up options set up.
-    void cancelPendingVehicle() { m_pendingVehicleId.clear(); }
+    /// Apply an explicit command-line vehicle choice or fall back to the sedan for this launch.
+    bool setStartupVehicle(const QString &id);
+    void useSedanAtStartup();
 
     int manualGear() const { return m_sim->driver().manualGear; }
     void setManualGear(int gear);

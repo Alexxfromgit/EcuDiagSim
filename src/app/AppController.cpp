@@ -797,12 +797,29 @@ double AppController::scenarioProgress() const
 
 void AppController::runScenario(const QString &path)
 {
-    QFile file(path);
-    if (!file.open(QIODevice::ReadOnly)) {
-        setMessage(QStringLiteral("Scenario: cannot open %1: %2").arg(path, file.errorString()));
-        return;
+    QByteArray json;
+    if (const auto *vehicle = m_addons.vehicle(m_vehicleId)) {
+        const auto &lessons = vehicle->lessons;
+        const auto lesson = std::find_if(lessons.cbegin(), lessons.cend(),
+            [&path](const auto &entry) { return entry.path == path; });
+        if (lesson != lessons.cend()) {
+            const auto content = AddonRegistry::readVerified(path, lesson->sha256, addonlimits::kMaxJsonBytes);
+            if (!content) {
+                setMessage(QStringLiteral("The add-on lesson changed or is unreadable. Refresh add-ons in Settings."));
+                return;
+            }
+            json = *content;
+        }
     }
-    const QByteArray json = file.readAll();
+    // Built-in lessons and files chosen explicitly by the user have no package inventory.
+    if (json.isEmpty()) {
+        QFile file(path);
+        if (!file.open(QIODevice::ReadOnly)) {
+            setMessage(QStringLiteral("Scenario: cannot open %1: %2").arg(path, file.errorString()));
+            return;
+        }
+        json = file.readAll();
+    }
     // A lesson always starts from a known state, with the equipment it needs fitted.
     const QJsonObject lesson = QJsonDocument::fromJson(json).object();
     // One rule for built-in, packaged and opened lesson files: the lesson lists the simulation.
@@ -931,13 +948,21 @@ QVariantList AppController::installedAddons() const
         list.append(QVariantMap{{QStringLiteral("id"), addon.id}, {QStringLiteral("name"), addon.name},
             {QStringLiteral("version"), addon.version}, {QStringLiteral("publisher"), addon.publisher},
             {QStringLiteral("description"), addon.description}, {QStringLiteral("license"), addon.license},
-            // Only a verified package's own license file (readAddon sets it after validation).
-            {QStringLiteral("licenseFile"), addon.valid() ? addon.licenseFile : QString()},
-            {QStringLiteral("licenseUrl"), addon.valid() && !addon.licenseFile.isEmpty()
-                    ? QUrl::fromLocalFile(addon.licenseFile).toString() : QString()},
             {QStringLiteral("error"), addon.error},
             {QStringLiteral("active"), addon.valid()}, {QStringLiteral("vehicleCount"), addon.vehicles.size()}});
     return list;
+}
+
+QString AppController::addonLicenseText(const QString &id) const
+{
+    constexpr qint64 maxLicenseDisplayBytes = 1024 * 1024;
+    for (const auto &addon : m_addons.addons()) {
+        if (addon.id == id && addon.valid()) {
+            const auto bytes = AddonRegistry::readVerified(addon.licenseFile, addon.licenseSha256, maxLicenseDisplayBytes);
+            return bytes ? QString::fromUtf8(*bytes) : QString();
+        }
+    }
+    return {};
 }
 
 void AppController::addonsUpdated()
@@ -964,14 +989,9 @@ void AppController::addonsUpdated()
 
 bool AppController::removeAddon(const QString &id)
 {
-    const QString previous = m_vehicleId;
-    const auto *selected = m_addons.vehicle(m_vehicleId);
-    // Leave the vehicle first so nothing (the 3D view) holds its model file open.
-    if (selected && selected->addonId == id)
-        selectVehicle(QStringLiteral("sedan"), {});
+    // The registry emits changed after it removes the catalog entry. addonsUpdated then
+    // selects the sedan if needed, so a refused removal keeps the simulation intact.
     const QString error = m_addons.uninstall(id);
-    if (!error.isEmpty() && previous != m_vehicleId && m_addons.vehicle(previous))
-        selectVehicle(previous, {}); // the package is still installed: keep the user's choice
     setMessage(error.isEmpty() ? QStringLiteral("Add-on removed. The built-in vehicle remains available.") : error);
     return error.isEmpty();
 }
@@ -996,6 +1016,22 @@ void AppController::setVehicleId(const QString &id)
     QSettings().setValue(QLatin1String(kVehicleKey), id);
     selectVehicle(id, QString());
     setMessage(vehicleName() + QStringLiteral(" selected — fresh simulation, paused"));
+}
+
+bool AppController::setStartupVehicle(const QString &id)
+{
+    setVehicleId(id);
+    if (m_vehicleId == id)
+        return true;
+    useSedanAtStartup();
+    return false;
+}
+
+void AppController::useSedanAtStartup()
+{
+    m_pendingVehicleId.clear();
+    if (m_vehicleId != QLatin1String("sedan"))
+        selectVehicle(QStringLiteral("sedan"), {});
 }
 
 void AppController::selectVehicle(const QString &id, const QString &message)

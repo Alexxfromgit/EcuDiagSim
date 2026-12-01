@@ -311,21 +311,6 @@ bool validGlb(const QString &path)
     return true;
 }
 
-QJsonObject readJsonObject(const QString &path, QString *error)
-{
-    QFile file(path);
-    if (!file.open(QIODevice::ReadOnly) || file.size() > kMaxJsonBytes) {
-        *error = QStringLiteral("unreadable or larger than 1 MB");
-        return {};
-    }
-    QJsonParseError parse;
-    const auto document = QJsonDocument::fromJson(file.readAll(), &parse);
-    if (parse.error != QJsonParseError::NoError || !document.isObject()) {
-        *error = QStringLiteral("invalid JSON");
-        return {};
-    }
-    return document.object();
-}
 } // namespace
 
 AddonRegistry::AddonRegistry(QString directory, QString appVersion, QObject *parent)
@@ -550,12 +535,16 @@ InstalledAddon AddonRegistry::readAddon(const QString &directory, const QVersion
         for (const QString &lesson : lessons) {
             if (!paths.contains(lesson) || !lesson.endsWith(QLatin1String(".json")))
                 return fail(QStringLiteral("Undeclared lesson file: ") + lesson);
-            QString problem;
-            const QJsonObject l = readJsonObject(dir.filePath(lesson), &problem);
-            if (!problem.isEmpty())
-                return fail(QStringLiteral("Lesson %1: %2.").arg(lesson, problem));
             AddonLesson info;
             info.path = dir.filePath(lesson);
+            info.sha256 = digests.value(lesson);
+            const auto content = readVerified(info.path, info.sha256, kMaxJsonBytes);
+            if (!content)
+                return fail(QStringLiteral("Lesson %1 is unreadable, changed on disk or larger than 1 MB.").arg(lesson));
+            const auto lessonDocument = QJsonDocument::fromJson(*content);
+            if (!lessonDocument.isObject())
+                return fail(QStringLiteral("Lesson %1 has invalid JSON.").arg(lesson));
+            const auto l = lessonDocument.object();
             info.name = l.value(QLatin1String("name")).toString();
             info.description = l.value(QLatin1String("description")).toString();
             info.guide = l.value(QLatin1String("lesson")).toString();
@@ -578,17 +567,22 @@ InstalledAddon AddonRegistry::readAddon(const QString &directory, const QVersion
         addon.vehicles.append(vehicle);
     }
     addon.licenseFile = dir.filePath(licenseFile);
+    addon.licenseSha256 = digests.value(licenseFile);
     return addon;
 }
 
 std::optional<QByteArray> AddonRegistry::readVerified(const QString &path, const QString &sha256, qint64 maxBytes)
 {
     static const QRegularExpression hex(QStringLiteral("^[0-9a-f]{64}$"));
+    const QFileInfo info(path);
     QFile file(path);
-    if (!hex.match(sha256).hasMatch() || !file.open(QIODevice::ReadOnly) || file.size() > maxBytes)
+    if (!hex.match(sha256).hasMatch() || info.isSymLink() || !info.isFile() || !file.open(QIODevice::ReadOnly))
         return std::nullopt;
-    QByteArray bytes = file.readAll(); // the size was checked above; a growing file fails below
-    if (bytes.size() > maxBytes || file.error() != QFileDevice::NoError)
+    const qint64 size = file.size();
+    if (size < 0 || size > maxBytes)
+        return std::nullopt;
+    QByteArray bytes = file.read(size);
+    if (bytes.size() != size || !file.atEnd() || file.error() != QFileDevice::NoError)
         return std::nullopt;
     if (QString::fromLatin1(QCryptographicHash::hash(bytes, QCryptographicHash::Sha256).toHex()) != sha256)
         return std::nullopt;

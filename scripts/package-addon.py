@@ -318,6 +318,20 @@ trap 'exit 1' HUP INT TERM
 if ! acquire_lock; then echo 'Another installer for this add-on is running.' >&2; exit 1; fi
 locked=1
 
+# The packager writes root fields at two spaces, with a comma after the ID.
+check_owned_folder() {
+    path=$1
+    manifest="$path/addon.json"
+    if [ ! -L "$path" ] && [ ! -e "$path" ]; then return 0; fi
+    if [ -L "$path" ] || [ ! -d "$path" ] || [ -L "$manifest" ] || [ ! -f "$manifest" ] ||
+        ! grep -Eq '^  "id": "@ID@",[[:space:]]*$' "$manifest"; then
+        echo "Refusing to replace or remove an unrecognized add-on folder: $path" >&2
+        exit 1
+    fi
+}
+check_owned_folder "$target"
+check_owned_folder "$backup"
+
 # Finish an interrupted update: without the new folder the backup is the installation,
 # with it the backup is only waiting to be deleted. Staging folders of earlier runs are stale.
 if [ -d "$backup" ]; then
@@ -346,6 +360,8 @@ if [ "$checksum" != '@SHA@' ]; then echo 'Installer integrity check failed: down
 mkdir "$staging/content"
 tar -xzf "$staging/payload.tar.gz" -C "$staging/content"
 # Publish by rename: the application never sees a partially copied package.
+check_owned_folder "$target"
+check_owned_folder "$backup"
 if [ -d "$target" ]; then mv -- "$target" "$backup"; fi
 if ! mv -- "$staging/content" "$target"; then
     if [ -d "$backup" ]; then mv -- "$backup" "$target"; fi
@@ -440,6 +456,9 @@ LicenseFile=@LICENSE@
 Source: "@PAYLOAD@\*"; DestDir: "{code:GetStageDir}"; Flags: recursesubdirs createallsubdirs ignoreversion
 
 [Code]
+const
+  InvalidAttributes = $FFFFFFFF;
+  ReparsePoint = $400;
 var Stage, Root, Target, Backup: String;
 
 { Install/remove handshake with the application (AddonRegistry's InstallerLock): Setup creates
@@ -447,6 +466,9 @@ var Stage, Root, Target, Backup: String;
   The handle is kept until Setup exits. }
 function CreateMutex(Attributes: Cardinal; InitialOwner: Integer; Name: String): THandle;
   external 'CreateMutexW@kernel32.dll stdcall';
+
+function ReadFileAttributes(Path: String): Cardinal;
+  external 'GetFileAttributesW@kernel32.dll stdcall';
 
 function GetStageDir(Param: String): String;
 begin
@@ -456,6 +478,24 @@ end;
 function IsAbsolute(Path: String): Boolean;
 begin
   Result := ((Length(Path) >= 3) and (Path[2] = ':') and (Path[3] = '\')) or (Copy(Path, 1, 2) = '\\');
+end;
+
+{ The packager writes root fields at two spaces, with a comma after the ID. }
+function IsAbsentOrOwnedFolder(Path: String): Boolean;
+var Attributes: Cardinal; Lines: TArrayOfString; I: Integer;
+begin
+  Attributes := ReadFileAttributes(Path);
+  Result := Attributes = InvalidAttributes;
+  if Result then Exit;
+  if ((Attributes and FILE_ATTRIBUTE_DIRECTORY) = 0) or ((Attributes and ReparsePoint) <> 0) then Exit;
+  Attributes := ReadFileAttributes(Path + '\addon.json');
+  if (Attributes = InvalidAttributes) or ((Attributes and (FILE_ATTRIBUTE_DIRECTORY or ReparsePoint)) <> 0) then Exit;
+  if not LoadStringsFromFile(Path + '\addon.json', Lines) then Exit;
+  for I := 0 to GetArrayLength(Lines) - 1 do
+    if Lines[I] = '  "id": "@ID@",' then begin
+      Result := True;
+      Exit;
+    end;
 end;
 
 { Staging folders of interrupted runs; SetupMutex guarantees none of them is in use. The '.'
@@ -494,8 +534,11 @@ begin
   end;
   Target := Root + '\@ID@';
   Backup := Root + '\.backup-@ID@';
-  Stage := Root + '\.install-@ID@.' + GetDateTimeString('yyyymmddhhnnsszzz', #0, #0);
   ForceDirectories(Root);
+  if not IsAbsentOrOwnedFolder(Target) or not IsAbsentOrOwnedFolder(Backup) then begin
+    SuppressibleMsgBox('An unrecognized folder is using this add-on''s installation or backup path. Move it before installing.', mbError, MB_OK, IDOK);
+    Exit;
+  end;
   { Finish an interrupted update: without the new folder the backup is the installation. }
   if DirExists(Backup) then begin
     if DirExists(Target) then
@@ -506,12 +549,15 @@ begin
     end;
   end;
   DeleteStaleStages();
+  Stage := Root + '\.install-@ID@.' + GetDateTimeString('yyyymmddhhnnsszzz', #0, #0);
   Result := True;
 end;
 
 procedure CurStepChanged(CurStep: TSetupStep);
 begin
   if CurStep = ssPostInstall then begin
+    if not IsAbsentOrOwnedFolder(Target) or not IsAbsentOrOwnedFolder(Backup) then
+      RaiseException('An unrecognized folder is using this add-on''s installation or backup path.');
     { Publish by rename: the application never sees a partially copied package. }
     if DirExists(Target) and not RenameFile(Target, Backup) then
       RaiseException('Cannot update the add-on. Close applications using its files and retry.');

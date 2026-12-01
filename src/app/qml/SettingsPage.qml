@@ -53,6 +53,27 @@ Popup {
         function onVehicleChanged() { root.pending = App.equipment.slice(); root.confirmStop = false }
     }
     Dialog {
+        id: licenseDialog
+        property string licenseText: ""
+        parent: Overlay.overlay
+        anchors.centerIn: Overlay.overlay
+        modal: true
+        width: Math.min(640, root.width - 24)
+        height: Math.min(460, root.height - 24)
+        title: "License and attribution"
+        standardButtons: Dialog.Close
+        onClosed: licenseText = ""
+        contentItem: ScrollView {
+            TextArea {
+                readOnly: true
+                selectByMouse: true
+                textFormat: TextEdit.PlainText
+                wrapMode: TextEdit.Wrap
+                text: licenseDialog.licenseText || "The verified license is unavailable or exceeds the 1 MB display limit."
+            }
+        }
+    }
+    Dialog {
         id: removeAddonDialog
         property string addonId: ""
         property string addonName: ""
@@ -189,11 +210,13 @@ Popup {
                                 }
                                 Button {
                                     text: "License"
-                                    // Only a verified package offers its license (a file inside the package).
-                                    visible: modelData.active && modelData.licenseUrl !== ""
-                                    onClicked: Qt.openUrlExternally(modelData.licenseUrl)
+                                    visible: modelData.active
+                                    onClicked: {
+                                        licenseDialog.licenseText = App.addonLicenseText(modelData.id)
+                                        licenseDialog.open()
+                                    }
                                     ToolTip.visible: hovered
-                                    ToolTip.text: "Open the package's license and attribution file"
+                                    ToolTip.text: "Show the package's license and attribution"
                                 }
                                 Button {
                                     text: "Remove…"

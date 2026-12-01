@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 import re
+import shutil
 import struct
 import subprocess
 import sys
@@ -217,7 +218,7 @@ class PosixInstaller(unittest.TestCase):
         # Interrupted after the old folder was moved aside: the backup is the installation.
         backup = self.addons / f".backup-{self.manifest['id']}"
         backup.mkdir(parents=True)
-        (backup / "addon.json").write_text("{}")
+        shutil.copyfile(self.payload / "addon.json", backup / "addon.json")
         stale_stage = self.addons / f".install-{self.manifest['id']}.abc123"
         stale_stage.mkdir()
         result = self.run_installer("--uninstall")
@@ -227,9 +228,30 @@ class PosixInstaller(unittest.TestCase):
         # Interrupted after the new folder was published: only the backup's deletion remained.
         self.assertEqual(self.run_installer().returncode, 0)
         backup.mkdir()
+        shutil.copyfile(self.payload / "addon.json", backup / "addon.json")
         self.assertEqual(self.run_installer().returncode, 0)
         self.assertFalse(backup.exists())
         self.assertTrue((self.installed / "addon.json").is_file())
+
+    def test_preserves_unrecognized_folders(self):
+        self.installed.mkdir(parents=True)
+        note = self.installed / "personal-note.txt"
+        note.write_text("Unrelated data")
+        for args in [(), ("--uninstall",)]:
+            with self.subTest(args=args):
+                result = self.run_installer(*args)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn("unrecognized", result.stderr)
+                self.assertEqual(note.read_text(), "Unrelated data")
+
+        # A backup with a different ID must not be restored or purged either.
+        backup = self.addons / f".backup-{self.manifest['id']}"
+        self.installed.rename(backup)
+        (backup / "addon.json").write_text(json.dumps(dict(self.manifest, id="another-addon"), indent=2))
+        result = self.run_installer()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertFalse(self.installed.exists())
+        self.assertEqual((backup / note.name).read_text(), "Unrelated data")
 
     def test_stale_and_live_locks(self):
         lock = self.addons / f".lock-{self.manifest['id']}"
@@ -266,10 +288,22 @@ class NativeInstaller(unittest.TestCase):
                 addons = root / "native installed"
                 env = dict(os.environ, ECUSIM_ADDONS_DIR=str(addons))
                 setup = [str(result), "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART"]
-                # An interrupted earlier update left only its backup: Setup completes it.
+                installed = addons / manifest["id"]
                 backup = addons / f".backup-{manifest['id']}"
-                backup.mkdir(parents=True)
-                (backup / "addon.json").write_text("{}")
+                installed.mkdir(parents=True)
+                note = installed / "personal-note.txt"
+                note.write_text("Unrelated data")
+                self.assertNotEqual(subprocess.run(setup, env=env).returncode, 0)
+                self.assertEqual(note.read_text(), "Unrelated data")
+                installed.rename(backup)
+                backup_manifest = backup / "addon.json"
+                backup_manifest.write_text(json.dumps(dict(manifest, id="another-addon"), indent=2))
+                self.assertNotEqual(subprocess.run(setup, env=env).returncode, 0)
+                self.assertFalse(installed.exists())
+                self.assertEqual((backup / note.name).read_text(), "Unrelated data")
+
+                # An interrupted earlier update left only its backup: Setup completes it.
+                shutil.copyfile(payload / "addon.json", backup_manifest)
                 (addons / f".install-{manifest['id']}.20000101000000000").mkdir()
                 # Staging of another add-on whose ID starts with this one's: not ours to delete.
                 other = addons / f".install-{manifest['id']}-other.20000101000000000"
@@ -289,7 +323,6 @@ class NativeInstaller(unittest.TestCase):
                 finally:
                     kernel32.CloseHandle(ctypes.c_void_p(mutex))
                 subprocess.run(setup, env=env, check=True)
-                installed = addons / manifest["id"]
                 self.assertEqual(json.loads((installed / "addon.json").read_text(encoding="utf-8"))["id"], manifest["id"])
                 self.assertEqual(sorted(p.name for p in addons.iterdir()), sorted([manifest["id"], other.name]))
             else:

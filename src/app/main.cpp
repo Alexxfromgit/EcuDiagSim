@@ -162,14 +162,9 @@ int main(int argc, char *argv[])
         if (parser.isSet(vehicleOpt) || parser.isSet(scenarioOpt)) {
             if (!controller->waitForAddons()) {
                 qWarning("Add-ons are still being checked; starting with the original sedan");
-                controller->cancelPendingVehicle();
-            }
-        }
-        if (parser.isSet(vehicleOpt)) {
-            controller->setVehicleId(parser.value(vehicleOpt));
-            if (controller->vehicleId() != parser.value(vehicleOpt)) {
+                controller->useSedanAtStartup();
+            } else if (parser.isSet(vehicleOpt) && !controller->setStartupVehicle(parser.value(vehicleOpt))) {
                 qWarning("--vehicle: no installed vehicle with this ID; using the original sedan");
-                controller->cancelPendingVehicle(); // never switched later, under a running lesson
             }
         }
         if (parser.isSet(speedOpt))
