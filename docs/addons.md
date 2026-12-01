@@ -85,7 +85,10 @@ to reference a `profile` JSON file with physical parameters, evidence and marker
   The viewer normalises its size, ground position and heading; diagnostic markers use the
   simulation's illustrative layout.
 - **Lessons:** each vehicle gets the application's built-in lessons for its simulation (see
-  [manual cars and motorcycles](lessons/manual-and-motorcycle.md)). Packaged lessons use the
+  [manual cars and motorcycles](lessons/manual-and-motorcycle.md)). Those lessons are written for
+  the generic vehicles: when a [vehicle profile](#vehicle-profiles-schema-2) changes the physics, the
+  application first runs each of them on the profile in the background and offers only those that
+  pass with the selected equipment. Packaged lessons use the
   [scenario format](scenarios.md), must list the vehicle's simulation in `"simulations"`, need a
   name and steps, and may require only equipment the vehicle offers.
 - **Files:** only `.glb`, `.json`, `.txt` and `.md`, with portable names. The packaging tool adds
@@ -150,7 +153,14 @@ and `reference`. These are text references; loading a profile never fetches a UR
 The numeric bounds in `resources/vehicle-profiles/parameter-rules.json` are shared by the C++
 loader and Python builder. `ratios` is an array of 1-6 strictly decreasing positive forward
 ratios; it determines the gear count, with no zero placeholder. Unspecified parameters retain
-training defaults. Cross-field checks reject invalid fuel capacities and engine speed limits.
+training defaults. The bounds keep every value within what the simulation can report: the
+redline plus the 200 rpm limiter overshoot fits CAN `EngineRPM` and OBD PID 0C, peak torque fits
+CAN `EngineTorque`, and the wheel radius gives a rolling circumference within the ABS coding range
+(1600-2400 mm), which becomes the ABS factory coding. Cross-field checks reject invalid fuel
+capacities and engine speed limits: the crank sensor range must cover the limiter overshoot, idle
+must stay below the inherited idle-hold speed (and so below the overrun fuel cut-off), and
+displacement and redline may demand at most 500 g/s of air, for which the MAF range is fitted with
+25 % headroom. Text limits count Unicode characters, and IDs must match the whole pattern.
 The current plant still uses a torque parabola and generic control logic; numeric overrides do
 not establish OEM calibration or diagnostic compatibility.
 

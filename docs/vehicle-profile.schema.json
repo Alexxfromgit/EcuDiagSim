@@ -74,8 +74,8 @@
           "properties": {
             "value": {
               "type": "number",
-              "minimum": 0.1,
-              "maximum": 1
+              "minimum": 0.26,
+              "maximum": 0.38
             }
           }
         },
@@ -135,7 +135,7 @@
             "value": {
               "type": "number",
               "minimum": 3000,
-              "maximum": 20000
+              "maximum": 15800
             }
           }
         },
@@ -145,7 +145,7 @@
             "value": {
               "type": "number",
               "minimum": 3000,
-              "maximum": 25000
+              "maximum": 16000
             }
           }
         },
@@ -155,7 +155,7 @@
             "value": {
               "type": "number",
               "minimum": 5,
-              "maximum": 2000
+              "maximum": 1500
             }
           }
         },

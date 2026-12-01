@@ -28,9 +28,9 @@ Rectangle {
             model: { id: App.vehicleId, name: App.vehicleName, simulation: App.simulation, size: App.modelAssetSize,
                 revision: App.modelRevision,
                 url: App.vehicleId === "sedan" ? "" : "ecusim-model://vehicle/" + App.vehicleId + ".glb?revision=" + App.modelRevision },
-            // The viewer reads the profile from the vehicle; it is a separate property in the app
-            // so that the per-frame vehicle map stays small.
-            vehicle: Object.assign({}, v, { profile: App.vehicleProfile })
+            // The immutable profile travels separately (bridge.profileJson), only when the vehicle
+            // changes; the viewer keeps its parsed copy instead of receiving it with every refresh.
+            vehicle: v
         })
     }
 
@@ -39,6 +39,7 @@ Rectangle {
         id: bridge
         WebChannel.id: "vehicleBridge"
         property string stateJson: "{}"
+        property string profileJson: App.vehicleProfileJson
         property bool displayActive: root.visible
         function viewerReady() {
             root.ready = true

@@ -347,3 +347,32 @@ test("add-on model attribution tolerates any JSON in glTF extras", async () => {
     assert.equal(named.text, "Jane Doe · CC BY 4.0");
     assert.equal(named.detail, "Bike · Jane Doe (studio) · CC-BY-4.0 (link)");
 });
+
+// Review finding: a profile model was scaled to its length, but the camera kept framing a 4.8 m car.
+test("profile model framing follows the normalized model", async () => {
+    // GLTFLoader imports the bare specifier "three", which the page maps with an import map.
+    const three = new URL("../resources/vehicle-viewer/vendor/three.module.min.js", import.meta.url).href;
+    const nodeModule = await import("node:module");
+    if (nodeModule.registerHooks) nodeModule.registerHooks({ resolve: (specifier, context, next) => next(specifier === "three" ? three : specifier, context) });
+    else nodeModule.register("data:text/javascript," + encodeURIComponent(
+        `export const resolve = (specifier, context, next) => next(specifier === "three" ? ${JSON.stringify(three)} : specifier, context);`));
+    const { createProfileVehicle } = await import("../resources/vehicle-viewer/profile-model.js");
+    // One triangle 2 m wide, 1 m high and 4 m long, in a self-contained GLB.
+    const bin = Buffer.from(new Float32Array([-1, 0, -2, 1, 1, -2, 0, .5, 2]).buffer);
+    const json = Buffer.from(JSON.stringify({ asset: { version: "2.0" }, scene: 0, scenes: [{ nodes: [0] }], nodes: [{ mesh: 0 }],
+        meshes: [{ primitives: [{ attributes: { POSITION: 0 } }] }],
+        accessors: [{ bufferView: 0, componentType: 5126, count: 3, type: "VEC3", min: [-1, 0, -2], max: [1, 1, 2] }],
+        bufferViews: [{ buffer: 0, byteLength: bin.length }], buffers: [{ byteLength: bin.length }] }));
+    const pad = (data, fill) => Buffer.concat([data, Buffer.alloc(-data.length % 4 & 3, fill)]);
+    const chunk = (data, type) => { const header = Buffer.alloc(8); header.writeUInt32LE(data.length, 0); header.writeUInt32LE(type, 4); return Buffer.concat([header, data]); };
+    const body = Buffer.concat([chunk(pad(json, 0x20), 0x4E4F534A), chunk(pad(bin, 0), 0x004E4942)]);
+    const header = Buffer.alloc(12); header.writeUInt32LE(0x46546c67, 0); header.writeUInt32LE(2, 4); header.writeUInt32LE(12 + body.length, 8);
+    const glb = Buffer.concat([header, body]);
+
+    const vehicle = createProfileVehicle("automatic-car", null, 12);
+    assert.deepEqual(vehicle.bounds, [1.0, 1.5, 2.4], "the placeholder keeps its own framing");
+    await vehicle.load(glb.buffer.slice(glb.byteOffset, glb.byteOffset + glb.length));
+    const [halfWidth, height, halfLength] = vehicle.bounds;
+    assert.ok(Math.abs(halfLength - 6) < 1e-6, `half length ${halfLength}`);
+    assert.ok(Math.abs(halfWidth - 3) < 1e-6 && Math.abs(height - 3) < 1e-6, `${halfWidth} x ${height}`);
+});

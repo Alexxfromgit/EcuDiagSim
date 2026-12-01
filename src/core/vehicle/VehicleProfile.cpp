@@ -17,14 +17,21 @@ static void initializeProfileResources()
 
 namespace ecusim {
 namespace {
-bool text(const QJsonValue &v, int maximum = 2000)
+bool text(const QJsonValue &v, qsizetype maximum = 2000)
 {
-    if (!v.isString() || v.toString().trimmed().isEmpty() || v.toString().size() > maximum)
+    const QString s = v.toString();
+    if (!v.isString() || s.trimmed().isEmpty())
         return false;
-    for (QChar c : v.toString())
-        if (c.unicode() < 32 && c != QLatin1Char('\n'))
+    // Count Unicode characters (code points), as the packager and the JSON schema do; a QString
+    // stores characters outside the BMP as two UTF-16 units.
+    qsizetype characters = 0;
+    for (qsizetype i = 0; i < s.size(); ++i) {
+        if (s.at(i).unicode() < 32 && s.at(i) != QLatin1Char('\n'))
             return false;
-    return true;
+        if (!(s.at(i).isLowSurrogate() && i > 0 && s.at(i - 1).isHighSurrogate()))
+            ++characters;
+    }
+    return characters <= maximum;
 }
 
 bool evidence(const QJsonObject &record, const QJsonObject &sources)
@@ -65,7 +72,8 @@ std::shared_ptr<const VehicleProfile> VehicleProfile::parse(const QJsonObject &j
         || !json.value(QStringLiteral("markers")).isObject()) return fail(QStringLiteral("Profile sections must be objects."));
     const auto sources = json.value(QStringLiteral("sources")).toObject();
     if (sources.isEmpty() || sources.size() > 64) return fail(QStringLiteral("Profile needs 1-64 sources."));
-    static const QRegularExpression id(QStringLiteral("^[a-z0-9][a-z0-9_-]{0,63}$"));
+    // \A...\z, not ^...$: '$' would also match before a trailing newline ("ecm\n").
+    static const QRegularExpression id(QRegularExpression::anchoredPattern(QStringLiteral("[a-z0-9][a-z0-9_-]{0,63}")));
     for (auto it = sources.begin(); it != sources.end(); ++it) {
         const auto source = it.value().toObject();
         if (!id.match(it.key()).hasMatch() || source.size() != 2 || !text(source.value(QStringLiteral("title")))
@@ -111,9 +119,15 @@ std::shared_ptr<const VehicleProfile> VehicleProfile::parse(const QJsonObject &j
         }
     }
     const auto &p = result->parameters;
+    // The engine runs up to the rev limiter's overshoot, which the crank sensor must still measure.
+    // Idle stays below the inherited idle-hold speed (and so below the overrun fuel cut-off);
+    // otherwise a closed throttle at idle would brake the engine and cut its fuel.
     if (p.startFuelL > p.tankL || p.lowFuelL >= p.tankL || p.idleRpm >= p.redlineRpm
-        || p.peakTorqueRpm >= p.redlineRpm || p.ckpMaxRpm < p.redlineRpm)
+        || p.peakTorqueRpm >= p.redlineRpm || p.ckpMaxRpm < p.redlineRpm + kRevLimiterOvershootRpm
+        || p.idleRpm >= p.idleHoldRpm || p.idleHoldRpm >= p.fuelCutRpm)
         return fail(QStringLiteral("Inconsistent fuel or engine parameter limits."));
+    if (maxEngineAirGps(p) > kMaxProfileAirGps)
+        return fail(QStringLiteral("Displacement and redline exceed the air flow the MAF sensor can report."));
     if (json.contains(QStringLiteral("modelRotationDeg"))) {
         const auto rotation = json.value(QStringLiteral("modelRotationDeg")).toObject();
         const auto value = rotation.value(QStringLiteral("value"));

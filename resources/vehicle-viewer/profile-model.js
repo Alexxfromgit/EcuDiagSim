@@ -9,6 +9,8 @@ export function createProfileVehicle(simulation, profile = null, lengthM = null)
     const root = new THREE.Group(), shell = new THREE.Group(), components = new THREE.Group();
     root.name = simulation; root.add(shell, components);
     let diagnosticMode = true, snapshot = {}, loaded = false, credit = { text: "EcuDiagSim training geometry", detail: "Procedural training model" };
+    // Camera framing: half width, height and half length of the placeholder, then of the loaded model.
+    let frame = bike ? [.48, 1.35, 1.18] : [1.0, 1.5, 2.4];
     const originals = new Map();
     const box = (size, position, color, parent = shell) => {
         const mesh = new THREE.Mesh(new THREE.BoxGeometry(...size), new THREE.MeshStandardMaterial({ color, roughness: .4, metalness: .35 }));
@@ -97,14 +99,16 @@ export function createProfileVehicle(simulation, profile = null, lengthM = null)
         imported.updateMatrixWorld(true); bounds.setFromObject(imported);
         const center = bounds.getCenter(new THREE.Vector3());
         imported.position.add(new THREE.Vector3(-center.x, -bounds.min.y, -center.z));
+        imported.updateMatrixWorld(true); bounds.setFromObject(imported);
         imported.traverse(object => { if (object.isMesh) { object.castShadow = true; object.receiveShadow = true; } });
         for (const child of [...shell.children]) { shell.remove(child); disposeObject(child); }
         originals.clear(); shell.add(imported); loaded = true;
+        frame = [Math.max(-bounds.min.x, bounds.max.x), bounds.max.y, Math.max(-bounds.min.z, bounds.max.z)];
         remember(); diagnostic(diagnosticMode); applyState(snapshot);
     }
     remember(); diagnostic(true);
     return { root, shell, parts, load, diagnostic, applyState, hasMotion: () => false, advance() {},
-        get loaded() { return loaded; }, get credit() { return credit; }, bounds: bike ? [.48, 1.35, 1.18] : [1.0, 1.5, 2.4] };
+        get loaded() { return loaded; }, get credit() { return credit; }, get bounds() { return frame; } };
 }
 
 export function disposeObject(root) {
