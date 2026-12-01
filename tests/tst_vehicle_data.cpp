@@ -3,9 +3,15 @@
 #include "addons/AddonRegistry.h"
 #include "vehicle/VehicleProfile.h"
 #include "sim/ScenarioRunner.h"
+#include "diag/DtcCatalog.h"
+#include "ecu/Ecus.h"
 
 #include <QJsonDocument>
 #include <QTemporaryDir>
+
+#include <cmath>
+#include <initializer_list>
+#include <utility>
 
 using namespace ecusim;
 
@@ -15,6 +21,30 @@ QJsonObject honda()
     QFile file(QStringLiteral(ECUSIM_SOURCE_DIR "/addons/honda-accord-cu2/profile.json"));
     if (!file.open(QIODevice::ReadOnly)) qFatal("Cannot read Honda profile fixture");
     return QJsonDocument::fromJson(file.readAll()).object();
+}
+
+/// The Honda profile with some parameters overridden (evidence borrowed from tankL).
+QJsonObject hondaWith(std::initializer_list<std::pair<const char *, double>> values)
+{
+    auto json = honda();
+    auto parameters = json.value(QStringLiteral("parameters")).toObject();
+    const auto evidence = parameters.value(QStringLiteral("tankL")).toObject();
+    for (const auto &[name, value] : values) {
+        auto record = evidence;
+        record[QStringLiteral("value")] = value;
+        parameters[QLatin1String(name)] = record;
+    }
+    json[QStringLiteral("parameters")] = parameters;
+    return json;
+}
+
+std::shared_ptr<const VehicleProfile> parsed(const QJsonObject &json)
+{
+    QString error;
+    auto profile = VehicleProfile::parse(json, VehicleKind::AutomaticCar, &error);
+    if (!profile)
+        qWarning("%s", qPrintable(error));
+    return profile;
 }
 }
 
@@ -28,6 +58,10 @@ private slots:
     void invalidProfiles_data();
     void invalidProfiles();
     void registryRequiresSchemaTwo();
+    void textAndIdentifiersMatchThePackager();
+    void fastEngineFitsCanAndObd();
+    void largeEngineMafStaysHealthy();
+    void absCodingFollowsTheWheels();
     void personalBaselineLesson();
 };
 
@@ -128,6 +162,14 @@ void tst_VehicleData::invalidProfiles_data()
     QTest::newRow("seven ratios") << QStringLiteral("ratios") << QJsonValue(QJsonArray{7, 6, 5, 4, 3, 2, 1});
     QTest::newRow("non-decreasing ratios") << QStringLiteral("ratios") << QJsonValue(QJsonArray{3, 3, 1});
     QTest::newRow("zero ratio") << QStringLiteral("ratios") << QJsonValue(QJsonArray{3, 0});
+    // Review findings: limits the transport, the sensors and the inherited thresholds cannot carry.
+    QTest::newRow("redline beyond CAN and OBD rpm") << QStringLiteral("redlineRpm") << QJsonValue(16000);
+    QTest::newRow("torque beyond CAN EngineTorque") << QStringLiteral("peakTorqueNm") << QJsonValue(1600);
+    QTest::newRow("crank range below the limiter overshoot") << QStringLiteral("ckpMaxRpm") << QJsonValue(7300);
+    QTest::newRow("idle at the idle-hold speed") << QStringLiteral("idleRpm") << QJsonValue(1100);
+    QTest::newRow("idle above the fuel cut-off") << QStringLiteral("idleRpm") << QJsonValue(1500);
+    QTest::newRow("tyres outside the ABS coding range") << QStringLiteral("wheelRadiusM") << QJsonValue(.4);
+    QTest::newRow("air flow beyond the MAF range") << QStringLiteral("displacementL") << QJsonValue(10);
 }
 
 void tst_VehicleData::invalidProfiles()
@@ -178,6 +220,106 @@ void tst_VehicleData::registryRequiresSchemaTwo()
     markers[QStringLiteral("ecm")] = marker;
     json[QStringLiteral("markers")] = markers;
     QVERIFY(!VehicleProfile::parse(json, VehicleKind::AutomaticCar, &error));
+}
+
+// Review findings: the loader counted UTF-16 units, and '$' accepted an identifier with a trailing
+// newline. Both must agree with scripts/vehicle_profile.py.
+void tst_VehicleData::textAndIdentifiersMatchThePackager()
+{
+    const auto withNote = [](const QString &note) {
+        auto json = honda();
+        auto parameters = json.value(QStringLiteral("parameters")).toObject();
+        auto record = parameters.value(QStringLiteral("tankL")).toObject();
+        record[QStringLiteral("note")] = note;
+        parameters[QStringLiteral("tankL")] = record;
+        json[QStringLiteral("parameters")] = parameters;
+        return json;
+    };
+    const QString emoji = QString::fromUtf8("\xF0\x9F\x9A\x97"); // one character, two UTF-16 units
+    QVERIFY(parsed(withNote(emoji.repeated(1001)))); // 2002 UTF-16 units, 1001 characters
+    QVERIFY(parsed(withNote(QString(2000, u'x'))));
+    QString error;
+    QVERIFY(!VehicleProfile::parse(withNote(emoji.repeated(2001)), VehicleKind::AutomaticCar, &error));
+    QVERIFY(!VehicleProfile::parse(withNote(QString(2001, u'x')), VehicleKind::AutomaticCar, &error));
+
+    auto json = honda();
+    auto markers = json.value(QStringLiteral("markers")).toObject();
+    markers[QStringLiteral("ecm\n")] = markers.value(QStringLiteral("ecm"));
+    json[QStringLiteral("markers")] = markers;
+    QVERIFY(!VehicleProfile::parse(json, VehicleKind::AutomaticCar, &error));
+    json = honda();
+    auto sources = json.value(QStringLiteral("sources")).toObject();
+    sources[sources.begin().key() + QLatin1Char('\n')] = sources.begin().value();
+    json[QStringLiteral("sources")] = sources;
+    QVERIFY(!VehicleProfile::parse(json, VehicleKind::AutomaticCar, &error));
+}
+
+// Review finding: a 20,000 rpm redline and a 2,000 Nm peak passed validation but saturate CAN
+// EngineRPM / OBD PID 0C (16,383.75 rpm) and CAN EngineTorque (1,547.5 Nm). At the new limits
+// the engine, at the limiter, still reads true on the bus and over OBD.
+void tst_VehicleData::fastEngineFitsCanAndObd()
+{
+    VehicleConfig config;
+    config.setProfile(parsed(hondaWith({{"redlineRpm", 15800}, {"ckpMaxRpm", 16000}, {"peakTorqueNm", 1500},
+        {"peakTorqueRpm", 9000}, {"torqueSpanRpm", 25000}})));
+    QVERIFY(config.profile());
+    Simulation sim(config);
+    testutil::startEngine(sim);
+    sim.driver().selector = Selector::N;
+    sim.driver().throttlePedal = 1.0;
+    sim.run(8000);
+    const double rpm = sim.vehicle().engineRpm();
+    QVERIFY2(rpm > 15000, qPrintable(QString::number(rpm)));
+    QVERIFY(std::abs(sim.signal(QStringLiteral("EngineRPM")) - rpm) < 5);
+    const QByteArray pid = testutil::ask(sim, DiagId::EcmRequest, "01 0C");
+    QCOMPARE(pid.size(), 4);
+    QVERIFY(std::abs((static_cast<quint8>(pid[2]) * 256 + static_cast<quint8>(pid[3])) / 4.0 - rpm) < 50);
+    QVERIFY(sim.vehicle().engineTorque() > 1300);
+    QVERIFY(std::abs(sim.signal(QStringLiteral("EngineTorque")) - sim.vehicle().engineTorque()) < 1);
+}
+
+// Review finding: the MAF kept its 200 g/s range while a large profiled engine draws more air,
+// so a healthy meter read wrong and the ECM set a MAF fault.
+void tst_VehicleData::largeEngineMafStaysHealthy()
+{
+    auto config = VehicleConfig::fromIds({QStringLiteral("engine_obd")});
+    config.setProfile(parsed(hondaWith({{"displacementL", 6.0}, {"redlineRpm", 5800}})));
+    QVERIFY(config.profile());
+    Simulation sim(config);
+    QVERIFY(sim.sensors().maf.config().physMax > maxEngineAirGps(sim.vehicle().params()));
+    testutil::startEngine(sim);
+    sim.driver().selector = Selector::N;
+    sim.driver().throttlePedal = 1.0;
+    sim.run(12000);
+    QVERIFY2(sim.vehicle().airMassGps() > 250, qPrintable(QString::number(sim.vehicle().airMassGps())));
+    QVERIFY(std::abs(sim.sensors().maf.value() - sim.vehicle().airMassGps()) < 1);
+    for (const quint32 code : {dtc::P0101, dtc::P0102, dtc::P0103})
+        QVERIFY(!sim.ecm().dtcs().testFailed(code));
+    // The generic engines keep the original meter.
+    Simulation sedan(VehicleConfig::fromIds({QStringLiteral("engine_obd")}));
+    QCOMPARE(sedan.sensors().maf.config().physMax, 200.0);
+}
+
+// Review finding: the ABS kept the 1948 mm coding of the generic tyres for every profile.
+void tst_VehicleData::absCodingFollowsTheWheels()
+{
+    VehicleConfig config;
+    config.setProfile(parsed(honda())); // 0.33435 m: 2101 mm
+    Simulation sim(config);
+    QCOMPARE(sim.abs().factoryCircumferenceMm(), 2101);
+    QCOMPARE(sim.abs().circumferenceMm(), 2101);
+    testutil::startEngine(sim);
+    QCOMPARE(testutil::ask(sim, DiagId::AbsRequest, "22 01 00"), testutil::hex("62 01 00 00 08 35"));
+    testutil::driveTo(sim, 50.0);
+    sim.run(500);
+    QVERIFY(std::abs(sim.signal(QStringLiteral("VehicleSpeed")) - sim.vehicle().speedKph()) < 1.0);
+    // A replaced module is repaired with the factory coding of these tyres.
+    QVERIFY(sim.injectFault(QStringLiteral("abs"), {FaultType::Unconfigured}));
+    sim.run(200);
+    sim.clearFault(QStringLiteral("abs"));
+    sim.run(200);
+    QCOMPARE(sim.abs().circumferenceMm(), 2101);
+    QCOMPARE(Simulation().abs().circumferenceMm(), AbsEcu::kDefaultCircumferenceMm);
 }
 
 QTEST_GUILESS_MAIN(tst_VehicleData)

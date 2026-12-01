@@ -113,11 +113,16 @@ QVariantList ScannerViewModel::codings() const
     switch (m_target) {
     case 2: {
         // With ESC fitted the factory flags are 01: an example of 00 would code the ESC out.
+        // Likewise the example circumference is that of the fitted tyres (a profile may differ).
         const bool esc = m_app->sim().abs().escFitted();
+        const int mm = m_app->sim().abs().factoryCircumferenceMm();
+        const QString circumference = QStringLiteral("%1 %2").arg(mm >> 8, 2, 16, QLatin1Char('0'))
+                                          .arg(mm & 0xFF, 2, 16, QLatin1Char('0')).toUpper();
         return {item(0x0100, QStringLiteral("Variant coding"),
-            QStringLiteral("3 bytes: flags (bit0 stability control%1), rolling circumference in mm, e.g. 07 9C = 1948 mm")
-                .arg(esc ? QStringLiteral(", fitted: keep it set") : QStringLiteral(", not fitted: 00")),
-            esc ? QStringLiteral("01 07 9C") : QStringLiteral("00 07 9C"))};
+            QStringLiteral("3 bytes: flags (bit0 stability control%1), rolling circumference in mm, e.g. %2 = %3 mm")
+                .arg(esc ? QStringLiteral(", fitted: keep it set") : QStringLiteral(", not fitted: 00"), circumference)
+                .arg(mm),
+            (esc ? QStringLiteral("01 ") : QStringLiteral("00 ")) + circumference)};
     }
     case 4:
         return {item(0x0100, QStringLiteral("Variant coding"),

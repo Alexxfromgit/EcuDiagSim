@@ -833,6 +833,11 @@ void tst_HondaElectrical::rejectsInvalidCircuits()
     auto legacy = hondaConfig().profile()->document;
     legacy.remove("electrical"); legacy["profileVersion"] = 1;
     QVERIFY(VehicleProfile::parse(legacy, VehicleKind::AutomaticCar, nullptr));
+    // Labels are limited in characters, as the packager counts them: 101 emoji are 202 UTF-16 units.
+    const auto labelled = edit(edit, hondaConfig().profile()->document, QJsonArray{"electrical", "nodes", "ground"},
+        0, QString::fromUtf8("\xF0\x9F\x9A\x97").repeated(101)).toObject();
+    QString error;
+    QVERIFY2(VehicleProfile::parse(labelled, VehicleKind::AutomaticCar, &error), qPrintable(error));
 }
 
 void tst_HondaElectrical::measurementExpectationsFailClosed()
