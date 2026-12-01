@@ -227,6 +227,10 @@ void tst_App::builtinLessonsFollowTheProfile()
     QVERIFY(!app.lessonCheckPending());
     QCOMPARE(lessonPaths(app), generic);
 
+    // Settings lists each item's lessons from the same list, so it follows the same notifier.
+    const QMetaObject *meta = app.metaObject();
+    QCOMPARE(meta->property(meta->indexOfProperty("equipmentCatalog")).notifySignal().name(), QByteArray("scenariosChanged"));
+
     // Changed physics: no built-in lesson until it is known to pass on this profile.
     QSignalSpy listChanged(&app, &AppController::scenariosChanged);
     app.setVehicleId(QStringLiteral("small-tank-car"));
@@ -245,6 +249,17 @@ void tst_App::builtinLessonsFollowTheProfile()
     QCOMPARE(app.scenarioState(), QStringLiteral("idle"));
     app.runScenario(wheelLesson);
     QCOMPARE(app.scenarioState(), QStringLiteral("running"));
+
+    // Review finding: --scenario 1 picked from the list while the check was pending. A number is
+    // resolved once the list is final, against the list the Lessons tab shows.
+    app.setVehicleId(QStringLiteral("markers-only-car"));
+    app.setVehicleId(QStringLiteral("small-tank-car"));
+    QVERIFY(app.lessonCheckPending());
+    QVERIFY(app.runStartupScenario(QStringLiteral("1")));
+    QVERIFY(!app.lessonCheckPending());
+    QCOMPARE(app.scenarioName(), app.scenarios().first().toMap().value(QStringLiteral("name")).toString());
+    QVERIFY(!app.runStartupScenario(QStringLiteral("999")));
+    QVERIFY(app.message().contains(QStringLiteral("No lesson number 999")));
 
     app.setVehicleId(QStringLiteral("sedan"));
     QVERIFY(!app.lessonCheckPending());

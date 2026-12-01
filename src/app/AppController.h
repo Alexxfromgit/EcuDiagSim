@@ -43,7 +43,9 @@ class AppController : public QObject
     Q_PROPERTY(bool reducedMotion READ reducedMotion WRITE setReducedMotion NOTIFY settingsChanged)
 
     // --- vehicle equipment ---
-    Q_PROPERTY(QVariantList equipmentCatalog READ equipmentCatalog NOTIFY vehicleChanged)
+    /// Lists, per item, the lessons that use it: follows the lesson list (scenariosChanged is also
+    /// emitted for every vehicle change).
+    Q_PROPERTY(QVariantList equipmentCatalog READ equipmentCatalog NOTIFY scenariosChanged)
     Q_PROPERTY(QVariantList vehicleCatalog READ vehicleCatalog NOTIFY addonsChanged)
     /// The selected vehicle: "sedan" (built in) or an installed add-on vehicle's ID.
     Q_PROPERTY(QString vehicleId READ vehicleId WRITE setVehicleId NOTIFY vehicleChanged)
@@ -258,6 +260,9 @@ public:
     bool lessonCheckPending() const { return m_lessonCheckPending; }
     /// Waits for the background lesson check (tests). False on timeout.
     bool waitForLessonCheck(int timeoutMs = 300000);
+    /// The --scenario start-up option: a lesson file, or the number (1..n) of a listed lesson,
+    /// resolved once the lesson list is final. False, with a message, when nothing started.
+    bool runStartupScenario(const QString &value, int timeoutMs = 300000);
     QVariantList scenarioLog() const { return m_scenarioLog; }
     QString scenarioState() const;
     QString scenarioName() const;
