@@ -1,4 +1,8 @@
 build/
+cmake-build*/
+.DS_Store
+__pycache__/
+*.pyc
 out/
 .vs/
 .idea/

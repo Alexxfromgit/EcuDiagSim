@@ -1,10 +1,12 @@
 # Three.js 0.180.0
 
-Unmodified upstream files, bundled so the viewer needs no network connection or npm at runtime:
+Upstream files, bundled so the viewer needs no network connection or npm at runtime:
 
 - `build/three.module.min.js`
 - `build/three.core.min.js`
 - `examples/jsm/controls/OrbitControls.js`
+- `examples/jsm/loaders/GLTFLoader.js` (utility import adjusted to the flat vendor directory)
+- `examples/jsm/utils/BufferGeometryUtils.js`
 - `LICENSE`
 
 Source: <https://registry.npmjs.org/three/-/three-0.180.0.tgz>

@@ -1,0 +1,107 @@
+{
+  "name": "Motorcycle stand circuit diagnosis",
+  "description": "Unplug the side-stand switch, observe a simulator-defined P1601 circuit DTC and engine inhibition in gear, repair and clear the memory.",
+  "simulations": [
+    "motorcycle"
+  ],
+  "lesson": "docs/lessons/manual-and-motorcycle.md",
+  "level": "Beginner",
+  "topics": [
+    "Motorcycle",
+    "Circuit faults",
+    "DTC",
+    "UDS"
+  ],
+  "steps": [
+    {
+      "action": "ignition",
+      "value": "on"
+    },
+    {
+      "action": "warmUp"
+    },
+    {
+      "action": "startEngine"
+    },
+    {
+      "action": "waitFor",
+      "signal": "EngineRunning",
+      "value": 1,
+      "timeout": 5000
+    },
+    {
+      "action": "wait",
+      "ms": 3500
+    },
+    {
+      "action": "input",
+      "name": "sideStand",
+      "value": false
+    },
+    {
+      "action": "manualGear",
+      "value": 1
+    },
+    {
+      "action": "wait",
+      "ms": 200
+    },
+    {
+      "action": "inject",
+      "target": "side_stand",
+      "fault": "open"
+    },
+    {
+      "action": "wait",
+      "ms": 2500
+    },
+    {
+      "action": "expect",
+      "signal": "EngineRunning",
+      "value": 0,
+      "op": "=="
+    },
+    {
+      "action": "expect",
+      "ecu": "ECM",
+      "dtc": "P1601",
+      "status": "confirmed"
+    },
+    {
+      "action": "uds",
+      "ecu": "ECM",
+      "request": "19 02 08",
+      "expect": "59 02 FF",
+      "expectContains": "16 01 00"
+    },
+    {
+      "action": "clearFault",
+      "target": "side_stand"
+    },
+    {
+      "action": "wait",
+      "ms": 1000
+    },
+    {
+      "action": "uds",
+      "ecu": "ECM",
+      "request": "14 FF FF FF",
+      "expect": "54"
+    },
+    {
+      "action": "startEngine"
+    },
+    {
+      "action": "waitFor",
+      "signal": "EngineRunning",
+      "value": 1,
+      "timeout": 5000
+    },
+    {
+      "action": "expect",
+      "ecu": "ECM",
+      "dtc": "P1601",
+      "status": "absent"
+    }
+  ]
+}

@@ -1,0 +1,132 @@
+# Vehicle add-ons
+
+The public application includes the original sedan. Additional vehicle models, equipment
+selections and lessons are distributed independently, using per-user installers. The application
+never downloads models, needs a repository token or executes add-on code: its compiled
+simulations implement automatic cars, manual cars and motorcycles, and an add-on selects and
+configures one of them for each of its vehicles.
+
+## Installing and removing
+
+- Windows: run the add-on's `*-windows-Setup.exe`. Administrator access is not required.
+- macOS: open its DMG and run the enclosed Installer application, then choose Install or Remove.
+  The installer apps are not notarized by default: if macOS refuses to open one, use
+  **System Settings → Privacy & Security → Open Anyway** (macOS 15+) or Control-click → Open.
+- Linux: `chmod +x <package>.run`, then `./<package>.run`. `--uninstall` removes that package.
+- In the main app, Settings lists installed packages with version, publisher, license and the
+  reason a package is unavailable. **License** displays the verified license file as plain text
+  (up to 1 MB). **Remove** uninstalls a package's data. Windows add-ons are
+  managed there, not as separate entries under Installed apps.
+
+The app may stay open during installation: installers publish a finished package by renaming it
+into place, the app watches the add-on folder and checks it every two seconds, and new vehicles
+appear without a restart. Updating the selected vehicle's package resets and pauses its
+simulation; removing it returns to the original sedan. Other packages are unaffected.
+
+An interrupted installation (power loss, a killed installer) is completed by the next run of any
+installer for that package: a package moved aside for an update is restored or discarded, and
+partial copies and stale locks are removed. An installer refuses to replace an installation or
+backup folder whose manifest does not identify that add-on.
+
+Data lives outside the application and survives application updates:
+
+| Platform | Per-user add-on folder |
+| --- | --- |
+| Windows | `%LOCALAPPDATA%\EcuDiagSim-AddOns` |
+| macOS | `~/Library/Application Support/EcuDiagSim-AddOns` |
+| Linux | `${XDG_DATA_HOME:-~/.local/share}/EcuDiagSim-AddOns` |
+
+The separate `EcuDiagSim-AddOns` folder also keeps add-on data out of the Windows application's
+Velopack installation folder (`%LOCALAPPDATA%\EcuDiagSim`), which the main installer owns.
+`ECUSIM_ADDONS_DIR` selects another absolute folder for development and testing; installers and
+the app must use the same value.
+
+## Package format, schema 1
+
+One folder per package, named exactly as its ID, holds `addon.json` and data files. The manifest
+is described by [addon.schema.json](addon.schema.json), which editors can use for completion:
+
+```json
+{
+  "$schema": "https://raw.githubusercontent.com/Alexxfromgit/EcuDiagSim/main/docs/addon.schema.json",
+  "schemaVersion": 1,
+  "id": "example-motorcycles",
+  "name": "Example motorcycles",
+  "version": "1.0.0",
+  "publisher": "Example publisher",
+  "description": "Modern motorcycle training",
+  "license": "The model's actual license",
+  "licenseFile": "licenses/model.txt",
+  "vehicles": [{
+    "id": "example-road-bike",
+    "name": "Example road bike",
+    "description": "Six-speed sequential gearbox, two-wheel ABS",
+    "simulation": "motorcycle",
+    "model": "models/bike.glb",
+    "equipmentOptions": ["engine_obd"],
+    "defaultEquipment": ["engine_obd"],
+    "lessons": ["lessons/chain-drive.json"]
+  }]
+}
+```
+
+- **IDs** are lowercase ASCII letters, digits and hyphens, at most 64 characters. Vehicle IDs are
+  global across installed packages: conflicting packages are both disabled. `sedan` is reserved.
+- **`simulation`** is `automatic-car`, `manual-car` or `motorcycle`. Equipment identifiers are
+  `engine_obd`, `tpms`, `srs` and `esc`; a motorcycle supports `engine_obd` only. New simulations
+  or equipment need an application update; an older application rejects a package that uses
+  them with a message saying so.
+- **Compatibility** comes from `schemaVersion` and from that validation. Optional
+  `minAppVersion` / `maxAppVersion` (inclusive) restrict a package further, for example to the
+  release whose behaviour its lessons were written against.
+- **Model:** every vehicle needs a self-contained binary glTF 2.0 file (`.glb`, textures embedded).
+  The viewer normalises its size, ground position and heading; diagnostic markers use the
+  simulation's illustrative layout.
+- **Lessons:** each vehicle gets the application's built-in lessons for its simulation (see
+  [manual cars and motorcycles](lessons/manual-and-motorcycle.md)). Packaged lessons use the
+  [scenario format](scenarios.md), must list the vehicle's simulation in `"simulations"`, need a
+  name and steps, and may require only equipment the vehicle offers.
+- **Files:** only `.glb`, `.json`, `.txt` and `.md`, with portable names. The packaging tool adds
+  `files`, an inventory of every file with its size and SHA-256.
+
+The application rejects packages with an unknown schema, unsafe or undeclared files, links,
+executable payloads, a corrupt file, an incomplete GLB or invalid references. Limits: 32
+vehicles, 256 files and 512 MB per package, 150 MB per file, 128 lessons per vehicle. SHA-256
+detects corruption; it is not a publisher signature, so distribute installers through a trusted
+channel. Verification runs in the background and remembers digests by file size and modification
+time, so only new or changed files are hashed again. There is no online store, dependency
+resolution, executable extension or automatic update; installing a newer package with the same ID
+replaces the old one.
+
+## Building packages
+
+Keep licensed assets in a separate (private, if their license requires it) repository. Each
+package folder holds its source `addon.json` (without `files`), models, license/attribution
+files and lessons. The generic builder contains no models:
+
+```sh
+python3 scripts/package-addon.py --source path/to/packages/example-motorcycles --output dist --format check
+python3 scripts/package-addon.py --source path/to/packages/example-motorcycles --output dist --format linux
+```
+
+The builder needs Python 3.11+. Formats: `check` (validate only), `stage` (validated, hashed
+payload folder), `linux` (self-extracting `.run`), `macos` (DMG with a native installer app; build
+on macOS) and `windows` (Inno Setup 6 executable; build on Windows). Payloads are data only, so
+one Mac package serves Intel and Apple silicon and no installer contains CPU-specific add-on code.
+
+To test a release as users get it on Windows, `scripts/build-installers.ps1 -Version X.Y.Z` builds
+and tests the app, packs its Velopack installer, and builds a `windows` installer for every package
+in `addons/` and in a sibling `EcuDiagSim-AddOns/packages` checkout, into `dist/`. Models kept
+outside a package folder are passed with `-Models @{ '<package id>' = '<path to .glb>' }`; see the
+script's help (`Get-Help ./scripts/build-installers.ps1 -Full`) for the other options.
+
+The builder and the application implement the same rules; `tests/addon-conformance.json` holds
+the cases both test suites run, and a test checks that their size limits are equal.
+
+Installer apps for macOS are signed ad hoc unless `ECUSIM_CODESIGN_IDENTITY` names a Developer ID
+identity (notarize the DMG afterwards for frictionless distribution). Windows publisher signing
+is likewise a separate release step. No signing credential is part of this repository.
+
+Asset licenses continue to apply to every copy of a package, including copies shared with
+collaborators through a private repository: repository access does not grant any rights the
+asset license does not.

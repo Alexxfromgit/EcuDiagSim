@@ -3,6 +3,7 @@
 #include "ecu/Ecu.h"
 
 #include <array>
+#include <optional>
 
 namespace ecusim {
 
@@ -54,6 +55,10 @@ private:
     void abortAdaptation();
     QByteArray adaptationStatus() const;
     void mixtureControl10ms();
+    void riderInterlocks10ms(); ///< motorcycle: stand, clutch, stop and tip-over switches
+    /// Manual gearbox: the gear from the gear position sensor, or nothing while its circuit is
+    /// outside the valid window (the gear is then unknown, never assumed to be neutral).
+    std::optional<int> measuredGear() const;
     void obdMonitors100ms();
 
     Learn m_learn = Learn::Idle;
@@ -215,7 +220,7 @@ public:
     static constexpr double kTpmsWarnBar = 0.75 * VehicleModel::kPlacardBar; ///< FMVSS 138: 25 % below placard
 
     explicit Bcm(SimContext &ctx);
-    bool hasCoding() const override { return true; }
+    bool hasCoding() const override { return !m_ctx.config.motorcycle(); }
     void setCodingBlank(bool blank) override;
     bool codingBlank() const { return m_codingBlank; }
     quint8 coding() const { return m_coding; }
@@ -376,7 +381,6 @@ class Ipc : public Ecu
 public:
     static constexpr int kBulbCheckMs = 3000;
 
-    static constexpr double kLowFuelLitres = 7.0;
     static constexpr double kDefaultConsumption = 7.5; ///< l/100 km for the range before a trip is known
 
     explicit Ipc(SimContext &ctx);

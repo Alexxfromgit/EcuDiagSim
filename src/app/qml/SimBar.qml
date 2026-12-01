@@ -32,6 +32,8 @@ Rectangle {
         }
         Rectangle { visible: !root.compact; width: 1; Layout.fillHeight: true; Layout.margins: 10; color: Theme.border }
 
+        VehicleChooser { Layout.preferredWidth: root.width < 1100 ? 172 : 200 }
+
         Button {
             id: runButton
             text: App.running ? "❚❚  Pause" : "▶  Run"
@@ -61,6 +63,7 @@ Rectangle {
             }
         }
         Button {
+            visible: root.width >= 1150
             text: "Step 10 ms"
             onClicked: App.step(10)
             ToolTip.visible: hovered
@@ -94,8 +97,9 @@ Rectangle {
             Layout.preferredWidth: 80
         }
 
-        Text { text: "Bus load"; color: Theme.textDim; font.pixelSize: 12 }
+        Text { visible: root.width >= 1200; text: "Bus load"; color: Theme.textDim; font.pixelSize: 12 }
         Rectangle {
+            visible: root.width >= 1200
             Layout.preferredWidth: 90
             height: 10
             radius: 5

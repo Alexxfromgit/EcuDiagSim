@@ -65,3 +65,12 @@ above is a reference, not a substitute for fulfilling that requirement. See
 Protocol behaviour follows publicly documented descriptions of ISO 15765-2, ISO 14229-1, SAE J1979 and
 SAE J2012. No text from these standards is reproduced. DTC descriptions are short paraphrases of the
 generic SAE J2012 code meanings.
+
+## Separately installed vehicle add-ons
+
+Vehicle add-ons are distributed separately from this repository, the application resources and
+its release packages. Each add-on carries its own models and license and attribution files,
+which Settings shows; those licenses are separate from the application code's MIT license and
+continue to apply to every copy of the add-on. The application contains the generic add-on
+registry, the built-in simulations and the packaging tool, and no add-on assets or credentials.
+See [docs/addons.md](docs/addons.md).

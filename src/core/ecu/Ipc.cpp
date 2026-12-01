@@ -49,9 +49,9 @@ void Ipc::task20ms()
     // depends on them must not freeze in its last state (e.g. a turn signal stuck on).
     s.coolantWarn = bulbCheck || (!ecmLost && flag(msg::EcmStatus, "CoolantWarnReq"));
     s.abs = bulbCheck || absLost || flag(msg::AbsStatus, "AbsLampReq");
-    s.tcs = bulbCheck || absLost || flag(msg::AbsStatus, "TcsLampReq");
+    s.tcs = !m_ctx.config.motorcycle() && (bulbCheck || absLost || flag(msg::AbsStatus, "TcsLampReq"));
     s.battery = bulbCheck || !engineRunning || (!bcmLost && s.batteryVoltage < 12.0);
-    s.transFault = bulbCheck || tcmLost || flag(msg::TcmStatus, "LimpMode");
+    s.transFault = !m_ctx.config.manual() && (bulbCheck || tcmLost || flag(msg::TcmStatus, "LimpMode"));
     if (!bcmLost) {
         s.turnLeft = flag(msg::BcmStatus, "TurnLeft");
         s.turnRight = flag(msg::BcmStatus, "TurnRight");
@@ -65,14 +65,14 @@ void Ipc::task20ms()
         const bool blinkOff = s.parkBrakeWarn && (awakeForMs() / 400) % 2 == 1;
         s.parkBrake = flag(msg::BcmStatus, "ParkBrake") && !blinkOff;
     }
-    s.parkBrake = s.parkBrake || bulbCheck;
+    s.parkBrake = !m_ctx.config.motorcycle() && (s.parkBrake || bulbCheck);
 
     // --- fuel and oil ---------------------------------------------------------------
     const bool fuelKnown = !ecmLost && !fuelLost;
     s.oilWarn = bulbCheck || !fuelKnown || flag(msg::EcmFuel, "OilPressureWarn");
     s.fuelValid = fuelKnown && flag(msg::EcmFuel, "FuelLevelValid");
     s.fuelLevel = s.fuelValid ? sig(msg::EcmFuel, "FuelLevel") : 0.0; // a faulty sender drops the gauge to empty
-    s.lowFuel = bulbCheck || !s.fuelValid || s.fuelLevel < kLowFuelLitres;
+    s.lowFuel = bulbCheck || !s.fuelValid || s.fuelLevel < m_ctx.vehicle.params().lowFuelL;
 
     // --- trip computer ---------------------------------------------------------------
     s.fuelRate = fuelKnown ? sig(msg::EcmFuel, "FuelRate") : 0.0;

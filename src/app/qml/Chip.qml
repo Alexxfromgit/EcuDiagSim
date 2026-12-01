@@ -17,6 +17,7 @@ Rectangle {
         id: label
         anchors.centerIn: parent
         text: root.text
+        textFormat: Text.PlainText // lesson topics and levels can come from add-ons
         color: root.filled ? "#0b0d10" : root.tone
         font { pixelSize: 10; bold: true }
     }

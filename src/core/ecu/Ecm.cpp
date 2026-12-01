@@ -4,6 +4,10 @@
 #include <cmath>
 
 namespace ecusim {
+namespace {
+/// TCM_Status.TransTemp "not available": raw 0xFF (offset -40 degC), see resources/dbc/vehicle.dbc.
+constexpr double kTransTempNotAvailable = 215.0;
+} // namespace
 
 quint8 crc8J1850(const QByteArray &data)
 {
@@ -23,7 +27,7 @@ Ecm::Ecm(SimContext &ctx)
     using namespace dtc;
     subscribe(msg::AbsWheelSpeeds, 100);
     subscribe(msg::AbsStatus, 200, U0121);
-    subscribe(msg::TcmStatus, 200, U0101);
+    if (!ctx.config.manual()) subscribe(msg::TcmStatus, 200, U0101);
     subscribe(msg::BcmStatus, 500, U0140);
     subscribe(msg::SrsStatus, 500);
     subscribe(msg::AbsChassis, 200);
@@ -38,21 +42,58 @@ Ecm::Ecm(SimContext &ctx)
     d.define(dtcDef(P0217, 30, true));
     d.define(dtcDef(P0335, 10, true));
     d.define(dtcDef(P0562, 30, true));
-    d.define(dtcDef(P0700, 3, true));
+    if (!ctx.config.manual()) d.define(dtcDef(P0700, 3, true));
     d.define(dtcDef(P2176, 20, true));
     d.define(dtcDef(P0462, 20, true));
     d.define(dtcDef(P0463, 20, true));
     d.define(dtcDef(P0522, 20));
     d.define(dtcDef(P0523, 20));
     d.define(dtcDef(P0524, 20));
-    d.define(networkDtc(U0101));
+    if (!ctx.config.manual()) d.define(networkDtc(U0101));
     d.define(networkDtc(U0121));
     d.define(networkDtc(U0140));
     d.define(networkDtc(U0415Counter, 10));
     d.define(networkDtc(U0415Checksum, 10));
 
+    if (ctx.config.manual()) {
+        d.define(dtcDef(P0914, 20, true));
+        every(10, [this] { dtcs().report(dtc::P0914, !measuredGear()); });
+    }
+    if (ctx.config.motorcycle()) {
+        for (quint32 code : {P1601, P1602, P1603, P1604})
+            d.define(dtcDef(code, 20, true));
+        every(10, [this] { riderInterlocks10ms(); });
+    }
+    // Manual vehicles report gearbox state from the ECM; no automatic transmission ECU is fitted.
+    // The gear is what the gear position sensor measures: 15 = invalid while its circuit is
+    // faulty. A manual gearbox has no fluid temperature sensor: TransTemp is sent as not
+    // available (raw 0xFF, see resources/dbc/vehicle.dbc).
+    if (ctx.config.manual()) every(20, [this] {
+        const std::optional<int> gear = measuredGear();
+        const int code = !gear ? 15 : *gear < 0 ? 7 : *gear;
+        send(msg::TcmStatus, {{QStringLiteral("CurrentGear"), code}, {QStringLiteral("TargetGear"), code},
+            {QStringLiteral("GearSelector"), !gear ? 2 : *gear < 0 ? 1 : *gear > 0 ? 3 : 2},
+            {QStringLiteral("ShiftInProgress"), 0}, {QStringLiteral("LimpMode"), 0},
+            {QStringLiteral("TcmMilReq"), 0}, {QStringLiteral("TransTemp"), kTransTempNotAvailable}});
+    });
+
     // --- OBD-II Mode 01 PIDs (encodings per SAE J1979) ---
     auto &s = diag();
+    if (ctx.config.manual()) {
+        // 0 reverse, 1 neutral, 2..7 gears 1..6, 0xFF unknown (gear position circuit fault)
+        s.addDid(0x1020, [this] {
+            const std::optional<int> gear = measuredGear();
+            return gear ? encU8(*gear + 1) : encU8(0xFF);
+        });
+        s.addDid(0x1021, [this] { return encU8(m_ctx.driver.clutch * 100); });
+    }
+    if (ctx.config.motorcycle()) {
+        s.addDid(0x1022, [this] { return encU8(m_ctx.sensors.stand.value() > .5); });
+        s.addDid(0x1023, [this] { return encU8(m_ctx.sensors.stopSwitch.value() > .5); });
+        s.addDid(0x1024, [this] { return encU8(m_ctx.sensors.tilt.value() > .5); });
+        // Start permitted: the plant cranks only with both the start and the run interlock.
+        s.addDid(0x1025, [this] { return encU8(m_ctx.vehicle.starterAllowed && m_ctx.vehicle.runAllowed); });
+    }
     s.addObdPid(0x01, [this] {
         int count = 0;
         for (const DtcEntry *e : dtcs().matching(DtcStatus::Confirmed))
@@ -63,13 +104,13 @@ Ecm::Ecm(SimContext &ctx)
         a.append(2, '\0');
         return a;
     });
-    s.addObdPid(0x04, [this] { return encU8(m_ctx.vehicle.engineTorque() / 260.0 * 255.0); });
+    s.addObdPid(0x04, [this] { return encU8(m_ctx.vehicle.engineTorque() / m_ctx.vehicle.params().peakTorqueNm * 255.0); });
     s.addObdPid(0x05, [this] { return encU8(m_coolant + 40.0); });
     s.addObdPid(0x0C, [this] { return encU16(m_rpm * 4.0); });
     s.addObdPid(0x0D, [this] { return encU8(rx(msg::AbsStatus, QStringLiteral("VehicleSpeed"))); });
     s.addObdPid(0x11, [this] { return encU8(m_throttlePct * 2.55); });
     s.addObdPid(0x1F, [this] { return encU16(static_cast<double>(m_runMs) / 1000.0); });
-    s.addObdPid(0x2F, [this] { return encU8(fuelLevel() / VehicleModel::kTankLitres * 255.0); });
+    s.addObdPid(0x2F, [this] { return encU8(fuelLevel() / m_ctx.vehicle.tankLitres() * 255.0); });
     s.addObdPid(0x42, [this] { return encU16(m_ctx.vehicle.batteryVoltage() * 1000.0); });
     s.addObdPid(0x5E, [this] { return encU16(m_ctx.vehicle.fuelRateLph() * 20.0); });
 
@@ -208,6 +249,36 @@ void Ecm::onSleep()
     m_milFlash = false;
 }
 
+std::optional<int> Ecm::measuredGear() const
+{
+    const Sensor &sensor = m_ctx.sensors.gearPos;
+    if (!sensor.config().fitted || sensor.voltage() < 0.2 || sensor.voltage() > 4.8)
+        return std::nullopt;
+    return std::clamp(static_cast<int>(std::lround(sensor.value())), -1, 6);
+}
+
+void Ecm::riderInterlocks10ms()
+{
+    // Each switch is read through a 0.5 / 4.5 V window: outside it the circuit is faulty and
+    // the input counts as "unsafe", so a broken wire never lets the engine run in gear.
+    using namespace dtc;
+    auto &sensors = m_ctx.sensors;
+    const auto bad = [](const Sensor &s) { return s.voltage() < 0.2 || s.voltage() > 4.8; };
+    const auto active = [&](const Sensor &s) { return !bad(s) && s.value() > 0.5; };
+    const auto released = [&](const Sensor &s) { return !bad(s) && s.value() < 0.5; };
+    dtcs().report(P1601, bad(sensors.stand));
+    dtcs().report(P1602, bad(sensors.clutchSwitch));
+    dtcs().report(P1603, bad(sensors.stopSwitch));
+    dtcs().report(P1604, bad(sensors.tilt));
+    const bool neutral = measuredGear() == 0; // an unknown gear never counts as neutral
+    const bool standUp = released(sensors.stand);
+    VehicleModel &v = m_ctx.vehicle;
+    // Run: switch in RUN, upright, and the stand up unless the gearbox is in neutral.
+    v.runAllowed = released(sensors.stopSwitch) && released(sensors.tilt) && (neutral || standUp);
+    // Start: in neutral, or in gear with the stand up and the clutch lever pulled.
+    v.starterAllowed = neutral || (standUp && active(sensors.clutchSwitch));
+}
+
 void Ecm::mixtureControl10ms()
 {
     using namespace dtc;
@@ -220,7 +291,7 @@ void Ecm::mixtureControl10ms()
     const bool mafHigh = mafVolts > 4.8;
     dtcs().report(P0102, mafLow);
     dtcs().report(P0103, mafHigh);
-    const double modelled = VehicleModel::expectedAirGps(m_rpm, m_throttlePct / 100.0);
+    const double modelled = m_ctx.vehicle.expectedAirGps(m_rpm, m_throttlePct / 100.0);
     const double measured = maf.value();
     if (m_running && m_runMs > 5000 && m_coolant > 60.0 && !mafLow && !mafHigh)
         dtcs().report(P0101, std::abs(measured - modelled) > 0.3 * std::max(modelled, 2.0));

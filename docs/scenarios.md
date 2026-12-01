@@ -29,6 +29,11 @@ shows them as tags and filters by level.
 these, so a lesson always finds what it needs; the lesson card shows them as chips. Base-car lessons
 leave it out.
 
+`simulations` (optional) lists the built-in simulations the lesson runs on: `automatic-car`,
+`manual-car`, `motorcycle`. Without it a lesson is for the automatic car. The Lessons tab lists
+only lessons for the selected vehicle's simulation, and a lesson file for another one is refused.
+Lessons packaged in a vehicle add-on must state it (see [add-ons](addons.md)).
+
 Any step may carry a `"note"`. A failed expectation is logged and the scenario continues; it ends
 as *failed* if at least one expectation was not met.
 
@@ -50,7 +55,10 @@ as *failed* if at least one expectation was not met.
 | `replaceAirbags` | workshop: new airbags in place of fired ones (the module keeps its crash record) |
 | `fuel` | `value`: litres in the tank (0…55) — empty it, or refuel |
 | `log` | `text`: a line for the lesson log, nothing else happens |
-| `input` | `name`: `highBeam`, `turnLeft`, `turnRight`, `hazard`, `doorLock`, `doorFL`, `doorFR`, `doorRL`, `doorRR`, `seatBelt` (driver buckled, airbag system); `value`: true / false. Left and right turn signals exclude each other, as on the stalk. |
+| `input` | `name`: `highBeam`, `turnLeft`, `turnRight`, `hazard`, `doorLock`, `doorFL`, `doorFR`, `doorRL`, `doorRR`, `seatBelt` (driver buckled, airbag system); motorcycle: `sideStand` (down), `engineStop` (STOP), `tippedOver`; `value`: true / false. Left and right turn signals exclude each other, as on the stalk. |
+| `clutch` | manual car, motorcycle: `value`: 0…100 % pulled (100 = disengaged) |
+| `manualGear` | manual car, motorcycle: `value`: -1 reverse (manual car), 0 neutral, 1…6. Fails unless the clutch is pulled beyond 80 %, for reverse unless stationary, and on the motorcycle's sequential gearbox unless the gear is one lever stroke away (order 1-N-2-3-4-5-6). |
+| `rearBrake` | motorcycle: `value`: rear pedal 0…100 %; `brake` is then the front lever |
 
 ## Time
 
@@ -80,7 +88,9 @@ completed); `clearFault` instead puts the old, configured part back.
 | `maf` `o2` | the sensor faults above — engine OBD pack only |
 | `intake_leak` | `failure` (a vacuum leak behind the air flow meter) — engine OBD pack only |
 | `ignition_coils` | `misfire`, `p1` = cylinder 1…4 (default 3) — engine OBD pack only |
-| `tyres` | `leak`, `p1` = tyre 1 FL, 2 FR, 3 RL, 4 RR (default 1), 0.6 bar a minute; `clearFault` plugs and inflates |
+| `tyres` | `leak`, `p1` = tyre 1 FL, 2 FR, 3 RL, 4 RR (motorcycle: 1 front, 2 rear; default 1), 0.6 bar a minute; `clearFault` plugs and inflates |
+| `gear_position` | the sensor faults above — manual gearbox only (P0914) |
+| `side_stand` `clutch_switch` `engine_stop` `tilt` | the sensor faults above — motorcycle rider switches (P1601–P1604) |
 | `tpms_fl` `tpms_fr` `tpms_rl` `tpms_rr` | `failure` (flat battery: silent), `unconfigured` (new sensor, new ID) — TPMS only |
 | `airbag_driver` `airbag_passenger` | `open`, `short_gnd` (squib circuit) — airbag system only |
 | `belt_switch` | `open` (buckle switch circuit) — airbag system only |

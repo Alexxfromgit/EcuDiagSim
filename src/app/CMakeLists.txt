@@ -33,6 +33,8 @@ qt_add_qml_module(EcuDiagSim
         qml/DriverControls.qml
         qml/VehicleView.qml
         qml/VehicleWorkspace.qml
+        qml/VehicleChooser.qml
+        qml/MotorcycleView.qml
         qml/FaultsPanel.qml
         qml/TracePanel.qml
         qml/ScannerPanel.qml
@@ -52,6 +54,9 @@ if(ECUSIM_HAS_VEHICLE_3D)
             "${vehicle_web_dir}/viewer.css"
             "${vehicle_web_dir}/viewer.js"
             "${vehicle_web_dir}/vehicle-model.js"
+            "${vehicle_web_dir}/profile-model.js"
+            "${vehicle_web_dir}/vendor/GLTFLoader.js"
+            "${vehicle_web_dir}/vendor/BufferGeometryUtils.js"
             "${vehicle_web_dir}/vehicle-state.js"
             "${vehicle_web_dir}/vehicle-network.js"
             "${vehicle_web_dir}/vehicle-parts.js"

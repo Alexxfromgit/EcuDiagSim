@@ -1,0 +1,84 @@
+{
+  "name": "Motorcycle engine stop switch",
+  "description": "The RUN/STOP switch stops the engine and inhibits restarting. A normal STOP position is not a circuit fault.",
+  "simulations": [
+    "motorcycle"
+  ],
+  "lesson": "docs/lessons/manual-and-motorcycle.md",
+  "level": "Beginner",
+  "topics": [
+    "Motorcycle",
+    "Engine stop",
+    "No start"
+  ],
+  "steps": [
+    {
+      "action": "ignition",
+      "value": "on"
+    },
+    {
+      "action": "warmUp"
+    },
+    {
+      "action": "startEngine"
+    },
+    {
+      "action": "waitFor",
+      "signal": "EngineRunning",
+      "value": 1,
+      "timeout": 5000
+    },
+    {
+      "action": "wait",
+      "ms": 3500
+    },
+    {
+      "action": "input",
+      "name": "engineStop",
+      "value": true
+    },
+    {
+      "action": "wait",
+      "ms": 2500
+    },
+    {
+      "action": "expect",
+      "signal": "EngineRunning",
+      "value": 0,
+      "op": "=="
+    },
+    {
+      "action": "uds",
+      "ecu": "ECM",
+      "request": "22 10 23",
+      "expect": "62 10 23 01"
+    },
+    {
+      "action": "startEngine"
+    },
+    {
+      "action": "wait",
+      "ms": 3500
+    },
+    {
+      "action": "expect",
+      "signal": "EngineRunning",
+      "value": 0,
+      "op": "=="
+    },
+    {
+      "action": "input",
+      "name": "engineStop",
+      "value": false
+    },
+    {
+      "action": "startEngine"
+    },
+    {
+      "action": "waitFor",
+      "signal": "EngineRunning",
+      "value": 1,
+      "timeout": 5000
+    }
+  ]
+}

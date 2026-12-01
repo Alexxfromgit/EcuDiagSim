@@ -1,0 +1,132 @@
+{
+  "name": "Manual clutch and gearbox",
+  "description": "Pull the clutch to select first, launch progressively, shift to second and stop without stalling.",
+  "simulations": [
+    "manual-car",
+    "motorcycle"
+  ],
+  "lesson": "docs/lessons/manual-and-motorcycle.md",
+  "level": "Beginner",
+  "topics": [
+    "Manual transmission",
+    "Clutch",
+    "UDS"
+  ],
+  "steps": [
+    {
+      "action": "ignition",
+      "value": "on"
+    },
+    {
+      "action": "warmUp"
+    },
+    {
+      "action": "startEngine"
+    },
+    {
+      "action": "waitFor",
+      "signal": "EngineRunning",
+      "value": 1,
+      "timeout": 5000
+    },
+    {
+      "action": "wait",
+      "ms": 3500
+    },
+    {
+      "action": "input",
+      "name": "sideStand",
+      "value": false
+    },
+    {
+      "action": "manualGear",
+      "value": 1
+    },
+    {
+      "action": "throttle",
+      "value": 45
+    },
+    {
+      "action": "clutch",
+      "value": 50
+    },
+    {
+      "action": "wait",
+      "ms": 6000
+    },
+    {
+      "action": "clutch",
+      "value": 0
+    },
+    {
+      "action": "wait",
+      "ms": 1500
+    },
+    {
+      "action": "expect",
+      "signal": "VehicleSpeed",
+      "value": 10,
+      "op": ">"
+    },
+    {
+      "action": "clutch",
+      "value": 100
+    },
+    {
+      "action": "manualGear",
+      "value": 2
+    },
+    {
+      "action": "wait",
+      "ms": 200
+    },
+    {
+      "action": "expect",
+      "signal": "CurrentGear",
+      "value": 2,
+      "op": "=="
+    },
+    {
+      "action": "uds",
+      "ecu": "ECM",
+      "request": "22 10 20",
+      "expect": "62 10 20 03"
+    },
+    {
+      "action": "throttle",
+      "value": 0
+    },
+    {
+      "action": "brake",
+      "value": 80
+    },
+    {
+      "action": "rearBrake",
+      "value": 50
+    },
+    {
+      "action": "wait",
+      "ms": 10000
+    },
+    {
+      "action": "manualGear",
+      "value": 0
+    },
+    {
+      "action": "wait",
+      "ms": 300
+    },
+    {
+      "action": "expect",
+      "signal": "EngineRunning",
+      "value": 1,
+      "op": "=="
+    },
+    {
+      "action": "expect",
+      "signal": "CurrentGear",
+      "value": 0,
+      "op": "=="
+    }
+  ]
+}

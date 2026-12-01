@@ -7,56 +7,51 @@
 namespace ecusim {
 
 namespace {
-constexpr double kMass = 1500.0;        // kg
-constexpr double kWheelRadius = 0.31;   // m
-constexpr double kFinalDrive = 3.2;
-constexpr double kDrivelineEff = 0.9;
-constexpr double kCdA = 0.65;           // m^2
-constexpr double kRollCoeff = 0.012;
 constexpr double kAirDensity = 1.2;
 constexpr double kGravity = 9.81;
-constexpr double kMaxTraction = 0.55 * kMass * kGravity; // front axle grip
-constexpr double kRedline = 6200.0;
-constexpr double kCrankRpm = 250.0;
-constexpr std::array<double, 7> kRatios{0.0, 4.17, 2.34, 1.52, 1.14, 0.87, 0.69};
-constexpr double kReverseRatio = 3.40;
 
 double approach(double value, double target, double dt, double tau)
 {
     return value + (target - value) * std::min(1.0, dt / tau);
 }
-
-double maxTorque(double rpm)
-{
-    const double x = (rpm - 3800.0) / 5200.0;
-    return std::max(0.0, 260.0 * (1.0 - x * x));
-}
 } // namespace
 
-double VehicleModel::gearRatio(int gear)
+VehicleModel::VehicleModel(const VehicleConfig &config)
+    : m_config(config), m_params(&VehicleParameters::of(config.kind())), m_fuel(m_params->startFuelL)
+{
+    m_tyreCold.fill(m_params->placardBar);
+}
+
+double VehicleModel::maxTorque(double rpm) const
+{
+    const double x = (rpm - m_params->peakTorqueRpm) / m_params->torqueSpanRpm;
+    return std::max(0.0, m_params->peakTorqueNm * (1.0 - x * x));
+}
+
+double VehicleModel::gearRatio(int gear) const
 {
     if (gear < 0)
-        return kReverseRatio;
+        return m_params->reverseRatio;
     if (gear >= 1 && gear <= kGearCount)
-        return kRatios[static_cast<size_t>(gear)];
+        return m_params->ratios[static_cast<size_t>(gear)];
     return 0.0;
 }
 
-double VehicleModel::speedKphFor(double rpm, int gear)
+double VehicleModel::speedKphFor(double rpm, int gear) const
 {
     const double ratio = gearRatio(gear);
     if (ratio <= 0.0)
         return 0.0;
-    const double wheelRps = rpm / 60.0 / (ratio * kFinalDrive);
-    return wheelRps * 2.0 * std::numbers::pi * kWheelRadius * 3.6;
+    const double wheelRps = rpm / 60.0 / (ratio * m_params->finalDrive);
+    return wheelRps * 2.0 * std::numbers::pi * m_params->wheelRadiusM * 3.6;
 }
 
-double VehicleModel::expectedAirGps(double rpm, double throttle01)
+double VehicleModel::expectedAirGps(double rpm, double throttle01) const
 {
-    // 2.0 l four-stroke: one displacement every two revolutions, air at 1.2 g/l, 85 % filling;
-    // the throttle plate sets the manifold pressure (the closed plate still lets idle air through).
+    // Four-stroke: one displacement every two revolutions, air at 1.2 g/l, 85 % filling; the
+    // throttle plate sets the manifold pressure (the closed plate still lets idle air through).
     const double manifold = 0.16 + 0.84 * std::clamp(throttle01, 0.0, 1.0);
-    return rpm / 120.0 * 2.0 * 1.2 * 0.85 * manifold;
+    return rpm / 120.0 * m_params->displacementL * 1.2 * 0.85 * manifold;
 }
 
 double VehicleModel::o2SensorVolts() const
@@ -95,7 +90,7 @@ double VehicleModel::wheelSpeedKph(int wheel) const
 {
     // About 1 % less rolling radius per bar below the placard; correctly inflated = exactly 1.
     const auto i = static_cast<size_t>(std::clamp(wheel, 0, 3));
-    const double deficit = std::max(0.0, kPlacardBar - m_tyreCold[i]);
+    const double deficit = std::max(0.0, m_params->placardBar - m_tyreCold[i]);
     return m_wheelKph[i] / (1.0 - 0.01 * deficit);
 }
 
@@ -108,11 +103,16 @@ void VehicleModel::crash()
 
 void VehicleModel::setFuelLevel(double litres)
 {
-    m_fuel = std::clamp(litres, 0.0, kTankLitres);
+    m_fuel = std::clamp(litres, 0.0, tankLitres());
 }
 
 void VehicleModel::step(double dt, const DriverInputs &driver)
 {
+    const VehicleParameters &p = *m_params;
+    const double mass = p.massKg;
+    // Manual gearbox: the clutch passes (1 - pulled) of the engine torque; an automatic's
+    // torque converter is always coupled.
+    const double clutchDrive = manual() ? 1.0 - std::clamp(driver.clutch, 0.0, 1.0) : 1.0;
     if (m_exhaust[0] == 0.0 && m_exhaustIndex == 0)
         m_exhaust.fill(1.0);
     const bool ignitionOn = driver.ignition != Ignition::Off;
@@ -130,11 +130,16 @@ void VehicleModel::step(double dt, const DriverInputs &driver)
         break;
     }
 
+    if (manual())
+        m_gear = std::clamp(driver.manualGear, p.reverseRatio > 0.0 ? -1 : 0, kGearCount);
+
     // --- engine ---------------------------------------------------------
     m_starter = driver.ignition == Ignition::Start && !m_running
-        && (driver.selector == Selector::P || driver.selector == Selector::N) && m_voltage > 9.0;
+        && (manual() ? (m_gear == 0 || driver.clutch > DriverInputs::kClutchDisengaged)
+                     : (driver.selector == Selector::P || driver.selector == Selector::N))
+        && starterAllowed && runAllowed && m_voltage > 9.0;
     // An empty tank starves the engine like a closed injector: it stops, and cranks without starting.
-    if (m_running && (!fuelEnable || !ignitionOn || m_fuel <= 0.0))
+    if (m_running && (!fuelEnable || !runAllowed || !ignitionOn || m_fuel <= 0.0))
         m_running = false;
     if (m_starter) {
         m_crankTime += dt;
@@ -155,30 +160,40 @@ void VehicleModel::step(double dt, const DriverInputs &driver)
     // m_speed is signed (negative = rolling backwards). When the car rolls against the
     // engaged direction the converter slips and the engine is not dragged along.
     const double travel = m_gear < 0 ? -m_speed : m_speed;
-    const double wheelRps = travel / (2.0 * std::numbers::pi * kWheelRadius);
-    const double coupledRpm = std::max(0.0, wheelRps * 60.0 * ratio * kFinalDrive);
+    const double wheelRps = travel / (2.0 * std::numbers::pi * p.wheelRadiusM);
+    const double coupledRpm = std::max(0.0, wheelRps * 60.0 * ratio * p.finalDrive);
 
     if (m_running) {
+        // Free-revving engine (neutral, clutch pulled): the throttle sets the speed.
+        const double freeRpm = p.idleRpm + m_throttle * (p.redlineRpm - p.idleRpm - 400.0);
         double target;
         if (ratio <= 0.0) {
-            target = kIdleRpm + m_throttle * (kRedline - kIdleRpm - 400.0);
+            target = freeRpm;
+        } else if (manual()) {
+            // A slipping clutch blends free and road-coupled speed; fully engaged, the engine
+            // turns with the wheels and stalls when they drag it far below idle.
+            target = freeRpm * (1.0 - clutchDrive) + coupledRpm * clutchDrive;
+            if (clutchDrive > .92 && target < p.idleRpm * .45 && m_rpm < p.idleRpm * .65) {
+                m_running = false;
+                target = 0.0;
+            }
         } else {
             // Torque converter: the engine can rev above the coupled speed at low road speed.
-            const double stallRpm = kIdleRpm + m_throttle * 1700.0;
+            const double stallRpm = p.idleRpm + m_throttle * 1700.0;
             target = std::max(coupledRpm, stallRpm);
         }
-        m_rpm = approach(m_rpm, std::min(target, kRedline + 200.0), dt, 0.25);
+        m_rpm = approach(m_rpm, std::min(target, p.redlineRpm + 200.0), dt, 0.25);
 
-        const double effThrottle = m_rpm > kRedline ? 0.0 : m_throttle; // rev limiter
+        const double effThrottle = m_rpm > p.redlineRpm ? 0.0 : m_throttle; // rev limiter
         m_torque = effThrottle * maxTorque(m_rpm);
-        if (m_rpm < 1100.0)
-            m_torque += 30.0 * (1.0 - effThrottle);          // idle controller holds the engine up
+        if (m_rpm < p.idleHoldRpm)
+            m_torque += p.idleHoldTorqueNm * (1.0 - effThrottle); // idle controller holds the engine up
         else
-            m_torque -= 25.0 * (1.0 - effThrottle);          // engine braking
+            m_torque -= p.engineBrakeNm * (1.0 - effThrottle);    // engine braking
         if (misfireCylinder >= 1 && misfireCylinder <= 4 && m_torque > 0.0)
             m_torque *= 0.75;                                 // one of four cylinders does no work
     } else {
-        m_rpm = approach(m_rpm, m_starter ? kCrankRpm : 0.0, dt, m_starter ? 0.1 : 0.3);
+        m_rpm = approach(m_rpm, m_starter ? p.crankRpm : 0.0, dt, m_starter ? 0.1 : 0.3);
         if (m_rpm < 1.0)
             m_rpm = 0.0;
         m_torque = 0.0;
@@ -186,11 +201,11 @@ void VehicleModel::step(double dt, const DriverInputs &driver)
 
     // --- fuel ----------------------------------------------------------------
     // Friction and pumping losses grow with engine speed; the useful work costs about 0.3 l/kWh.
-    // On the overrun (closed throttle above 1300 rpm, in gear) the injectors are cut off.
+    // On the overrun (closed throttle above the cut-off speed, in gear) the injectors are cut off.
     if (m_running) {
-        const bool overrun = m_throttle < 0.02 && m_rpm > 1300.0 && ratio > 0.0;
+        const bool overrun = m_throttle < 0.02 && m_rpm > p.fuelCutRpm && ratio > 0.0;
         const double powerKw = std::max(0.0, m_torque) * m_rpm * 2.0 * std::numbers::pi / 60.0 / 1000.0;
-        m_fuelRate = overrun ? 0.0 : 0.25 * m_rpm / kIdleRpm + 0.30 * powerKw;
+        m_fuelRate = overrun ? 0.0 : 0.25 * m_rpm / p.idleRpm + 0.30 * powerKw;
         m_fuel = std::max(0.0, m_fuel - m_fuelRate / 3600.0 * dt);
     } else {
         m_fuelRate = 0.0;
@@ -221,7 +236,7 @@ void VehicleModel::step(double dt, const DriverInputs &driver)
     if (m_running && misfireCylinder >= 1 && misfireCylinder <= 4)
         lambdaRaw *= 1.15;
     // Dead time first (shorter at higher engine speed), then the cell's own response.
-    const double deadTime = 0.03 + 0.12 * kIdleRpm / std::max(m_rpm, 400.0);
+    const double deadTime = 0.03 + 0.12 * p.idleRpm / std::max(m_rpm, 400.0);
     const size_t delay = std::clamp<size_t>(static_cast<size_t>(deadTime / std::max(dt, 1e-4)), 1, m_exhaust.size() - 1);
     m_exhaust[m_exhaustIndex] = lambdaRaw;
     const double delayed = m_exhaust[(m_exhaustIndex + m_exhaust.size() - delay) % m_exhaust.size()];
@@ -241,26 +256,31 @@ void VehicleModel::step(double dt, const DriverInputs &driver)
 
     // --- longitudinal dynamics -------------------------------------------
     m_brake = std::clamp(driver.brakePedal, 0.0, 1.0);
-    m_parkBrake = driver.parkBrake;
+    m_parkBrake = p.parkBrake && driver.parkBrake;
     m_mu = surfaceMu(driver.surface);
-    m_steering = std::clamp(driver.steering, -540.0, 540.0);
+    m_steering = std::clamp(driver.steering, -p.steeringLockDeg, p.steeringLockDeg);
     // On a slippery road the driven wheels can only pass on what the tyres grip.
-    const double traction = kMaxTraction * std::min(1.0, m_mu);
-    double drive = ratio > 0.0 ? m_torque * ratio * kFinalDrive * kDrivelineEff / kWheelRadius : 0.0;
+    const double traction = p.drivenAxleShare * mass * kGravity * std::min(1.0, m_mu);
+    double drive = ratio > 0.0 ? m_torque * ratio * p.finalDrive * p.drivelineEff / p.wheelRadiusM * clutchDrive : 0.0;
     drive = std::clamp(drive, -traction, traction);
     if (m_gear < 0)
         drive = -drive; // reverse gear pushes the car backwards
-    const double drag = 0.5 * kAirDensity * kCdA * m_speed * std::abs(m_speed);
-    double v = m_speed + (drive - drag) / kMass * dt;
-    // Brakes per wheel: the front axle does 60 % of the work, each wheel grips mu x its load.
-    // A wheel whose brake force exceeds the grip locks and slides at 80 % of it; the ABS
+    const double drag = 0.5 * kAirDensity * p.cdA * m_speed * std::abs(m_speed);
+    double v = m_speed + (drive - drag) / mass * dt;
+    // Brakes per wheel (brakeShare: the front does most of the work), each wheel grips mu x its
+    // load. A wheel whose brake force exceeds the grip locks and slides at 80 % of it; the ABS
     // prevents that by lowering that wheel's pressure. On a dry road even a full pedal stays
-    // below the grip, so nothing ever locks there.
-    static constexpr double kShare[4] = {0.3, 0.3, 0.2, 0.2};
+    // below the grip, so nothing ever locks there. A motorcycle's rear wheel has its own pedal.
     double brakeForce = 0.0;
     for (size_t i = 0; i < 4; ++i) {
-        const double demand = m_brake * kMass * kGravity * kShare[i] * std::clamp(absPressure[i], 0.0, 1.0);
-        const double grip = m_mu * kMass * kGravity * kShare[i];
+        if (!p.wheelFitted[i]) {
+            m_locked[i] = false;
+            continue;
+        }
+        const double input = p.separateRearBrake && i >= 2 ? driver.rearBrake : driver.brakePedal;
+        const double demand = std::clamp(input, 0.0, 1.0) * mass * kGravity * p.brakeShare[i]
+            * std::clamp(absPressure[i], 0.0, 1.0);
+        const double grip = m_mu * mass * kGravity * p.brakeShare[i];
         if (std::abs(m_speed) < 0.5 || demand < 0.9 * grip)
             m_locked[i] = false;
         else if (demand > grip)
@@ -270,22 +290,24 @@ void VehicleModel::step(double dt, const DriverInputs &driver)
     // Rolling resistance and brakes always act against the motion and can only stop the
     // car, never push it the other way; at standstill they hold it against a weak drive.
     // The hand brake acts on the rear axle only: about a quarter of g.
-    const double resistDv = (kRollCoeff * kMass * kGravity + brakeForce + escBrakeDecel * kMass
-                                + (m_parkBrake ? 0.25 * kMass * kGravity : 0.0))
-        / kMass * dt;
+    const double resistDv = (p.rollCoeff * mass * kGravity + brakeForce + escBrakeDecel * mass
+                                + (m_parkBrake ? 0.25 * mass * kGravity : 0.0))
+        / mass * dt;
     if (v > 0.0)
         v = std::max(0.0, v - resistDv);
     else if (v < 0.0)
         v = std::min(0.0, v + resistDv);
     m_speed = v;
-    if (driver.selector == Selector::P && std::abs(m_speed) < 1.0)
+    if (!manual() && driver.selector == Selector::P && std::abs(m_speed) < 1.0)
         m_speed = 0.0; // parking pawl
 
     // --- lateral: a bicycle model, limited by grip -------------------------------------
     // The car turns as the front wheels point - unless they are locked (no side force) or the
     // corner needs more lateral grip than the road has: then it understeers.
     const double steerRad = roadWheelAngle() * std::numbers::pi / 180.0;
-    double yaw = (m_locked[0] && m_locked[1]) ? 0.0 : m_speed / kWheelbase * std::tan(steerRad);
+    // Steering is lost when every fitted front wheel is locked.
+    const bool frontLocked = m_locked[0] && (!p.wheelFitted[1] || m_locked[1]);
+    double yaw = frontLocked ? 0.0 : m_speed / p.wheelbaseM * std::tan(steerRad);
     const double lateralMax = 0.9 * m_mu * kGravity;
     if (std::abs(m_speed) > 0.5 && std::abs(m_speed * yaw) > lateralMax)
         yaw = std::copysign(lateralMax / std::abs(m_speed), yaw);
@@ -293,9 +315,9 @@ void VehicleModel::step(double dt, const DriverInputs &driver)
     const double yawRad = m_yawRate * std::numbers::pi / 180.0;
     for (size_t i = 0; i < 4; ++i) {
         // Left wheels (FL, RL) run on the inside of a left turn.
-        const double corner = (i % 2 == 0 ? -1.0 : 1.0) * yawRad * kTrack / 2.0;
+        const double corner = (i % 2 == 0 ? -1.0 : 1.0) * yawRad * p.trackM / 2.0;
         const double rolling = std::max(0.0, std::abs(m_speed) + corner * (m_speed < 0.0 ? -1.0 : 1.0)) * 3.6;
-        m_wheelKph[i] = m_locked[i] ? approach(m_wheelKph[i], 0.0, dt, 0.03) : rolling;
+        m_wheelKph[i] = !p.wheelFitted[i] ? 0.0 : m_locked[i] ? approach(m_wheelKph[i], 0.0, dt, 0.03) : rolling;
     }
 
     // --- tyres: flexing warms them with speed; a puncture lets air out --------------

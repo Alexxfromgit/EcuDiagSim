@@ -16,12 +16,18 @@ Rectangle {
     property bool ready: false
     property string failure: ""
 
+    Connections { target: App; function onVehicleChanged() { root.refreshSnapshot() } }
+
     function refreshSnapshot() {
         const v = App.vehicle
         bridge.stateJson = JSON.stringify({
             targets: App.faultTargets, sensors: App.sensors, ecus: App.ecus,
             faults: App.activeFaults, running: App.running, reducedMotion: App.reducedMotion,
             fitted: App.fitted, speedFactor: App.speedFactor,
+            // The model itself is streamed by the ecusim-model: URL handler, never through this snapshot.
+            model: { id: App.vehicleId, name: App.vehicleName, simulation: App.simulation, size: App.modelAssetSize,
+                revision: App.modelRevision,
+                url: App.vehicleId === "sedan" ? "" : "ecusim-model://vehicle/" + App.vehicleId + ".glb?revision=" + App.modelRevision },
             vehicle: v
         })
     }

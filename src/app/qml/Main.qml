@@ -230,6 +230,7 @@ ApplicationWindow {
             spacing: 12
             Text {
                 text: App.message
+                textFormat: Text.PlainText // can quote add-on vehicle names
                 color: Theme.textDim
                 font.pixelSize: 12
                 elide: Text.ElideRight

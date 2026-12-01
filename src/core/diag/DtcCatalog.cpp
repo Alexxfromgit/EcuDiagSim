@@ -6,6 +6,14 @@ const QList<DtcCatalogEntry> &dtcCatalog()
 {
     using namespace dtc;
     static const QList<DtcCatalogEntry> catalog = {
+        {P1601, "ECM", "Side stand switch circuit (simulator code)",
+            "Motorcycle: switch input outside 0.2..4.8 V for 0.2 s. Simulator-defined code, not a manufacturer's."},
+        {P1602, "ECM", "Clutch lever switch circuit (simulator code)",
+            "Motorcycle: switch input outside 0.2..4.8 V for 0.2 s. Simulator-defined code, not a manufacturer's."},
+        {P1603, "ECM", "Engine stop switch circuit (simulator code)",
+            "Motorcycle: switch input outside 0.2..4.8 V for 0.2 s. Simulator-defined code, not a manufacturer's."},
+        {P1604, "ECM", "Tip-over sensor circuit (simulator code)",
+            "Motorcycle: sensor input outside 0.2..4.8 V for 0.2 s. Simulator-defined code, not a manufacturer's."},
         {P0116, "ECM", "Engine coolant temperature sensor range/performance",
             "Signal jumps more than 10 degC within 100 ms, or does not move during warm-up. Two trips."},
         {P0117, "ECM", "Engine coolant temperature sensor circuit low",
@@ -52,6 +60,9 @@ const QList<DtcCatalogEntry> &dtcCatalog()
         {P0523, "ECM", "Engine oil pressure sensor circuit high", "Sensor voltage above 4.8 V for 2 s."},
         {P0524, "ECM", "Engine oil pressure too low",
             "Below 0.4 bar with the engine running for more than 3 s, for 2 s."},
+        {P0914, "ECM", "Gear shift position circuit",
+            "Manual gearbox: gear position sensor voltage outside 0.2..4.8 V for 0.2 s. The gear is unknown: "
+            "not counted as neutral, reported as invalid on CAN."},
         {P2176, "ECM", "Throttle actuator control system - idle position not learned",
             "A new throttle body has not been adapted yet. Run routine 0x0201 (throttle adaptation)."},
         {P0218, "TCM", "Transmission fluid over temperature", "Fluid temperature above 135 degC for 3 s."},
@@ -125,6 +136,18 @@ QString dtcDescription(quint32 code)
         if ((e.code >> 8) == (code >> 8))
             return QString::fromLatin1(e.text);
     return {};
+}
+
+QString dtcDescription(quint32 code, VehicleKind kind)
+{
+    if (kind == VehicleKind::Motorcycle) {
+        using namespace dtc;
+        for (int i : {0, 2})
+            for (quint8 ftb : {FtbShortGround, FtbShortBattery, FtbOpen, FtbSignalInvalid})
+                if ((code >> 8) == (wheel(i, ftb) >> 8))
+                    return i == 0 ? QStringLiteral("Front wheel speed sensor") : QStringLiteral("Rear wheel speed sensor");
+    }
+    return dtcDescription(code);
 }
 
 } // namespace ecusim

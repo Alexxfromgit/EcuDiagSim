@@ -284,3 +284,38 @@ test("procedural parts are built at their stated size, so placements and sensor 
     const profile = new THREE.Box3().setFromObject(kit.profile([[0, 0], [1, 0], [1, .5], [0, .5]], .3, material));
     assert.deepEqual([profile.min, profile.max].map(v => v.toArray().map(x => Math.round(x * 1e6) / 1e6)), [[-.15, 0, 0], [.15, .5, 1]]);
 });
+
+
+test("motorcycle topology uses its two wheel positions and rider wiring, then restores sedan routing", () => {
+    const snapshot = { vehicle: { simulation: "motorcycle" },
+        targets: [{ id: "wss_fl", ecu: "ABS" }, { id: "wss_rl", ecu: "ABS" },
+            { id: "side_stand", ecu: "ECM" }, { id: "ecm", ecu: "ECM" }, { id: "abs", ecu: "ABS" }],
+        sensors: [{ id: "wss_fl" }, { id: "wss_rl" }, { id: "side_stand", circuit: "open" }],
+        ecus: [{ name: "ECM", state: "ok" }, { name: "ABS", state: "ok" }] };
+    const targets = targetsFromSnapshot(snapshot);
+    assert.equal(targets.find(t => t.id === "wss_fl").position[0], -.08);
+    assert.ok(targets.find(t => t.id === "side_stand").position);
+    const network = createVehicleNetwork();
+    network.applyState(snapshot);
+    assert.equal(network.records.size, 5);
+    assert.equal(network.records.get("signal:side_stand").active, false);
+    for (const record of network.records.values()) {
+        for (let i = 0; i <= 10; i++) {
+            const p = record.curve.getPointAt(i / 10);
+            assert.ok(Number.isFinite(p.x) && Math.abs(p.x) < .5, "bike wiring stays on the bike");
+        }
+    }
+    network.applyState({ ...snapshot, vehicle: { simulation: "automatic-car" } });
+    assert.deepEqual(network.records.get("signal:wss_fl").edge.from, locations.wss_fl);
+});
+
+test("add-on model attribution tolerates any JSON in glTF extras", async () => {
+    const { modelCredit } = await import("../resources/vehicle-viewer/vehicle-state.js");
+    for (const extras of [undefined, null, 7, "x", { author: { name: "Someone" }, license: ["CC-BY-4.0"], title: 7 }]) {
+        assert.equal(modelCredit(extras).text, "Local model · see source license");
+        assert.equal(typeof modelCredit(extras).detail, "string");
+    }
+    const named = modelCredit({ author: "Jane Doe (studio)", license: "CC-BY-4.0 (link)", title: "Bike", source: { url: 1 } });
+    assert.equal(named.text, "Jane Doe · CC BY 4.0");
+    assert.equal(named.detail, "Bike · Jane Doe (studio) · CC-BY-4.0 (link)");
+});

@@ -27,6 +27,18 @@ bool ScenarioRunner::loadFile(const QString &path, QString *error)
     return loadJson(file.readAll(), error);
 }
 
+QStringList ScenarioRunner::lessonSimulations(const QJsonObject &lesson)
+{
+    // Lessons written before vehicle kinds existed are for the automatic car.
+    const QJsonValue value = lesson.value(QLatin1String("simulations"));
+    if (!value.isArray())
+        return {VehicleConfig::kindId(VehicleKind::AutomaticCar)};
+    QStringList kinds;
+    for (const QJsonValue &v : value.toArray())
+        kinds.append(v.toString());
+    return kinds;
+}
+
 bool ScenarioRunner::loadJson(const QByteArray &json, QString *error)
 {
     QJsonParseError parseError;
@@ -40,6 +52,11 @@ bool ScenarioRunner::loadJson(const QByteArray &json, QString *error)
     }
     stop();
     const QJsonObject root = doc.object();
+    if (!lessonSimulations(root).contains(m_sim.config().kindId())) {
+        if (error)
+            *error = QStringLiteral("This lesson is written for another kind of vehicle");
+        return false;
+    }
     m_name = root.value(QLatin1String("name")).toString(QStringLiteral("Unnamed scenario"));
     m_description = root.value(QLatin1String("description")).toString();
     m_steps = root.value(QLatin1String("steps")).toArray();
@@ -180,6 +197,25 @@ void ScenarioRunner::execute(const QJsonObject &step)
             driver.selector = static_cast<Selector>(index);
             act(QStringLiteral("Selector %1").arg(value.toString().toUpper()));
         }
+    } else if (action == QLatin1String("manualGear")) {
+        const int gear = value.toInt();
+        const bool reverse = m_sim.vehicle().params().reverseRatio > 0.0;
+        if (!m_sim.config().manual() || driver.clutch < DriverInputs::kClutchDisengaged || gear < (reverse ? -1 : 0) || gear > 6
+            || !shiftReachable(m_sim.vehicle().params(), driver.manualGear, gear)
+            || ((gear < 0 || driver.manualGear < 0) && m_sim.vehicle().speedKph() > 1)) {
+            fail(QStringLiteral("Manual shift requires a valid gear one lever stroke away on a sequential gearbox, "
+                                "clutch pulled, and standstill for reverse"));
+        } else {
+            driver.manualGear = gear;
+            driver.selector = gear < 0 ? Selector::R : gear > 0 ? Selector::D : Selector::N;
+            act(QStringLiteral("Manual gear %1").arg(gear));
+        }
+    } else if (action == QLatin1String("clutch")) {
+        driver.clutch = std::clamp(value.toDouble() / 100.0, 0.0, 1.0);
+        act(QStringLiteral("Clutch pulled %1 %").arg(value.toDouble()));
+    } else if (action == QLatin1String("rearBrake")) {
+        driver.rearBrake = std::clamp(value.toDouble() / 100.0, 0.0, 1.0);
+        act(QStringLiteral("Rear brake %1 %").arg(value.toDouble()));
     } else if (action == QLatin1String("throttle")) {
         driver.throttlePedal = value.toDouble() / 100.0;
         act(QStringLiteral("Accelerator pedal %1 %").arg(value.toDouble()));
@@ -239,6 +275,9 @@ void ScenarioRunner::execute(const QJsonObject &step)
         }
         else if (name == QLatin1String("hazard"))
             driver.hazard = on;
+        else if (name == QLatin1String("sideStand")) driver.sideStand = on;
+        else if (name == QLatin1String("engineStop")) driver.engineStop = on;
+        else if (name == QLatin1String("tippedOver")) driver.tippedOver = on;
         else if (name == QLatin1String("seatBelt"))
             driver.seatBelt = on;
         else if (name == QLatin1String("doorLock"))

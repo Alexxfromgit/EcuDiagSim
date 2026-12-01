@@ -11,6 +11,8 @@ ecusim_add_test(tst_dtcmanager)
 ecusim_add_test(tst_uds)
 ecusim_add_test(tst_obd)
 ecusim_add_test(tst_vehicle)
+ecusim_add_test(tst_vehicle_profiles)
+ecusim_add_test(tst_addons)
 ecusim_add_test(tst_trace)
 ecusim_add_test(tst_scenarios)
 
@@ -22,6 +24,8 @@ if(ECUSIM_NODE_EXECUTABLE)
 endif()
 # The bundled lessons point at their documentation; the test checks those files exist.
 target_compile_definitions(tst_scenarios PRIVATE ECUSIM_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
+# Validation cases shared with the packager's tests (tests/test_addon_packaging.py).
+target_compile_definitions(tst_addons PRIVATE ECUSIM_ADDON_CONFORMANCE="${CMAKE_CURRENT_SOURCE_DIR}/addon-conformance.json")
 
 # The UI's view models, built from the app sources and driven without QML or any GUI module.
 if(TARGET Qt6::Qml)

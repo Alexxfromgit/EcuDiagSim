@@ -4,6 +4,7 @@
 #include <QJsonObject>
 #include <QList>
 #include <QString>
+#include <QStringList>
 
 #include <functional>
 
@@ -31,6 +32,9 @@ public:
     explicit ScenarioRunner(Simulation &sim);
 
     bool loadFile(const QString &path, QString *error = nullptr);
+    /// Vehicle kinds a lesson runs on (VehicleConfig::kindId): its "simulations" array, or
+    /// the automatic car for lessons without one.
+    static QStringList lessonSimulations(const QJsonObject &lesson);
     bool loadJson(const QByteArray &json, QString *error = nullptr);
 
     void start();

@@ -15,6 +15,8 @@ AbsEcu::AbsEcu(SimContext &ctx)
 
     auto &d = dtcs();
     for (int i = 0; i < 4; ++i) {
+        if (!ctx.vehicle.params().wheelFitted[static_cast<size_t>(i)])
+            continue; // no sensor on this channel (motorcycle: FR, RR)
         d.define(dtcDef(wheel(i, FtbShortGround), 20));
         d.define(dtcDef(wheel(i, FtbShortBattery), 20));
         d.define(dtcDef(wheel(i, FtbOpen), 20));
@@ -76,10 +78,17 @@ AbsEcu::AbsEcu(SimContext &ctx)
         }
         return 0;
     });
+    // Freeze frame: vehicle speed, the fitted wheels' speeds (motorcycle: front and rear only),
+    // supply voltage. A snapshot must never name an identifier this unit does not support.
+    QList<quint16> snapshot{0xF40D};
     for (int i = 0; i < 4; ++i) {
-        s.addDid(static_cast<quint16>(0x3001 + i),
-            [this, i] { return encU16(m_wheel[static_cast<size_t>(i)] * 100.0); });
+        if (!ctx.vehicle.params().wheelFitted[static_cast<size_t>(i)])
+            continue; // no sensor on this channel (motorcycle: FR, RR)
+        const auto did = static_cast<quint16>(0x3001 + i);
+        s.addDid(did, [this, i] { return encU16(m_wheel[static_cast<size_t>(i)] * 100.0); });
+        snapshot.append(did);
     }
+    snapshot.append(0xF442);
     s.addDid(0x3005, [this] { return encU8(m_ctx.vehicle.brakePressureBar()); });
     s.addDid(0xF40D, [this] { return encU8(m_speed); });
     s.addDid(0xF442, [this] { return encU16(m_ctx.vehicle.batteryVoltage() * 1000.0); });
@@ -96,7 +105,7 @@ AbsEcu::AbsEcu(SimContext &ctx)
             return true;
         },
         [this] { return encU8(m_lamp ? 1 : 0); });
-    setSnapshotDids({0xF40D, 0x3001, 0x3002, 0x3003, 0x3004, 0xF442});
+    setSnapshotDids(snapshot);
 
     every(10, [this] { task10ms(); });
 }
@@ -157,8 +166,8 @@ void AbsEcu::esc10ms()
 
     // What the driver asks for (steering angle and speed) against what the car does (yaw rate).
     // Clearly less yaw than asked: the car pushes wide (understeer) - brake and cut the torque.
-    const double wheelRad = m_angle / VehicleModel::kSteeringRatio * 3.141592653589793 / 180.0;
-    const double expected = m_speed / 3.6 / VehicleModel::kWheelbase * std::tan(wheelRad) * 180.0 / 3.141592653589793;
+    const double wheelRad = m_angle / m_ctx.vehicle.params().steeringRatio * 3.141592653589793 / 180.0;
+    const double expected = m_speed / 3.6 / m_ctx.vehicle.params().wheelbaseM * std::tan(wheelRad) * 180.0 / 3.141592653589793;
     const bool understeer = m_speed > 15.0 && std::abs(expected) > 3.0 && std::abs(m_yaw) < std::abs(expected) - 4.0;
     m_escActive = !m_escOff && understeer;
     m_ctx.vehicle.escBrakeDecel = m_escActive ? 2.5 : 0.0;
@@ -181,6 +190,13 @@ void AbsEcu::task10ms()
 {
     using namespace dtc;
     auto &wss = m_ctx.sensors.wss;
+    const VehicleParameters &params = m_ctx.vehicle.params();
+    int fitted = 0;
+    for (bool f : params.wheelFitted)
+        fitted += f ? 1 : 0;
+    // The median plausibility check needs three other wheels; with two wheels a speed mismatch
+    // cannot tell which sensor is wrong, so only the electrical checks remain.
+    const bool plausibilityCheck = fitted >= 4;
 
     // Without a rolling circumference the pulses cannot be turned into a speed.
     dtcs().report(U3000NotConfigured, m_codingBlank);
@@ -190,6 +206,7 @@ void AbsEcu::task10ms()
     std::array<bool, 4> electricalOk{};
     for (int i = 0; i < 4; ++i) {
         const auto idx = static_cast<size_t>(i);
+        if (!wss[idx].config().fitted) { m_wheel[idx] = 0; continue; }
         const CircuitState c = wss[idx].circuit();
         m_wheel[idx] = wss[idx].value() * perMm;
         electricalOk[idx] = c == CircuitState::Ok;
@@ -205,7 +222,7 @@ void AbsEcu::task10ms()
     std::array<bool, 4> plausible{true, true, true, true};
     for (int i = 0; i < 4; ++i) {
         const auto idx = static_cast<size_t>(i);
-        if (!electricalOk[idx])
+        if (!plausibilityCheck || !electricalOk[idx])
             continue;
         std::vector<double> others;
         for (size_t k = 0; k < 4; ++k)
@@ -231,13 +248,13 @@ void AbsEcu::task10ms()
         const auto idx = static_cast<size_t>(i);
         const bool stored = dtcs().testFailed(wheel(i, FtbOpen)) || dtcs().testFailed(wheel(i, FtbShortGround))
             || dtcs().testFailed(wheel(i, FtbShortBattery)) || dtcs().testFailed(wheel(i, FtbSignalInvalid));
-        m_valid[idx] = !m_codingBlank && electricalOk[idx] && plausible[idx] && !stored;
+        m_valid[idx] = wss[idx].config().fitted && !m_codingBlank && electricalOk[idx] && plausible[idx] && !stored;
         if (m_valid[idx]) {
             sum += m_wheel[idx];
             ++validCount;
         }
     }
-    m_speedValid = validCount >= 2;
+    m_speedValid = validCount >= (fitted >= 4 ? 2 : 1);
     m_speed = validCount > 0 ? sum / validCount : 0.0;
 
     // With any wheel speed in doubt ABS and traction control are switched off and the lamp is lit.
@@ -246,7 +263,7 @@ void AbsEcu::task10ms()
     for (int i = 0; i < 4; ++i)
         for (quint8 ftb : {FtbOpen, FtbShortGround, FtbShortBattery, FtbSignalInvalid})
             absWarning = absWarning || (dtcs().status(wheel(i, ftb)) & DtcStatus::WarningIndicatorRequested);
-    const bool degraded = validCount < 4 || absWarning;
+    const bool degraded = validCount < fitted || absWarning;
     m_lamp = m_lampForced >= 0 ? m_lampForced == 1 : degraded;
 
     // --- anti-lock control: hold every wheel within 15 % of the car's speed -----------------
@@ -257,12 +274,15 @@ void AbsEcu::task10ms()
         if (electricalOk[static_cast<size_t>(i)])
             fastest = std::max(fastest, m_wheel[static_cast<size_t>(i)]);
     m_vRef = std::max(fastest, m_vRef - 1.3 * 9.81 * 3.6 * 0.01);
-    const bool braking = m_ctx.vehicle.brakePressureBar() > 5.0;
+    const bool pedalBraking = m_ctx.vehicle.brakePressureBar() > 5.0;
+    const bool rearPedalBraking = m_ctx.driver.rearBrake * 150.0 > 5.0; // same 5 bar threshold
     m_absActive = false;
     for (int i = 0; i < 4; ++i) {
         const auto idx = static_cast<size_t>(i);
         double &p = m_pressure[idx];
-        if (!degraded && braking && m_vRef > 5.0) {
+        const bool wheelBraking = params.wheelFitted[idx]
+            && (params.separateRearBrake && i >= 2 ? rearPedalBraking : pedalBraking);
+        if (!degraded && wheelBraking && m_vRef > 5.0) {
             const double slip = (m_vRef - m_wheel[idx]) / m_vRef;
             // Dump while the wheel slips and remember the level where it let go; then rebuild
             // quickly to just below that level and creep up slowly: most of the time is spent

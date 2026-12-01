@@ -1,0 +1,71 @@
+{
+  "name": "Motorcycle tip over shutdown",
+  "description": "Simulate the tip-over sensor stopping injection; return upright and restart. This training profile uses a non-latching interlock.",
+  "simulations": [
+    "motorcycle"
+  ],
+  "lesson": "docs/lessons/manual-and-motorcycle.md",
+  "level": "Beginner",
+  "topics": [
+    "Motorcycle",
+    "Tip-over",
+    "Live data"
+  ],
+  "steps": [
+    {
+      "action": "ignition",
+      "value": "on"
+    },
+    {
+      "action": "warmUp"
+    },
+    {
+      "action": "startEngine"
+    },
+    {
+      "action": "waitFor",
+      "signal": "EngineRunning",
+      "value": 1,
+      "timeout": 5000
+    },
+    {
+      "action": "wait",
+      "ms": 3500
+    },
+    {
+      "action": "input",
+      "name": "tippedOver",
+      "value": true
+    },
+    {
+      "action": "wait",
+      "ms": 2500
+    },
+    {
+      "action": "expect",
+      "signal": "EngineRunning",
+      "value": 0,
+      "op": "=="
+    },
+    {
+      "action": "uds",
+      "ecu": "ECM",
+      "request": "22 10 24",
+      "expect": "62 10 24 01"
+    },
+    {
+      "action": "input",
+      "name": "tippedOver",
+      "value": false
+    },
+    {
+      "action": "startEngine"
+    },
+    {
+      "action": "waitFor",
+      "signal": "EngineRunning",
+      "value": 1,
+      "timeout": 5000
+    }
+  ]
+}

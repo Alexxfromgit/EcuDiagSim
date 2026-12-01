@@ -197,3 +197,33 @@ texts/notices, and provide the corresponding library sources or an appropriate o
 a publisher-controlled arrangement. Merely linking to Qt's source website is insufficient.
 Dynamic linking and instructions must preserve the user's applicable replacement/relinking rights.
 This MVP does not automate that source publication or constitute a complete dependency-license audit.
+
+
+### Add-on vehicles
+
+The original `vehicle-model.js` sedan remains the default. Vehicles from separately installed,
+data-only [add-ons](addons.md) use `profile-model.js`: a procedural placeholder of their class,
+replaced by the add-on's GLB through the pinned Three.js GLTFLoader. The snapshot carries the
+vehicle's identity (`model.id`) and its built-in simulation (`vehicle.simulation`):
+layout, markers and the wiring harness follow the simulation, so every motorcycle add-on shares
+the narrow frame harness and two wheel channels, and every car the car layout.
+
+Model bytes never enter the live snapshot. The application registers an `ecusim-model:` URL
+scheme whose handler serves exactly one file, the selected vehicle's model, and only to requests
+initiated by the bundled viewer page; the page's Content Security Policy allows fetching from that
+scheme only. Loading is asynchronous, cancelled when the vehicle changes, and replaces the scene
+only after parsing succeeds; a loading indicator hides the placeholder meanwhile. Only
+self-contained GLBs are accepted: external buffer or image URIs are refused before parsing.
+Imported wheel and panel animations are future work.
+
+The optional browser check exercises imported textures and vehicle switching without uploading
+files. Outside the application (any page not loaded from `qrc:`) the viewer exposes
+`vehicleViewer.loadModelForTest(buffer)` for it; `ECUSIM_TEST_ASSETS` may hold `manual-car.glb`
+and `motorcycle.glb`:
+
+```sh
+ECUSIM_TEST_ASSETS="$PWD/build/local-vehicles" node scripts/test-vehicle-profiles.mjs
+```
+
+See [manual cars and motorcycles](lessons/manual-and-motorcycle.md) for controls, interlocks,
+lessons, DIDs and diagnostic limitations.

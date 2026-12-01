@@ -9,9 +9,10 @@ export const locations = Object.freeze({
     tpms_rl: [-.79, .13, 1.24], tpms_rr: [.79, .13, 1.24],
     // Engine: crank sensor at the flywheel, coolant sensor in the thermostat housing, throttle
     // position on the throttle body, oil pressure switch on the block, MAF in the intake duct,
-    // pre-catalyst oxygen sensor in the downpipe; gearbox fluid sensor in the gearbox sump.
+    // pre-catalyst oxygen sensor in the downpipe; gearbox fluid sensor in the gearbox sump, the
+    // manual gearbox's gear position sensor on its selector shaft.
     ckp: [-.18, .32, -1.27], ect: [.06, .72, -1.99], tps: [.29, .785, -1.42],
-    tft: [.13, .27, -.76], eop: [-.19, .42, -1.55], fls: [.20, .37, .80],
+    tft: [.13, .27, -.76], gear_position: [.20, .36, -.88], eop: [-.19, .42, -1.55], fls: [.20, .37, .80],
     maf: [.39, .79, -1.62], o2: [-.27, .32, -1.12],
     sas: [-.40, .86, -.51], yaw: [0, .50, .08],
     alternator: [.24, .55, -1.88], cooling: [0, .58, -2.0],
@@ -26,6 +27,41 @@ export const locations = Object.freeze({
     bcm: [-.60, .52, -.84], ipc: [-.40, 1.00, -.66], srs: [0, .44, -.30],
     abs_e2e: [-.46, .80, -1.46], can_bus: [0, .55, -.55]
 });
+
+export const motorcycleLocations = Object.freeze({
+    wss_fl: [-.08, .32, -.72], wss_rl: [-.08, .32, .72],
+    ckp: [-.18, .42, -.05], ect: [.13, .65, -.32], tps: [.12, .73, -.1],
+    eop: [-.15, .42, -.2], fls: [0, .91, .05], maf: [0, .76, -.12], o2: [.15, .28, -.15],
+    alternator: [-.19, .42, .04], cooling: [0, .55, -.48], oil_pump: [0, .35, -.15],
+    bulb_low_left: [0, .93, -.72], intake_leak: [0, .74, -.14], ignition_coils: [0, .65, -.14],
+    throttle_body: [.12, .73, -.1], tyres: [.15, .32, .72],
+    side_stand: [-.23, .28, .18], clutch_switch: [-.30, 1.03, -.4], gear_position: [-.17, .36, .02],
+    engine_stop: [.30, 1.03, -.4], tilt: [0, .79, .26],
+    ecm: [0, .78, .35], abs: [0, .52, .22], bcm: [0, .85, .55], ipc: [0, 1.1, -.56],
+    abs_e2e: [0, .60, .22], can_bus: [0, .73, .15]
+});
+// Layouts per built-in simulation (snapshot.vehicle.simulation), not per vehicle model: every
+// motorcycle add-on shares the motorcycle layout, every car the car layout.
+export const isMotorcycle = simulation => simulation === "motorcycle";
+// Credit line of an add-on model from its glTF asset.extras. Extras are free-form JSON: only
+// non-empty strings count as attribution, anything else falls back to the generic credit
+// instead of aborting the model load.
+export function modelCredit(extras) {
+    const text = value => typeof value === "string" && value.trim() ? value.trim() : "";
+    const author = text(extras?.author).split(" (")[0];
+    const license = text(extras?.license).split(" (")[0].replaceAll("-", " ");
+    return { text: author ? `${author} · ${license || "see source license"}` : "Local model · see source license",
+        detail: [extras?.title, extras?.author, extras?.license, extras?.source].map(text).filter(Boolean).join(" · ") };
+}
+export function locationsFor(simulation) { return isMotorcycle(simulation) ? motorcycleLocations : locations; }
+export const motorcycleHarness = Object.freeze({
+    nodes: { front: [0, .65, -.7], bars: [0, .98, -.4], engine: [0, .57, -.15],
+        center: [0, .73, .15], rear: [0, .75, .55], wheel: [0, .42, .72] },
+    links: [["front", "bars"], ["front", "engine"], ["bars", "center"], ["engine", "center"], ["center", "rear"], ["rear", "wheel"]]
+});
+export function harnessFor(simulation) { return isMotorcycle(simulation) ? motorcycleHarness : harness; }
+// The motorcycle's controllers meet the frame harness under the seat.
+export const motorcycleCanHub = Object.freeze([0, .73, .15]);
 
 // Where every controller's CAN branch meets the backbone: behind the centre of the dashboard.
 export const canHub = Object.freeze([0, .80, -.86]);
@@ -54,8 +90,8 @@ export const harness = Object.freeze({
 });
 
 // Shortest loom route between two points: [component, nodes..., controller].
-export function routeHarness(from, to) {
-    const { nodes, links } = harness;
+export function routeHarness(from, to, layout = harness) {
+    const { nodes, links } = layout;
     const ids = Object.keys(nodes);
     const distance = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
     const nearest = point => ids.reduce((best, id) => distance(nodes[id], point) < distance(nodes[best], point) ? id : best);
@@ -105,7 +141,7 @@ export function connectionsFromSnapshot(snapshot) {
     for (const controller of controllers.values()) {
         connections.push({ id: `can:${controller.id}`, targetId: controller.id,
             controllerId: controller.id, system: controller.ecu, kind: "can",
-            from: controller.position, to: canHub, controller: controller.controller });
+            from: controller.position, to: isMotorcycle(snapshot.vehicle?.simulation) ? motorcycleCanHub : canHub, controller: controller.controller });
     }
     return connections;
 }
@@ -142,7 +178,7 @@ export function targetsFromSnapshot(snapshot) {
         const componentCircuit = snapshot.vehicle?.componentCircuits?.[target.id];
         const circuitFault = componentCircuit && componentCircuit !== "ok";
         return {
-            ...target, controller, sensor, componentCircuit, position: locations[target.id],
+            ...target, controller, sensor, componentCircuit, position: locationsFor(snapshot.vehicle?.simulation)[target.id],
             label: controller?.name ?? sensor?.shortName ??
                 (labelCount.get(target.label) > 1 ? target.name : target.label) ?? target.id.toUpperCase(),
             faulted: faults.has(target.id) || sensor?.faulted === true || Boolean(circuitFault) ||

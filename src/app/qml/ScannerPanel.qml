@@ -59,7 +59,7 @@ Panel {
             spacing: 6
             Text {
                 Layout.fillWidth: true
-                text: "Legislated services, sent to the functional address 0x7DF. Every emission relevant ECU (here ECM and TCM) answers."
+                text: "Legislated services, sent to the functional address 0x7DF. Every fitted emission relevant ECU answers."
                 color: Theme.textDim
                 font.pixelSize: 12
                 wrapMode: Text.WordWrap
@@ -89,10 +89,21 @@ Panel {
                 spacing: 8
                 Text { text: "Control unit"; color: Theme.textDim; font.pixelSize: 12 }
                 ComboBox {
+                    id: ecuChooser
                     Layout.preferredWidth: 150
                     model: root.scanner.ecuNames
                     currentIndex: root.scanner.target
                     onActivated: index => root.scanner.target = index
+                    delegate: ItemDelegate {
+                        required property string modelData
+                        required property int index
+                        width: ListView.view ? ListView.view.width : ecuChooser.width
+                        highlighted: ecuChooser.highlightedIndex === index
+                        text: modelData || "Not fitted"
+                        enabled: modelData !== ""
+                        height: modelData ? implicitHeight : 0
+                        visible: modelData !== ""
+                    }
                 }
                 Chip {
                     text: root.scanner.sessionText.toUpperCase()

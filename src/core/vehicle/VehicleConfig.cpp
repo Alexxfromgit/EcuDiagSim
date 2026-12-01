@@ -2,9 +2,45 @@
 
 namespace ecusim {
 
+bool VehicleConfig::supports(VehicleKind kind, Equipment item)
+{
+    return kind != VehicleKind::Motorcycle || item == Equipment::EngineObd;
+}
+
+void VehicleConfig::setKind(VehicleKind kind)
+{
+    m_kind = kind;
+    for (const EquipmentInfo &e : catalog())
+        if (!supports(e.item))
+            fit(e.item, false);
+}
+
+QString VehicleConfig::kindId(VehicleKind kind)
+{
+    switch (kind) {
+    case VehicleKind::AutomaticCar: return QStringLiteral("automatic-car");
+    case VehicleKind::ManualCar: return QStringLiteral("manual-car");
+    case VehicleKind::Motorcycle: return QStringLiteral("motorcycle");
+    }
+    return {};
+}
+
+std::optional<VehicleKind> VehicleConfig::kindFromId(const QString &id)
+{
+    for (VehicleKind kind : {VehicleKind::AutomaticCar, VehicleKind::ManualCar, VehicleKind::Motorcycle})
+        if (kindId(kind) == id)
+            return kind;
+    return std::nullopt;
+}
+
+QStringList VehicleConfig::kindIds()
+{
+    return {kindId(VehicleKind::AutomaticCar), kindId(VehicleKind::ManualCar), kindId(VehicleKind::Motorcycle)};
+}
+
 void VehicleConfig::fit(Equipment item, bool fitted)
 {
-    if (fitted)
+    if (fitted && supports(item))
         m_bits |= bit(item);
     else
         m_bits &= ~bit(item);
@@ -42,6 +78,7 @@ VehicleConfig VehicleConfig::united(const VehicleConfig &other) const
 {
     VehicleConfig config;
     config.m_bits = m_bits | other.m_bits;
+    config.setKind(m_kind);
     return config;
 }
 

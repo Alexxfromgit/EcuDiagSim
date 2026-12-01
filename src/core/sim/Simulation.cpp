@@ -7,17 +7,21 @@
 namespace ecusim {
 
 Simulation::Simulation(const VehicleConfig &config)
-    : m_config(config)
+    : m_config(config), m_vehicle(config)
 {
     if (!m_dbc.loadFile(QStringLiteral(":/ecusim/dbc/vehicle.dbc")))
         m_error = QStringLiteral("CAN database: ") + m_dbc.errorString();
 
     m_sensors.fitEngineObd(m_config.has(Equipment::EngineObd));
     m_sensors.fitEsc(m_config.has(Equipment::Esc));
+    m_sensors.fitKind(m_config.kind());
+    if (m_config.manual())
+        m_driver.selector = Selector::N; // the selector mirrors the manual gear: neutral
     m_ctx = std::make_unique<SimContext>(SimContext{m_bus, m_dbc, m_vehicle, m_driver, m_sensors, m_config});
     m_abs = std::make_unique<AbsEcu>(*m_ctx);
     m_ecm = std::make_unique<Ecm>(*m_ctx);
-    m_tcm = std::make_unique<Tcm>(*m_ctx);
+    if (m_config.kind() == VehicleKind::AutomaticCar)
+        m_tcm = std::make_unique<Tcm>(*m_ctx); // manual gearboxes report through the ECM
     m_bcm = std::make_unique<Bcm>(*m_ctx);
     m_ipc = std::make_unique<Ipc>(*m_ctx);
     if (m_config.has(Equipment::Srs))
@@ -57,7 +61,9 @@ Simulation::~Simulation() = default;
 QList<Ecu *> Simulation::ecus() const
 {
     // Diagnosable units in address order, the cluster last.
-    QList<Ecu *> list{m_ecm.get(), m_tcm.get(), m_abs.get(), m_bcm.get()};
+    QList<Ecu *> list{m_ecm.get()};
+    if (m_tcm) list.append(m_tcm.get());
+    list << m_abs.get() << m_bcm.get();
     if (m_srs)
         list.append(m_srs.get());
     list.append(m_ipc.get());
@@ -96,7 +102,7 @@ void Simulation::step()
     }
 
     m_vehicle.step(static_cast<double>(kStepUs) / 1e6, m_driver);
-    m_sensors.update(m_vehicle, ms);
+    m_sensors.update(m_vehicle, m_driver, ms);
     for (Ecu *e : ecus())
         e->tick(ms);
     m_tester->tick(ms);
@@ -143,12 +149,14 @@ void Simulation::buildFaultTargets()
         FaultTarget::Kind::Component, {}, failure, QStringLiteral("ALT")});
     m_targets.append({QStringLiteral("cooling"), QStringLiteral("Cooling system (water pump)"),
         QStringLiteral("ECM"), FaultTarget::Kind::Component, {}, failure, QStringLiteral("PUMP")});
-    m_targets.append({QStringLiteral("bulb_low_left"), QStringLiteral("Left low beam bulb"), QStringLiteral("BCM"),
-        FaultTarget::Kind::Component, {}, failure, QStringLiteral("BULB")});
+    m_targets.append({QStringLiteral("bulb_low_left"),
+        m_config.motorcycle() ? QStringLiteral("Headlamp low beam bulb") : QStringLiteral("Left low beam bulb"),
+        QStringLiteral("BCM"), FaultTarget::Kind::Component, {}, failure, QStringLiteral("BULB")});
     m_targets.append({QStringLiteral("oil_pump"), QStringLiteral("Oil pump (low oil pressure)"), QStringLiteral("ECM"),
         FaultTarget::Kind::Component, {}, failure, QStringLiteral("OIL")});
-    m_targets.append({QStringLiteral("park_brake_switch"), QStringLiteral("Park brake switch (stuck closed)"),
-        QStringLiteral("BCM"), FaultTarget::Kind::Component, {}, failure, QStringLiteral("PB")});
+    if (m_vehicle.params().parkBrake)
+        m_targets.append({QStringLiteral("park_brake_switch"), QStringLiteral("Park brake switch (stuck closed)"),
+            QStringLiteral("BCM"), FaultTarget::Kind::Component, {}, failure, QStringLiteral("PB")});
     if (m_config.has(Equipment::EngineObd)) {
         m_targets.append({QStringLiteral("intake_leak"), QStringLiteral("Intake hose (vacuum leak)"), QStringLiteral("ECM"),
             FaultTarget::Kind::Component, {}, failure, QStringLiteral("VAC")});
@@ -227,13 +235,18 @@ void Simulation::applyFault(const QString &id, const Fault &fault)
         m_vehicle.beltSwitchOpen = on;
     } else if (id == QLatin1String("tyres")) {
         if (on) {
-            const int wheel = std::clamp(fault.hasP1 ? static_cast<int>(fault.p1) : 1, 1, 4);
-            m_vehicle.tyreLeakBarPerS[static_cast<size_t>(wheel - 1)] = 0.01; // 0.6 bar a minute
+            // p1 numbers the fitted tyres in channel order: 1 FL .. 4 RR, on a motorcycle 1 front, 2 rear.
+            QList<int> channels;
+            for (int i = 0; i < 4; ++i)
+                if (m_vehicle.params().wheelFitted[static_cast<size_t>(i)])
+                    channels.append(i);
+            const int tyre = std::clamp(fault.hasP1 ? static_cast<int>(fault.p1) : 1, 1, static_cast<int>(channels.size()));
+            m_vehicle.tyreLeakBarPerS[static_cast<size_t>(channels.at(tyre - 1))] = 0.01; // 0.6 bar a minute
         } else {
             // Repaired and inflated to the placard again.
             m_vehicle.tyreLeakBarPerS = {};
             for (int i = 0; i < 4; ++i)
-                m_vehicle.setTyrePressureCold(i, std::max(m_vehicle.tyrePressureCold(i), VehicleModel::kPlacardBar));
+                m_vehicle.setTyrePressureCold(i, std::max(m_vehicle.tyrePressureCold(i), m_vehicle.params().placardBar));
         }
     } else if (id.startsWith(QLatin1String("tpms_"))) {
         const qsizetype wheel = QStringList{QStringLiteral("tpms_fl"), QStringLiteral("tpms_fr"),

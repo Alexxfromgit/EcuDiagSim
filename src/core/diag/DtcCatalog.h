@@ -3,6 +3,8 @@
 #include <QList>
 #include <QString>
 
+#include "vehicle/VehicleConfig.h"
+
 namespace ecusim {
 
 /// Compile-time version of makeDtc(): sae4 holds the four digits after the system letter
@@ -50,8 +52,16 @@ constexpr quint32 P0463 = saeDtc('P', 0x0463);
 constexpr quint32 P0522 = saeDtc('P', 0x0522);
 constexpr quint32 P0523 = saeDtc('P', 0x0523);
 constexpr quint32 P0524 = saeDtc('P', 0x0524);
+// ECM, manual gearbox: gear shift position circuit (SAE J2012 P0914)
+constexpr quint32 P0914 = saeDtc('P', 0x0914);
 // ECM: throttle adaptation (SAE J2012 P2176)
 constexpr quint32 P2176 = saeDtc('P', 0x2176);
+// ECM, motorcycle rider interlock switch circuits. P16xx is the manufacturer-controlled range:
+// these are this simulator's own assignments, not any manufacturer's codes.
+constexpr quint32 P1601 = saeDtc('P', 0x1601); ///< side stand switch
+constexpr quint32 P1602 = saeDtc('P', 0x1602); ///< clutch lever switch
+constexpr quint32 P1603 = saeDtc('P', 0x1603); ///< engine stop switch
+constexpr quint32 P1604 = saeDtc('P', 0x1604); ///< tip-over sensor
 // ABS: wheel speed sensors FL, FR, RL, RR with a failure type byte
 constexpr quint32 kWheelBase[4] = {0x0035, 0x0040, 0x0045, 0x0050};
 constexpr quint8 FtbShortGround = 0x11;
@@ -101,5 +111,8 @@ struct DtcCatalogEntry
 const QList<DtcCatalogEntry> &dtcCatalog();
 /// Description for a 3-byte DTC; falls back to matching without the failure type byte.
 QString dtcDescription(quint32 code);
+/// The same, worded for the vehicle kind: on a motorcycle wheel channel FL is the front wheel
+/// and RL the rear one.
+QString dtcDescription(quint32 code, VehicleKind kind);
 
 } // namespace ecusim

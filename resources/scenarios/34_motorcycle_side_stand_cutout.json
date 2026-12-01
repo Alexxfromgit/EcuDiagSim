@@ -1,0 +1,76 @@
+{
+  "name": "Motorcycle side stand cutout",
+  "description": "A running engine stops when first gear is selected with the stand down. Use live data to distinguish a normal interlock from a failed switch.",
+  "simulations": [
+    "motorcycle"
+  ],
+  "lesson": "docs/lessons/manual-and-motorcycle.md",
+  "level": "Beginner",
+  "topics": [
+    "Motorcycle",
+    "Interlocks",
+    "No start"
+  ],
+  "steps": [
+    {
+      "action": "ignition",
+      "value": "on"
+    },
+    {
+      "action": "warmUp"
+    },
+    {
+      "action": "startEngine"
+    },
+    {
+      "action": "waitFor",
+      "signal": "EngineRunning",
+      "value": 1,
+      "timeout": 5000
+    },
+    {
+      "action": "wait",
+      "ms": 3500
+    },
+    {
+      "action": "uds",
+      "ecu": "ECM",
+      "request": "22 10 22",
+      "expect": "62 10 22 01"
+    },
+    {
+      "action": "manualGear",
+      "value": 1
+    },
+    {
+      "action": "wait",
+      "ms": 2500
+    },
+    {
+      "action": "expect",
+      "signal": "EngineRunning",
+      "value": 0,
+      "op": "=="
+    },
+    {
+      "action": "input",
+      "name": "sideStand",
+      "value": false
+    },
+    {
+      "action": "uds",
+      "ecu": "ECM",
+      "request": "22 10 22",
+      "expect": "62 10 22 00"
+    },
+    {
+      "action": "startEngine"
+    },
+    {
+      "action": "waitFor",
+      "signal": "EngineRunning",
+      "value": 1,
+      "timeout": 5000
+    }
+  ]
+}

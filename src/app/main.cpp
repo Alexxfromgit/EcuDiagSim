@@ -12,6 +12,70 @@
 
 #ifdef ECUSIM_HAS_VEHICLE_3D
 #include <QtWebEngineQuick/qtwebenginequickglobal.h>
+#include <QtWebEngineQuick/QQuickWebEngineProfile>
+#include <QtWebEngineCore/QWebEngineUrlScheme>
+#include <QtWebEngineCore/QWebEngineUrlSchemeHandler>
+#include <QtWebEngineCore/QWebEngineUrlRequestJob>
+#include <QBuffer>
+#include <QPointer>
+#include <QThreadPool>
+
+class VehicleModelHandler final : public QWebEngineUrlSchemeHandler
+{
+public:
+    VehicleModelHandler(AppController *controller, QObject *parent)
+        : QWebEngineUrlSchemeHandler(parent), m_controller(controller) {}
+
+    void requestStarted(QWebEngineUrlRequestJob *job) override
+    {
+        // Serves exactly one file: the selected vehicle's model, to the bundled viewer page only.
+        // A request without an initiator (a navigation, not the page's fetch) is refused too.
+        const QUrl url = job->requestUrl();
+        const QUrl initiator = job->initiator();
+        const QString vehicle = m_controller ? m_controller->vehicleId() : QString();
+        if (!m_controller || !ecusim::AddonRegistry::validId(vehicle) || url.host() != QLatin1String("vehicle")
+            || url.path() != QLatin1Char('/') + vehicle + QStringLiteral(".glb")
+            || job->requestMethod() != QByteArray("GET") || initiator.scheme() != QLatin1String("qrc")) {
+            job->fail(QWebEngineUrlRequestJob::RequestDenied);
+            return;
+        }
+        const auto asset = m_controller->modelAsset(vehicle);
+        if (!asset) {
+            job->fail(QWebEngineUrlRequestJob::UrlNotFound);
+            return;
+        }
+        // Never stream the path as it is now: whatever is there (a replaced file, a new link)
+        // is read once, and only bytes whose SHA-256 equals the validated inventory digest are
+        // served. Reading and hashing up to 150 MB runs on a worker thread.
+        QPointer<QWebEngineUrlRequestJob> pending(job);
+        QPointer<QObject> self(this);
+        QThreadPool::globalInstance()->start([pending, self, asset = *asset] {
+            auto bytes = ecusim::AddonRegistry::readVerified(asset.path, asset.sha256);
+            QMetaObject::invokeMethod(self ? self.data() : QCoreApplication::instance(),
+                [pending, bytes = std::move(bytes)]() mutable {
+                    if (!pending)
+                        return; // the request was cancelled meanwhile
+                    if (!bytes) {
+                        pending->fail(QWebEngineUrlRequestJob::UrlNotFound);
+                        return;
+                    }
+                    auto *buffer = new QBuffer(pending);
+                    buffer->setData(std::move(*bytes));
+                    buffer->open(QIODevice::ReadOnly);
+                    // The viewer's qrc origin is the only initiator answered above, so allowing any
+                    // origin here exposes nothing further; the qrc origin has no portable
+                    // serialization to echo.
+                    pending->setAdditionalResponseHeaders({{QByteArray("Access-Control-Allow-Origin"), QByteArray("*")},
+                        {QByteArray("Cache-Control"), QByteArray("no-store")},
+                        {QByteArray("X-Content-Type-Options"), QByteArray("nosniff")}});
+                    pending->reply(QByteArray("model/gltf-binary"), buffer);
+                },
+                Qt::QueuedConnection);
+        });
+    }
+private:
+    QPointer<AppController> m_controller;
+};
 #endif
 
 #ifdef ECUSIM_HAS_VELOPACK
@@ -26,6 +90,11 @@ int main(int argc, char *argv[])
     Velopack::VelopackApp::Build().Run();
 #endif
 #ifdef ECUSIM_HAS_VEHICLE_3D
+    QWebEngineUrlScheme modelScheme(QByteArray("ecusim-model"));
+    modelScheme.setSyntax(QWebEngineUrlScheme::Syntax::Host);
+    modelScheme.setFlags(QWebEngineUrlScheme::SecureScheme | QWebEngineUrlScheme::CorsEnabled
+        | QWebEngineUrlScheme::FetchApiAllowed);
+    QWebEngineUrlScheme::registerScheme(modelScheme);
     QtWebEngineQuick::initialize();
 #endif
     QGuiApplication app(argc, argv);
@@ -61,7 +130,8 @@ int main(int argc, char *argv[])
         QStringLiteral("WxH"));
     const QCommandLineOption vehicle3DOpt(QStringLiteral("vehicle-3d"),
         QStringLiteral("Open the expanded 3D vehicle workspace (requires the 3D build option)."));
-    parser.addOptions({scenarioOpt, tabOpt, speedOpt, shotOpt, afterOpt, sizeOpt, settingsOpt, udsOpt, vehicle3DOpt});
+    const QCommandLineOption vehicleOpt(QStringLiteral("vehicle"), QStringLiteral("Built-in sedan or an installed add-on vehicle ID."), QStringLiteral("id"));
+    parser.addOptions({vehicleOpt, scenarioOpt, tabOpt, speedOpt, shotOpt, afterOpt, sizeOpt, settingsOpt, udsOpt, vehicle3DOpt});
     parser.process(app);
 
     QQmlApplicationEngine engine;
@@ -79,7 +149,24 @@ int main(int argc, char *argv[])
 
     QObject *root = engine.rootObjects().constFirst();
     auto *controller = engine.singletonInstance<AppController *>("EcuDiagSim", "App");
+#ifdef ECUSIM_HAS_VEHICLE_3D
     if (controller) {
+        auto *profile = QQuickWebEngineProfile::defaultProfile();
+        profile->installUrlSchemeHandler(QByteArray("ecusim-model"), new VehicleModelHandler(controller, profile));
+    }
+#endif
+    if (controller) {
+        // The catalog is verified in the background, and the saved add-on vehicle is restored
+        // when the first scan completes (which rebuilds the simulation). A start-up vehicle or
+        // lesson needs that done first, or the lesson would run on the wrong vehicle or be reset.
+        if (parser.isSet(vehicleOpt) || parser.isSet(scenarioOpt)) {
+            if (!controller->waitForAddons()) {
+                qWarning("Add-ons are still being checked; starting with the original sedan");
+                controller->useSedanAtStartup();
+            } else if (parser.isSet(vehicleOpt) && !controller->setStartupVehicle(parser.value(vehicleOpt))) {
+                qWarning("--vehicle: no installed vehicle with this ID; using the original sedan");
+            }
+        }
         if (parser.isSet(speedOpt))
             controller->setSpeedFactor(parser.value(speedOpt).toDouble());
         if (parser.isSet(scenarioOpt)) {

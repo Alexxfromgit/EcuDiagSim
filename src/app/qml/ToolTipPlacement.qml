@@ -61,9 +61,17 @@ Item {
         t.y = local.y
     }
 
+    // Tooltip texts include add-on lesson descriptions: package text is shown as written, never
+    // interpreted as rich text (which could load images from anywhere).
+    function plain() {
+        if (tip && tip.contentItem && tip.contentItem.textFormat !== undefined)
+            tip.contentItem.textFormat = Text.PlainText
+    }
+    Component.onCompleted: plain()
+
     Connections {
         target: placement.tip
-        function onAboutToShow() { placement.place() }
+        function onAboutToShow() { placement.plain(); placement.place() }
         // Hovering straight from one item to the next reuses the open tooltip, and live texts
         // (sensor values, trip computer) change its size while it is shown.
         function onParentChanged() { Qt.callLater(placement.place) }
