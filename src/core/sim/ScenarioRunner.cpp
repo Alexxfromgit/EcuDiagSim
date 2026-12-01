@@ -1,6 +1,7 @@
 #include "sim/ScenarioRunner.h"
 
 #include "sim/Simulation.h"
+#include "ecu/Ecus.h"
 
 #include <QFile>
 #include <QtConcurrent/QtConcurrentRun>
@@ -11,6 +12,22 @@
 #include <cmath>
 
 namespace ecusim {
+
+namespace {
+/// Tokens a lesson can use in UDS requests and expected responses for values of the vehicle it
+/// runs on: {absFactoryCoding} is the ABS variant coding of the fitted tyres and equipment
+/// (flags, rolling circumference in mm), e.g. "00 07 9C" for the generic sedan.
+QString expandTokens(QString text, Simulation &sim)
+{
+    static const QString absCoding = QStringLiteral("{absFactoryCoding}");
+    if (text.contains(absCoding)) {
+        const int mm = sim.abs().factoryCircumferenceMm();
+        text.replace(absCoding, QStringLiteral("%1 %2 %3").arg(sim.abs().defaultFlags(), 2, 16, QLatin1Char('0'))
+                                    .arg(mm >> 8, 2, 16, QLatin1Char('0')).arg(mm & 0xFF, 2, 16, QLatin1Char('0')));
+    }
+    return text;
+}
+} // namespace
 
 ScenarioRunner::ScenarioRunner(Simulation &sim)
     : m_sim(sim)
@@ -522,7 +539,7 @@ void ScenarioRunner::sendUds(const QJsonObject &step)
 {
     const QString ecuName = step.value(QLatin1String("ecu")).toString();
     const quint32 id = DiagnosticTester::requestIdForEcu(ecuName);
-    const QByteArray request = fromHex(step.value(QLatin1String("request")).toString());
+    const QByteArray request = fromHex(expandTokens(step.value(QLatin1String("request")).toString(), m_sim));
     if (id == 0 || request.isEmpty()) {
         fail(QStringLiteral("Bad uds step: ecu '%1', request '%2'")
                  .arg(ecuName, step.value(QLatin1String("request")).toString()));
@@ -554,7 +571,7 @@ void ScenarioRunner::checkUds(const QJsonObject &step, const DiagResult &result)
 
     // A typo in an expectation must not turn into "matches anything".
     const auto parse = [this](const char *key, const QString &text, QString *target) {
-        const QByteArray bytes = fromHex(text);
+        const QByteArray bytes = fromHex(expandTokens(text, m_sim));
         if (bytes.isEmpty()) {
             fail(QStringLiteral("Invalid hex in \"%1\": '%2'").arg(QLatin1String(key), text));
             return false;

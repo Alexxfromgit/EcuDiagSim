@@ -70,6 +70,8 @@ private slots:
     void fastEngineFitsCanAndObd();
     void largeEngineMafStaysHealthy();
     void absCodingFollowsTheWheels();
+    void speedAndFuelStayWithinTheBus();
+    void absCodingLessonUsesTheFittedTyres();
     void personalBaselineLesson();
 };
 
@@ -267,11 +269,12 @@ void tst_VehicleData::textAndIdentifiersMatchThePackager()
 // the engine, at the limiter, still reads true on the bus and over OBD.
 void tst_VehicleData::fastEngineFitsCanAndObd()
 {
-    VehicleConfig config;
-    config.setProfile(parsed(withoutCircuit(hondaWith({{"redlineRpm", 15800}, {"ckpMaxRpm", 16000}, {"peakTorqueNm", 1500},
-        {"peakTorqueRpm", 9000}, {"torqueSpanRpm", 25000}}))));
-    QVERIFY(config.profile());
-    Simulation sim(config);
+    // The fastest engine accepted (a tall final drive keeps its top speed within the sensors).
+    VehicleConfig fast;
+    // Without the circuit: the Honda's own MAF characteristic ends below this engine's air flow.
+    fast.setProfile(parsed(withoutCircuit(hondaWith({{"redlineRpm", 15800}, {"ckpMaxRpm", 16000}, {"finalDrive", 10}}))));
+    QVERIFY(fast.profile());
+    Simulation sim(fast);
     testutil::startEngine(sim);
     sim.driver().selector = Selector::N;
     sim.driver().throttlePedal = 1.0;
@@ -282,8 +285,97 @@ void tst_VehicleData::fastEngineFitsCanAndObd()
     const QByteArray pid = testutil::ask(sim, DiagId::EcmRequest, "01 0C");
     QCOMPARE(pid.size(), 4);
     QVERIFY(std::abs((static_cast<quint8>(pid[2]) * 256 + static_cast<quint8>(pid[3])) / 4.0 - rpm) < 50);
-    QVERIFY(sim.vehicle().engineTorque() > 1300);
-    QVERIFY(std::abs(sim.signal(QStringLiteral("EngineTorque")) - sim.vehicle().engineTorque()) < 1);
+
+    // The strongest: torque and the fuel it burns read true on the bus.
+    VehicleConfig strong;
+    strong.setProfile(parsed(hondaWith({{"redlineRpm", 6000}, {"peakTorqueNm", 1500}, {"peakTorqueRpm", 4000},
+        {"torqueSpanRpm", 25000}})));
+    QVERIFY(strong.profile());
+    Simulation torque(strong);
+    testutil::startEngine(torque);
+    torque.driver().selector = Selector::N;
+    torque.driver().throttlePedal = 1.0;
+    torque.run(8000);
+    QVERIFY(torque.vehicle().engineTorque() > 1300);
+    QVERIFY(std::abs(torque.signal(QStringLiteral("EngineTorque")) - torque.vehicle().engineTorque()) < 1);
+    const double fuel = torque.vehicle().fuelRateLph();
+    QVERIFY2(fuel > 200, qPrintable(QString::number(fuel)));
+    QVERIFY(fuel <= maxEngineFuelRateLph(torque.vehicle().params()));
+    QVERIFY(std::abs(torque.signal(QStringLiteral("FuelRate")) - fuel) < 0.5);
+}
+
+// Review findings: a profile could gear the car beyond the 400 km/h of the wheel speed sensors,
+// or burn more than the 655.35 l/h CAN FuelRate carries. Both are rejected; the speeds and fuel
+// of accepted profiles stay within the plant's own bounds and read true on the bus.
+void tst_VehicleData::speedAndFuelStayWithinTheBus()
+{
+    const auto withRatios = [](QJsonObject json, const QJsonArray &ratios) {
+        auto parameters = json.value(QStringLiteral("parameters")).toObject();
+        auto record = parameters.value(QStringLiteral("ratios")).toObject();
+        record[QStringLiteral("value")] = ratios;
+        parameters[QStringLiteral("ratios")] = record;
+        json[QStringLiteral("parameters")] = parameters;
+        return json;
+    };
+    QString error;
+    // The reviewer's example: the fast engine through a 1:1 gear and a 3.2 final drive (630 km/h).
+    QVERIFY(!VehicleProfile::parse(withRatios(hondaWith({{"redlineRpm", 15800}, {"ckpMaxRpm", 16000},
+        {"finalDrive", 3.2}}), QJsonArray{1.0}), VehicleKind::AutomaticCar, &error));
+    QVERIFY(error.contains(QStringLiteral("speed")));
+    // 1 500 Nm at 9 000 rpm, up to 15 800 rpm: about 690 l/h at full load.
+    QVERIFY(!VehicleProfile::parse(hondaWith({{"redlineRpm", 15800}, {"ckpMaxRpm", 16000}, {"finalDrive", 10},
+        {"peakTorqueNm", 1500}, {"peakTorqueRpm", 9000}, {"torqueSpanRpm", 25000}}), VehicleKind::AutomaticCar, &error));
+    QVERIFY(error.contains(QStringLiteral("fuel")));
+    // The generic vehicles are well within both limits.
+    for (const auto kind : {VehicleKind::AutomaticCar, VehicleKind::Motorcycle}) {
+        QVERIFY(maxGearedSpeedKph(VehicleParameters::of(kind)) < kMaxProfileSpeedKph);
+        QVERIFY(maxEngineFuelRateLph(VehicleParameters::of(kind)) < kMaxProfileFuelLph);
+    }
+
+    VehicleConfig config;
+    config.setProfile(parsed(honda()));
+    Simulation sim(config);
+    QVERIFY(maxGearedSpeedKph(sim.vehicle().params()) < kMaxProfileSpeedKph);
+    testutil::startEngine(sim);
+    sim.driver().selector = Selector::D;
+    sim.driver().throttlePedal = 1.0;
+    for (int i = 0; i < 90; ++i) {
+        sim.run(1000);
+        QVERIFY(sim.vehicle().speedKph() <= maxGearedSpeedKph(sim.vehicle().params()));
+        QVERIFY(sim.vehicle().fuelRateLph() <= maxEngineFuelRateLph(sim.vehicle().params()));
+    }
+    QVERIFY2(sim.vehicle().speedKph() > 150, qPrintable(QString::number(sim.vehicle().speedKph())));
+    QVERIFY(std::abs(sim.signal(QStringLiteral("VehicleSpeed")) - sim.vehicle().speedKph()) < 1.0);
+    QVERIFY(std::abs(sim.signal(QStringLiteral("WheelSpeed_FL")) - sim.vehicle().speedKph()) < 1.0);
+}
+
+// Review finding: lesson 14 wrote the generic sedan's coding 00 07 9C on every vehicle, which
+// codes other tyres wrongly and stability control out. It writes the vehicle's own coding now.
+void tst_VehicleData::absCodingLessonUsesTheFittedTyres()
+{
+    auto json = honda();
+    auto parameters = json.value(QStringLiteral("parameters")).toObject();
+    auto record = parameters.value(QStringLiteral("wheelRadiusM")).toObject();
+    record[QStringLiteral("value")] = 0.30; // 1885 mm = 0x075D; otherwise the generic sedan
+    json[QStringLiteral("parameters")] = QJsonObject{{QStringLiteral("wheelRadiusM"), record}};
+    for (const bool esc : {false, true}) {
+        auto config = esc ? VehicleConfig::fromIds({QStringLiteral("esc")}) : VehicleConfig();
+        config.setProfile(parsed(json));
+        QVERIFY(config.profile());
+        Simulation sim(config);
+        QString error;
+        QVERIFY2(sim.scenario().loadFile(QStringLiteral(":/ecusim/scenarios/14_abs_module_coding.json"), &error), qPrintable(error));
+        sim.scenario().start();
+        QVERIFY(sim.runUntil([&] { return sim.scenario().finished(); }, ScenarioRunner::kMaxLessonMs));
+        QStringList failures;
+        for (const ScenarioLogEntry &e : sim.scenario().log())
+            if (e.level == ScenarioLogEntry::Level::Fail)
+                failures << e.text;
+        QVERIFY2(sim.scenario().state() == ScenarioRunner::State::Passed, qPrintable(failures.join(u'\n')));
+        QCOMPARE(sim.abs().circumferenceMm(), 1885);
+        QCOMPARE(testutil::ask(sim, DiagId::AbsRequest, "22 01 00"),
+            testutil::hex(esc ? "62 01 00 01 07 5D" : "62 01 00 00 07 5D")); // ESC stays coded in
+    }
 }
 
 // Review finding: the MAF kept its 200 g/s range while a large profiled engine draws more air,

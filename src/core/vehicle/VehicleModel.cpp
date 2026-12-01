@@ -24,8 +24,7 @@ VehicleModel::VehicleModel(const VehicleConfig &config)
 
 double VehicleModel::maxTorque(double rpm) const
 {
-    const double x = (rpm - m_params->peakTorqueRpm) / m_params->torqueSpanRpm;
-    return std::max(0.0, m_params->peakTorqueNm * (1.0 - x * x));
+    return engineTorqueNm(*m_params, rpm);
 }
 
 double VehicleModel::gearRatio(int gear) const
@@ -203,8 +202,7 @@ void VehicleModel::step(double dt, const DriverInputs &driver)
     // On the overrun (closed throttle above the cut-off speed, in gear) the injectors are cut off.
     if (m_running) {
         const bool overrun = m_throttle < 0.02 && m_rpm > p.fuelCutRpm && ratio > 0.0;
-        const double powerKw = std::max(0.0, m_torque) * m_rpm * 2.0 * std::numbers::pi / 60.0 / 1000.0;
-        m_fuelRate = overrun ? 0.0 : 0.25 * m_rpm / p.idleRpm + 0.30 * powerKw;
+        m_fuelRate = overrun ? 0.0 : engineFuelRateLph(p, m_rpm, m_torque);
         m_fuel = std::max(0.0, m_fuel - m_fuelRate / 3600.0 * dt);
     } else {
         m_fuelRate = 0.0;
