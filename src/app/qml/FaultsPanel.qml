@@ -25,7 +25,7 @@ Panel {
         const id = root.targetId
         if (id === "" || App.simTime < 0) // simTime: re-read on every frame
             return null
-        return App.electricalBranch(id) // null for a target that is not a circuit branch
+        return App.electricalBranch(id) ?? null // undefined for a target that is not a circuit branch
     }
     readonly property string selectedType: typeBox.currentValue ?? ""
     readonly property bool needsP1: ["stuck", "offset", "gain", "noise", "intermittent", "misfire", "leak", "resistance"].indexOf(selectedType) >= 0
