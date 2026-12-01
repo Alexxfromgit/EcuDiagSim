@@ -174,6 +174,30 @@ void AppController::checkBuiltinLessons()
     emit scenariosChanged();
 }
 
+bool AppController::runStartupScenario(const QString &value, int timeoutMs)
+{
+    bool isNumber = false;
+    const int number = value.toInt(&isNumber);
+    if (isNumber) {
+        // A number picks from the list as the Lessons tab shows it, which for a profiled vehicle
+        // is final only once the built-in lessons have been checked.
+        if (!waitForLessonCheck(timeoutMs)) {
+            setMessage(QStringLiteral("The lessons for this vehicle are still being checked; choose one in the Lessons tab."));
+            return false;
+        }
+        const QVariantList list = scenarios();
+        if (number < 1 || number > list.size()) {
+            setMessage(QStringLiteral("No lesson number %1: %2 lessons are available for %3.")
+                           .arg(number).arg(list.size()).arg(vehicleName()));
+            return false;
+        }
+        runScenario(list.at(number - 1).toMap().value(QStringLiteral("path")).toString());
+    } else {
+        runScenario(value);
+    }
+    return m_sim->scenario().state() == ScenarioRunner::State::Running;
+}
+
 bool AppController::waitForLessonCheck(int timeoutMs)
 {
     QElapsedTimer timer;

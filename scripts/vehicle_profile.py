@@ -10,6 +10,30 @@ IDENTIFIER = re.compile(r"[a-z0-9][a-z0-9_-]{0,63}\Z")
 # Shared with src/core/vehicle/VehicleParameters.h (kRevLimiterOvershootRpm, kMaxProfileAirGps).
 REV_LIMITER_OVERSHOOT_RPM = 200
 MAX_PROFILE_AIR_GPS = 500
+# kMaxProfileSpeedKph and kMaxProfileFuelLph: within the 400 km/h wheel speed sensors and CAN FuelRate.
+MAX_PROFILE_SPEED_KPH = 380
+MAX_PROFILE_FUEL_LPH = 640
+
+
+def max_geared_speed_kph(p):
+    """VehicleParameters.h maxGearedSpeedKph: top gear at the rev limiter."""
+    top = p["ratios"][-1] * p["finalDrive"]
+    return (p["redlineRpm"] + REV_LIMITER_OVERSHOOT_RPM) / 60.0 / top * 2.0 * math.pi * p["wheelRadiusM"] * 3.6
+
+
+def max_fuel_rate_lph(p):
+    """VehicleParameters.h maxEngineFuelRateLph: full load up to the rev limiter, plant fuel model."""
+    most = 0.0
+    rpm = 0.0
+    while rpm <= p["redlineRpm"] + REV_LIMITER_OVERSHOOT_RPM:
+        x = (rpm - p["peakTorqueRpm"]) / p["torqueSpanRpm"]
+        torque = 0.0 if rpm > p["redlineRpm"] else max(0.0, p["peakTorqueNm"] * (1.0 - x * x))
+        if rpm < p["idleHoldRpm"]:
+            torque = max(torque, p["idleHoldTorqueNm"])
+        power_kw = max(0.0, torque) * rpm * 2.0 * math.pi / 60.0 / 1000.0
+        most = max(most, 0.25 * rpm / p["idleRpm"] + 0.30 * power_kw)
+        rpm += 1.0
+    return most
 
 
 def text(value):
@@ -72,8 +96,14 @@ def validate_profile(profile, simulation):
                 "idleHoldRpm": 1600 if bike else 1100,
                 "fuelCutRpm": 1900 if bike else 1300,
                 "redlineRpm": 12000 if bike else 6200,
+                "peakTorqueNm": 64 if bike else 260,
                 "peakTorqueRpm": 8500 if bike else 3800,
-                "ckpMaxRpm": 15000 if bike else 8000}
+                "torqueSpanRpm": 11000 if bike else 5200,
+                "idleHoldTorqueNm": 8 if bike else 30,
+                "ckpMaxRpm": 15000 if bike else 8000,
+                "wheelRadiusM": 0.31,
+                "finalDrive": 4.7 if bike else 3.2,
+                "ratios": [2.73, 1.94, 1.55, 1.30, 1.13, 0.96] if bike else [4.17, 2.34, 1.52, 1.14, 0.87, 0.69]}
     p = defaults | values
     require(p["startFuelL"] <= p["tankL"] and p["lowFuelL"] < p["tankL"]
             and p["idleRpm"] < p["redlineRpm"] and p["peakTorqueRpm"] < p["redlineRpm"]
@@ -82,6 +112,9 @@ def validate_profile(profile, simulation):
     # Wide open at the rev limiter (VehicleParameters.h maxEngineAirGps).
     max_air = (p["redlineRpm"] + REV_LIMITER_OVERSHOOT_RPM) / 120 * p["displacementL"] * 1.2 * 0.85 * (0.16 + 0.84)
     require(max_air <= MAX_PROFILE_AIR_GPS, "Displacement and redline exceed the MAF sensor's air flow range")
+    require(max_geared_speed_kph(p) <= MAX_PROFILE_SPEED_KPH,
+            "Top gear at the rev limiter exceeds the speed the wheel sensors can report")
+    require(max_fuel_rate_lph(p) <= MAX_PROFILE_FUEL_LPH, "Engine speed and torque exceed the fuel rate CAN can report")
     if "modelRotationDeg" in profile:
         entry = profile["modelRotationDeg"]
         require(record(entry), "Invalid model rotation evidence")
