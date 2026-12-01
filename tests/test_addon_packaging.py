@@ -196,8 +196,10 @@ class AddonPackaging(unittest.TestCase):
             return result
         fast = {"redlineRpm": 15800, "ckpMaxRpm": 16000}
         validate(changed(finalDrive=10, **fast), "automatic-car")
+        validate(changed(finalDrive=10, reverseRatio=0, **fast), "automatic-car")  # 0: no reverse gear
         validate(changed(redlineRpm=6000, peakTorqueNm=1500, peakTorqueRpm=4000, torqueSpanRpm=25000), "automatic-car")
         for name, invalid in (("speed", changed([1.0], finalDrive=3.2, **fast)),
+                              ("speed", changed(finalDrive=10, reverseRatio=0.5, **fast)),
                               ("fuel", changed(finalDrive=10, peakTorqueNm=1500, peakTorqueRpm=9000, torqueSpanRpm=25000, **fast))):
             with self.subTest(name), self.assertRaisesRegex(ValueError, name):
                 validate(invalid, "automatic-car")

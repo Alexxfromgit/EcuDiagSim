@@ -313,6 +313,15 @@ void tst_VehicleData::speedAndFuelStayWithinTheBus()
     QVERIFY(!VehicleProfile::parse(withRatios(hondaWith({{"redlineRpm", 15800}, {"ckpMaxRpm", 16000},
         {"finalDrive", 3.2}}), QJsonArray{1.0}), VehicleKind::AutomaticCar, &error));
     QVERIFY(error.contains(QStringLiteral("speed")));
+    // Review finding: the reverse gear counts too. The fast engine through a 10 final drive is
+    // within the limit in top gear (0.566: ~356 km/h) but not through a 0.5 reverse (~403 km/h).
+    QVERIFY(VehicleProfile::parse(hondaWith({{"redlineRpm", 15800}, {"ckpMaxRpm", 16000}, {"finalDrive", 10}}),
+        VehicleKind::AutomaticCar, &error));
+    QVERIFY(!VehicleProfile::parse(hondaWith({{"redlineRpm", 15800}, {"ckpMaxRpm", 16000}, {"finalDrive", 10},
+        {"reverseRatio", 0.5}}), VehicleKind::AutomaticCar, &error));
+    QVERIFY(error.contains(QStringLiteral("speed")));
+    QVERIFY(VehicleProfile::parse(hondaWith({{"redlineRpm", 15800}, {"ckpMaxRpm", 16000}, {"finalDrive", 10},
+        {"reverseRatio", 0}}), VehicleKind::AutomaticCar, &error)); // 0: no reverse gear
     // 1 500 Nm at 9 000 rpm, up to 15 800 rpm: about 690 l/h at full load.
     QVERIFY(!VehicleProfile::parse(hondaWith({{"redlineRpm", 15800}, {"ckpMaxRpm", 16000}, {"finalDrive", 10},
         {"peakTorqueNm", 1500}, {"peakTorqueRpm", 9000}, {"torqueSpanRpm", 25000}}), VehicleKind::AutomaticCar, &error));
