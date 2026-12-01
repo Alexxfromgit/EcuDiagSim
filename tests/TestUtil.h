@@ -3,6 +3,7 @@
 #include "sim/Simulation.h"
 #include "tester/Decode.h"
 
+#include <QMetaMethod>
 #include <QTest>
 
 namespace testutil {
@@ -62,4 +63,49 @@ inline void ignitionCycle(Simulation &sim, int offMs = 500)
     sim.run(100);
 }
 
+/// Arguments for one shard of a test class: with ECUSIM_TEST_SHARD="index/count" (index from
+/// 0), every count-th test function starting at index; otherwise the command line unchanged.
+/// *empty is set when the shard has no functions. ctest runs a long suite as several entries,
+/// each within its own timeout (see ecusim_add_test SHARDS in CMakeLists.txt).
+inline QStringList shardArguments(const QMetaObject &test, int argc, char **argv, bool *empty)
+{
+    QStringList arguments;
+    for (int i = 0; i < argc; ++i)
+        arguments.append(QString::fromLocal8Bit(argv[i]));
+    *empty = false;
+    const QStringList shard = qEnvironmentVariable("ECUSIM_TEST_SHARD").split(QLatin1Char('/'));
+    bool indexOk = false, countOk = false;
+    const int index = shard.value(0).toInt(&indexOk), count = shard.value(1).toInt(&countOk);
+    if (shard.size() != 2 || !indexOk || !countOk || count < 1 || index < 0 || index >= count)
+        return arguments;
+    int function = 0;
+    bool selected = false;
+    for (int i = test.methodOffset(); i < test.methodCount(); ++i) {
+        const QMetaMethod method = test.method(i);
+        const QByteArray name = method.name();
+        if (method.methodType() != QMetaMethod::Slot || method.access() != QMetaMethod::Private
+            || method.parameterCount() != 0 || name.endsWith("_data") || name == "initTestCase"
+            || name == "cleanupTestCase" || name == "init" || name == "cleanup")
+            continue;
+        if (function++ % count == index) {
+            arguments.append(QString::fromLatin1(name));
+            selected = true;
+        }
+    }
+    *empty = !selected;
+    return arguments;
+}
+
 } // namespace testutil
+
+/// QTEST_GUILESS_MAIN that honours ECUSIM_TEST_SHARD (testutil::shardArguments).
+#define ECUSIM_TEST_SHARDED_MAIN(TestObject) \
+    int main(int argc, char *argv[]) \
+    { \
+        QCoreApplication app(argc, argv); \
+        TestObject tc; \
+        QTEST_SET_MAIN_SOURCE_PATH \
+        bool empty = false; \
+        const QStringList arguments = testutil::shardArguments(tc.staticMetaObject, argc, argv, &empty); \
+        return empty ? 0 : QTest::qExec(&tc, arguments); \
+    }
