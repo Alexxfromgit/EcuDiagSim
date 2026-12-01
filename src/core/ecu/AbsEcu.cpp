@@ -78,12 +78,17 @@ AbsEcu::AbsEcu(SimContext &ctx)
         }
         return 0;
     });
+    // Freeze frame: vehicle speed, the fitted wheels' speeds (motorcycle: front and rear only),
+    // supply voltage. A snapshot must never name an identifier this unit does not support.
+    QList<quint16> snapshot{0xF40D};
     for (int i = 0; i < 4; ++i) {
         if (!ctx.vehicle.params().wheelFitted[static_cast<size_t>(i)])
             continue; // no sensor on this channel (motorcycle: FR, RR)
-        s.addDid(static_cast<quint16>(0x3001 + i),
-            [this, i] { return encU16(m_wheel[static_cast<size_t>(i)] * 100.0); });
+        const auto did = static_cast<quint16>(0x3001 + i);
+        s.addDid(did, [this, i] { return encU16(m_wheel[static_cast<size_t>(i)] * 100.0); });
+        snapshot.append(did);
     }
+    snapshot.append(0xF442);
     s.addDid(0x3005, [this] { return encU8(m_ctx.vehicle.brakePressureBar()); });
     s.addDid(0xF40D, [this] { return encU8(m_speed); });
     s.addDid(0xF442, [this] { return encU16(m_ctx.vehicle.batteryVoltage() * 1000.0); });
@@ -100,7 +105,7 @@ AbsEcu::AbsEcu(SimContext &ctx)
             return true;
         },
         [this] { return encU8(m_lamp ? 1 : 0); });
-    setSnapshotDids({0xF40D, 0x3001, 0x3002, 0x3003, 0x3004, 0xF442});
+    setSnapshotDids(snapshot);
 
     every(10, [this] { task10ms(); });
 }

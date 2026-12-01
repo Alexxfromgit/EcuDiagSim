@@ -53,8 +53,9 @@ int main(void)
         __block int status = 1;
         task.terminationHandler = ^(NSTask *finished) {
             status = finished.terminationStatus;
-            // Runs on the main queue inside the modal session below, which then ends.
-            dispatch_async(dispatch_get_main_queue(), ^{ [NSApp stopModal]; });
+            // Runs on the main queue inside the modal session below. stopModal only takes effect
+            // after the next event, which a dispatched block is not: abortModal ends it at once.
+            dispatch_async(dispatch_get_main_queue(), ^{ [NSApp abortModal]; });
         };
 
         NSPanel *panel = [[NSPanel alloc] initWithContentRect:NSMakeRect(0, 0, 380, 96)

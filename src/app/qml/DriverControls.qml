@@ -207,14 +207,19 @@ Panel {
                     // Gear numbers: -1 R (if fitted), 0 N, then the profile's forward gears.
                     model: (App.reverseGear ? [-1, 0] : [0]).concat(
                         Array.from({length: App.gearCount}, (_, i) => i + 1))
+                    // Not checkable: the highlight follows the gear the controller accepted, so a
+                    // refused shift (clutch, reverse, sequential order) never shows as selected.
                     Button {
                         required property int modelData
+                        readonly property bool engaged: App.manualGear === modelData
                         text: modelData < 0 ? "R" : modelData === 0 ? "N" : modelData
                         implicitWidth: 34
-                        checkable: true
-                        checked: App.manualGear === modelData
-                        highlighted: checked
+                        highlighted: engaged
+                        // Sequential gearbox: only the positions one lever stroke away.
+                        enabled: engaged || App.gearReachable(App.manualGear, modelData)
                         onClicked: App.manualGear = modelData
+                        Accessible.name: (modelData < 0 ? "Reverse" : modelData === 0 ? "Neutral" : "Gear " + modelData)
+                            + (engaged ? ", engaged" : "")
                     }
                 }
             }

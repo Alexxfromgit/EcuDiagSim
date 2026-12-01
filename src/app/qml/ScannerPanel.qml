@@ -89,6 +89,7 @@ Panel {
                 spacing: 8
                 Text { text: "Control unit"; color: Theme.textDim; font.pixelSize: 12 }
                 ComboBox {
+                    id: ecuChooser
                     Layout.preferredWidth: 150
                     model: root.scanner.ecuNames
                     currentIndex: root.scanner.target
@@ -96,7 +97,8 @@ Panel {
                     delegate: ItemDelegate {
                         required property string modelData
                         required property int index
-                        width: 150
+                        width: ListView.view ? ListView.view.width : ecuChooser.width
+                        highlighted: ecuChooser.highlightedIndex === index
                         text: modelData || "Not fitted"
                         enabled: modelData !== ""
                         height: modelData ? implicitHeight : 0

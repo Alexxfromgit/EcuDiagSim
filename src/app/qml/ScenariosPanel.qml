@@ -191,9 +191,20 @@ Panel {
                             onClicked: App.runScenario(card.modelData.path)
                         }
                     }
-                    ToolTip.visible: cardArea.containsMouse && desc.truncated
-                    ToolTip.delay: 600
-                    ToolTip.text: card.modelData.description
+                    // Add-on lesson descriptions are plain text, also in the tooltip.
+                    ToolTip {
+                        id: descTip
+                        visible: cardArea.containsMouse && desc.truncated
+                        delay: 600
+                        text: card.modelData.description
+                        contentItem: Text {
+                            text: descTip.text
+                            textFormat: Text.PlainText
+                            wrapMode: Text.WordWrap
+                            color: descTip.palette.toolTipText
+                            font: descTip.font
+                        }
+                    }
                 }
                 Text {
                     anchors.centerIn: parent
