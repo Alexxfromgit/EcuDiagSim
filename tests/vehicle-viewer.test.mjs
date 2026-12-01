@@ -337,6 +337,18 @@ test("network geometry refreshes when a profile changes a component location", (
     assert.deepEqual(after.edge.from, [.4, .8, -1.1]);
 });
 
+test("electrical branches expose measurements and automatic fuse faults without invented harness leads", () => {
+    const branch = { id: "el_pump_f9", dropV: 12, currentA: 0, known: true, blown: true, faulted: true };
+    const snapshot = { vehicle: { simulation: "automatic-car", electrical: { branches: [branch] },
+        profile: { profileVersion: 2, markers: { el_pump_f9: { value: [-.6, .5, -.7] } } } },
+        targets: [{ id: "el_pump_f9", ecu: "ECM" }], ecus: [{ name: "ECM", state: "ok" }] };
+    const target = targetsFromSnapshot(snapshot)[0];
+    assert.equal(target.electrical, branch);
+    assert.equal(target.faulted, true);
+    assert.deepEqual(target.position, [-.6, .5, -.7]);
+    assert.deepEqual(connectionsFromSnapshot(snapshot), []);
+});
+
 test("add-on model attribution tolerates any JSON in glTF extras", async () => {
     const { modelCredit } = await import("../resources/vehicle-viewer/vehicle-state.js");
     for (const extras of [undefined, null, 7, "x", { author: { name: "Someone" }, license: ["CC-BY-4.0"], title: 7 }]) {

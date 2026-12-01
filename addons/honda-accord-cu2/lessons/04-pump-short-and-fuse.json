@@ -1,0 +1,113 @@
+{
+  "name": "Accord CU2: pump short and fuse replacement",
+  "description": "Diagnose a short downstream of the inertia cutoff and replace cabin fuse 9 after repairing the root cause. Fuse clearing is an estimated instantaneous model, not a Honda time/current curve.",
+  "simulations": [
+    "automatic-car"
+  ],
+  "level": "Intermediate",
+  "topics": [
+    "Honda CU2",
+    "Electrical",
+    "Diagnosis"
+  ],
+  "steps": [
+    {
+      "action": "ignition",
+      "value": "off"
+    },
+    {
+      "action": "wait",
+      "ms": 50
+    },
+    {
+      "action": "ignition",
+      "value": "on"
+    },
+    {
+      "action": "wait",
+      "ms": 100
+    },
+    {
+      "action": "expect",
+      "voltage": "pump_pin2",
+      "reference": "g603",
+      "op": ">",
+      "value": 11
+    },
+    {
+      "action": "inject",
+      "target": "el_inertia_switch",
+      "fault": "short_gnd"
+    },
+    {
+      "action": "wait",
+      "ms": 20
+    },
+    {
+      "action": "expect",
+      "voltage": "ig1",
+      "reference": "ground",
+      "op": ">",
+      "value": 11
+    },
+    {
+      "action": "expect",
+      "voltage": "pump_f9",
+      "reference": "ground",
+      "op": "<",
+      "value": 0.1
+    },
+    {
+      "action": "expect",
+      "ecuOnline": "ECM",
+      "value": true
+    },
+    {
+      "action": "clearFault",
+      "target": "el_inertia_switch"
+    },
+    {
+      "action": "wait",
+      "ms": 20
+    },
+    {
+      "action": "expect",
+      "voltage": "pump_f9",
+      "reference": "ground",
+      "op": "<",
+      "value": 0.1,
+      "note": "Repairing the harness does not replace the blown fuse."
+    },
+    {
+      "action": "clearFault",
+      "target": "el_pump_f9"
+    },
+    {
+      "action": "wait",
+      "ms": 20
+    },
+    {
+      "action": "expect",
+      "voltage": "pump_pin2",
+      "reference": "g603",
+      "op": ">",
+      "value": 11
+    },
+    {
+      "action": "startEngine"
+    },
+    {
+      "action": "wait",
+      "ms": 4000
+    },
+    {
+      "action": "expect",
+      "signal": "EngineRunning",
+      "value": 1
+    },
+    {
+      "action": "ignition",
+      "value": "off"
+    }
+  ]
+}

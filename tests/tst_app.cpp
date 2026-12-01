@@ -1,6 +1,7 @@
 // View models behind the QML UI, driven headless: AppController, ScannerViewModel, TraceModel.
 #include "AppController.h"
 #include "AddonTestUtil.h"
+#include "TestUtil.h"
 #include <QScopeGuard>
 #include "WindowGeometry.h"
 
@@ -171,6 +172,30 @@ void tst_App::vehicleDataSurvivesRebuilds()
                      .value(QStringLiteral("value")).toDouble(), 65.0);
     };
     check();
+    QVERIFY(app.electrical().value(QStringLiteral("fitted")).toBool());
+    QVERIFY(!app.electricalNodes().isEmpty());
+    app.setRunning(false); app.setIgnition(1); app.step(100);
+    const auto reading = app.measureVoltage(QStringLiteral("pump_pin2"), QStringLiteral("g603"));
+    QVERIFY(reading.value(QStringLiteral("known")).toBool());
+    QVERIFY(reading.value(QStringLiteral("volts")).toDouble() > 11);
+    QVERIFY(!app.measureVoltage(QStringLiteral("missing"), QStringLiteral("ground")).value(QStringLiteral("known")).toBool());
+    QSignalSpy faultsChanged(&app, &AppController::faultsChanged);
+    QVERIFY(app.injectFault(QStringLiteral("el_inertia_switch"), QStringLiteral("short_gnd"), {}, {}));
+    faultsChanged.clear();
+    app.step(100);
+    QVERIFY(!faultsChanged.isEmpty()); // automatic fuse clearing refreshes the active list
+    bool fuseListed = false;
+    for (const auto &fault : app.activeFaults()) {
+        const auto item = fault.toMap();
+        if (item.value(QStringLiteral("targetId")) == QStringLiteral("el_pump_f9")) {
+            fuseListed = true;
+            QCOMPARE(item.value(QStringLiteral("type")).toString(), QStringLiteral("Fuse blown"));
+        }
+    }
+    QVERIFY(fuseListed);
+    app.clearFault(QStringLiteral("el_inertia_switch"));
+    app.clearFault(QStringLiteral("el_pump_f9")); app.step(20);
+    QVERIFY(app.activeFaults().isEmpty());
     app.reset();
     check();
     app.setEquipment({QStringLiteral("srs")});
@@ -1333,5 +1358,5 @@ void tst_App::updatesInADevelopmentBuild()
         QStringLiteral("https://github.com/Alexxfromgit/EcuDiagSim/releases/tag/v" ECUSIM_VERSION));
 }
 
-QTEST_GUILESS_MAIN(tst_App)
+ECUSIM_TEST_SHARDED_MAIN(tst_App)
 #include "tst_app.moc"

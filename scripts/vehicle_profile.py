@@ -52,10 +52,10 @@ def validate_profile(profile, simulation):
         if not condition:
             raise ValueError(message)
 
-    require(profile.get("profileVersion") == 1 and type(profile.get("profileVersion")) is int
+    require(profile.get("profileVersion") in (1, 2) and type(profile.get("profileVersion")) is int
             and profile.get("simulation") == simulation and text(profile.get("summary")),
             "Invalid profile version, simulation or summary")
-    require(set(profile) <= {"profileVersion", "simulation", "summary", "sources", "parameters", "markers", "modelRotationDeg"},
+    require(set(profile) <= {"profileVersion", "simulation", "summary", "sources", "parameters", "markers", "modelRotationDeg", "electrical"},
             "Unknown profile field")
     for key in ("sources", "parameters", "markers"):
         require(isinstance(profile.get(key), dict), f"{key} must be an object")
@@ -67,7 +67,7 @@ def validate_profile(profile, simulation):
                 f"Invalid source: {key}")
 
     def record(entry):
-        return isinstance(entry, dict) and set(entry) <= {"value", "status", "source", "locator", "note"} \
+        return isinstance(entry, dict) and set(entry) == {"value", "status", "source", "locator", "note"} \
             and entry.get("status") in ("documented", "derived", "estimated") \
             and isinstance(entry.get("source"), str) and entry["source"] in sources \
             and text(entry.get("locator")) and text(entry.get("note"))
@@ -128,3 +128,57 @@ def validate_profile(profile, simulation):
         value = entry.get("value")
         require(isinstance(value, list) and len(value) == 3
                 and all(number(v) and abs(v) <= 20 for v in value), f"Invalid marker coordinates: {key}")
+    if "electrical" in profile:
+        require(profile["profileVersion"] == 2 and simulation == "automatic-car",
+                "Electrical circuits require profile version 2 and an automatic car")
+        validate_electrical(profile["electrical"], record)
+
+
+def validate_electrical(circuit, evidence):
+    def require(condition, message):
+        if not condition:
+            raise ValueError(message)
+
+    def label(v):
+        return isinstance(v, str) and bool(v.strip()) and len(v) <= 200 and all(ord(c) >= 32 for c in v)
+
+    def bounded(v, low, high):
+        return number(v) and low <= v <= high
+
+    identifier = re.compile(r"[a-z][a-z0-9_]{0,63}\Z")
+    require(isinstance(circuit, dict) and set(circuit) == {"nodes", "branches", "consumers", "primeMs", "evidence"},
+            "Invalid circuit sections")
+    require(bounded(circuit["primeMs"], 0, 10000) and int(circuit["primeMs"]) == circuit["primeMs"]
+            and evidence(circuit["evidence"]), "Invalid circuit timing/evidence")
+    nodes, branches, consumers = circuit["nodes"], circuit["branches"], circuit["consumers"]
+    require(isinstance(nodes, dict) and 2 <= len(nodes) <= 48 and {"battery", "ground"} <= set(nodes)
+            and all(identifier.fullmatch(k) and label(v) for k, v in nodes.items()), "Invalid circuit nodes")
+    require(isinstance(branches, list) and 1 <= len(branches) <= 96, "Invalid circuit branches")
+    kinds = {}
+    for b in branches:
+        require(isinstance(b, dict) and {"id", "name", "from", "to", "kind", "ohms", "evidence"} <= set(b)
+                and set(b) <= {"id", "name", "from", "to", "kind", "ohms", "evidence", "control", "coil", "pullInA", "ratingA"},
+                "Invalid circuit branch fields")
+        require(isinstance(b["id"], str) and identifier.fullmatch(b["id"]) and b["id"].startswith("el_")
+                and b["id"] not in kinds and label(b["name"])
+                and isinstance(b["from"], str) and b["from"] in nodes and isinstance(b["to"], str)
+                and b["to"] in nodes and b["from"] != b["to"]
+                and b["kind"] in ("wire", "switch", "fuse", "relay", "load")
+                and bounded(b["ohms"], .001, 1e6) and evidence(b["evidence"]), "Invalid circuit branch")
+        require((b.get("control") in ("always", "ignition", "start", "park_neutral", "pump") if b["kind"] == "switch" else "control" not in b)
+                and (bounded(b.get("ratingA"), .1, 500) if b["kind"] == "fuse" else "ratingA" not in b)
+                and (isinstance(b.get("coil"), str) and bounded(b.get("pullInA"), .001, 20) if b["kind"] == "relay"
+                     else "coil" not in b and "pullInA" not in b), "Invalid control or rating")
+        kinds[b["id"]] = b["kind"]
+    for b in branches:
+        require(b["kind"] != "relay" or kinds.get(b["coil"]) == "load", "Unknown relay coil")
+    require(isinstance(consumers, dict) and bool(consumers) and set(consumers) <= {"ECM", "TCM", "starter", "fuel_pump"},
+            "Invalid circuit consumers")
+    for c in consumers.values():
+        require(isinstance(c, dict) and set(c) == {"positive", "negative", "minimumV", "load", "minimumA"}
+                and isinstance(c["positive"], str) and c["positive"] in nodes
+                and isinstance(c["negative"], str) and c["negative"] in nodes and c["positive"] != c["negative"]
+                and bounded(c["minimumV"], 1, 16) and bounded(c["minimumA"], .001, 500)
+                and isinstance(c["load"], str) and kinds.get(c["load"]) == "load", "Invalid circuit consumer")
+        load = next(b for b in branches if b["id"] == c["load"])
+        require(load["from"] == c["positive"] and load["to"] == c["negative"], "Consumer/load terminals differ")

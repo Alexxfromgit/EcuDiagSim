@@ -389,7 +389,34 @@ void ScenarioRunner::execute(const QJsonObject &step)
 
 void ScenarioRunner::expect(const QJsonObject &step)
 {
-    if (step.contains(QLatin1String("signal"))) {
+    if (step.contains(QLatin1String("voltage"))) {
+        const QString positive = step.value(QLatin1String("voltage")).toString();
+        const QString negative = step.value(QLatin1String("reference")).toString(QStringLiteral("ground"));
+        const auto actual = m_sim.electrical().voltage(positive, negative);
+        const QString op = step.value(QLatin1String("op")).toString(QStringLiteral("=="));
+        const double expected = step.value(QLatin1String("value")).toDouble();
+        if (!step.value(QLatin1String("value")).isDouble() || !std::isfinite(expected)) {
+            fail(QStringLiteral("Voltage expectation needs a finite numeric value"));
+            return;
+        }
+        if (!actual) {
+            fail(QStringLiteral("Voltage %1 to %2 has no known reference").arg(positive, negative));
+            return;
+        }
+        const QString text = QStringLiteral("Voltage %1 to %2 %3 %4 V (is %5)")
+            .arg(positive, negative, op).arg(expected).arg(*actual);
+        if (compare(*actual, op, expected)) pass(text); else fail(text);
+    } else if (step.contains(QLatin1String("ecuOnline"))) {
+        const QString name = step.value(QLatin1String("ecuOnline")).toString();
+        const auto ecu = m_sim.ecu(name);
+        if (!ecu || !step.value(QLatin1String("value")).isBool()) {
+            fail(QStringLiteral("Invalid ECU online expectation: %1").arg(name));
+            return;
+        }
+        const bool expected = step.value(QLatin1String("value")).toBool();
+        const QString text = QStringLiteral("%1 is %2").arg(name, ecu->awake() ? QStringLiteral("online") : QStringLiteral("offline"));
+        if (ecu->awake() == expected) pass(text); else fail(text);
+    } else if (step.contains(QLatin1String("signal"))) {
         const QString name = step.value(QLatin1String("signal")).toString();
         const QString op = step.value(QLatin1String("op")).toString(QStringLiteral("=="));
         const double expected = step.value(QLatin1String("value")).toDouble();
@@ -508,7 +535,7 @@ void ScenarioRunner::expect(const QJsonObject &step)
         else
             fail(text + QStringLiteral(" - expected ") + (expected ? QLatin1String("on") : QLatin1String("off")));
     } else {
-        fail(QStringLiteral("expect needs \"signal\", \"dtc\" or \"lamp\""));
+        fail(QStringLiteral("expect needs \"signal\", \"dtc\", \"lamp\", \"voltage\" or \"ecuOnline\""));
     }
 }
 

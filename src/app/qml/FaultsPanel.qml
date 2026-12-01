@@ -20,8 +20,15 @@ Panel {
                 return s
         return null
     }
+    // Only the selected branch: the whole circuit (App.electrical) is far too large to rebuild per frame.
+    readonly property var liveCircuit: {
+        const id = root.targetId
+        if (id === "" || App.simTime < 0) // simTime: re-read on every frame
+            return null
+        return App.electricalBranch(id) ?? null // undefined for a target that is not a circuit branch
+    }
     readonly property string selectedType: typeBox.currentValue ?? ""
-    readonly property bool needsP1: ["stuck", "offset", "gain", "noise", "intermittent", "misfire", "leak"].indexOf(selectedType) >= 0
+    readonly property bool needsP1: ["stuck", "offset", "gain", "noise", "intermittent", "misfire", "leak", "resistance"].indexOf(selectedType) >= 0
     readonly property bool needsP2: selectedType === "intermittent"
 
     function selectTarget(id) {
@@ -166,6 +173,25 @@ Panel {
                 font { family: Theme.mono; pixelSize: 12 }
             }
 
+            Text {
+                visible: root.liveCircuit !== null
+                Layout.fillWidth: true
+                wrapMode: Text.WordWrap
+                color: root.liveCircuit && root.liveCircuit.faulted ? Theme.warn : Theme.textDim
+                font { family: Theme.mono; pixelSize: 12 }
+                text: root.liveCircuit ? (root.liveCircuit.blown ? "FUSE OPEN  ·  " : "")
+                    + (root.liveCircuit.known ? "drop " + root.liveCircuit.dropV.toFixed(3) + " V" : "Floating / no voltage reference")
+                    + "  ·  current " + root.liveCircuit.currentA.toFixed(3) + " A" : ""
+            }
+            Text {
+                visible: root.liveCircuit !== null
+                Layout.fillWidth: true
+                wrapMode: Text.WordWrap
+                color: Theme.textDim
+                font.pixelSize: 11
+                text: root.liveCircuit ? root.liveCircuit.evidence.locator + "\n" + root.liveCircuit.evidence.note : ""
+            }
+
             RowLayout {
                 Layout.fillWidth: true
                 spacing: 8
@@ -185,6 +211,7 @@ Panel {
                     Layout.preferredWidth: 90
                     placeholderText: root.selectedType === "intermittent" ? "period ms"
                                    : root.selectedType === "misfire" ? "cylinder 1–4"
+                                   : root.selectedType === "resistance" ? "ohms"
                                    : root.selectedType === "leak" ? (App.motorcycle ? "1 front / 2 rear" : "tyre 1–4") : "value"
                     validator: DoubleValidator {}
                     selectByMouse: true
@@ -287,6 +314,30 @@ Panel {
             }
 
             Item { Layout.fillHeight: true }
+
+            ColumnLayout {
+                visible: App.electricalFitted
+                Layout.fillWidth: true
+                Text { text: "VIRTUAL VOLTMETER"; color: Theme.textDim; font { pixelSize: 11; bold: true; letterSpacing: 1 } }
+                ComboBox {
+                    id: positiveProbe; objectName: "electricalPositiveProbe"; Layout.fillWidth: true; model: App.electricalNodes; textRole: "name"; valueRole: "id"
+                    onModelChanged: currentIndex = App.electricalNodes.findIndex(n => n.id === "battery")
+                }
+                ComboBox {
+                    id: negativeProbe; objectName: "electricalNegativeProbe"; Layout.fillWidth: true; model: App.electricalNodes; textRole: "name"; valueRole: "id"
+                    onModelChanged: currentIndex = App.electricalNodes.findIndex(n => n.id === "ground")
+                }
+                Text {
+                    objectName: "electricalVoltageReading"
+                    readonly property var reading: {
+                        const revision = App.simTime
+                        return App.measureVoltage(positiveProbe.currentValue || "", negativeProbe.currentValue || "")
+                    }
+                    text: reading.known ? reading.volts.toFixed(3) + " V" : "Floating / no voltage reference"
+                    color: Theme.accent; font { family: Theme.mono; pixelSize: 15 }
+                }
+                Text { text: "Positive probe minus negative probe. Current and voltage drop use estimated DC load resistances."; color: Theme.textDim; font.pixelSize: 11; wrapMode: Text.WordWrap; Layout.fillWidth: true }
+            }
 
             // --- state of the control units ---
             Text { text: "CONTROL UNITS"; color: Theme.textDim; font { pixelSize: 11; bold: true; letterSpacing: 1 } }
