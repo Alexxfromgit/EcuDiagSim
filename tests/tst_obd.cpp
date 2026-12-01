@@ -33,7 +33,7 @@ private slots:
     void pendingBeforeConfirmed();
     void noAnswerWithIgnitionOff();
     void decodeHelpers();
-    void motorcycleTorqueUsesGenericScale();
+    void motorcycleTorqueUsesItsOwnPeak();
 };
 
 void tst_Obd::onlyEmissionEcusAnswer()
@@ -66,9 +66,9 @@ void tst_Obd::supportedPids()
     QVERIFY(exchange(sim, DiagId::Functional, hex("01 0F")).timedOut()); // unsupported PID
 }
 
-void tst_Obd::motorcycleTorqueUsesGenericScale()
+void tst_Obd::motorcycleTorqueUsesItsOwnPeak()
 {
-    // Generic vehicles keep PID 04 scaled to 260 Nm; only sourced profiles use their own peak.
+    // PID 04 is scaled by the engine's own peak torque (64 Nm here; the car's 260 Nm is unchanged).
     VehicleConfig config;
     config.setKind(VehicleKind::Motorcycle);
     Simulation sim(config);
@@ -78,7 +78,7 @@ void tst_Obd::motorcycleTorqueUsesGenericScale()
     sim.run(1000);
     const QByteArray rsp = ask(sim, DiagId::EcmRequest, "01 04");
     QCOMPARE(rsp.left(2), hex("41 04"));
-    const double expected = sim.vehicle().engineTorque() / 260.0 * 255.0;
+    const double expected = sim.vehicle().engineTorque() / sim.vehicle().params().peakTorqueNm * 255.0;
     QVERIFY(sim.vehicle().engineTorque() > 5.0);
     QVERIFY2(qAbs(u8(rsp, 2) - expected) < 4.0, qPrintable(QStringLiteral("%1 vs %2").arg(u8(rsp, 2)).arg(expected)));
 }

@@ -8,14 +8,21 @@ Bcm::Bcm(SimContext &ctx)
 {
     using namespace dtc;
     subscribe(msg::EcmStatus, 1000, U0100);
-    subscribe(msg::TcmStatus, 500, U0101);
+    // Gearbox status comes from the TCM, or from the ECM on manual vehicles (no TCM fitted):
+    // only a missing TCM is a lost-communication fault with the TCM.
+    const bool tcm = !ctx.config.manual();
+    if (tcm)
+        subscribe(msg::TcmStatus, 500, U0101);
+    else
+        subscribe(msg::TcmStatus, 500);
     subscribe(msg::AbsStatus, 500, U0121);
 
     auto &d = dtcs();
     d.define(dtcDef(B1318, 30));
     d.define(dtcDef(B1601, 5));
     d.define(networkDtc(U0100));
-    d.define(networkDtc(U0101));
+    if (tcm)
+        d.define(networkDtc(U0101));
     d.define(networkDtc(U0121));
     d.define(dtcDef(U3000NotConfigured, 5));
     subscribe(msg::EcmEngine, 500);

@@ -203,9 +203,9 @@ void VehicleModel::step(double dt, const DriverInputs &driver)
 
     // --- fuel ----------------------------------------------------------------
     // Friction and pumping losses grow with engine speed; the useful work costs about 0.3 l/kWh.
-    // On the overrun (closed throttle above 1300 rpm, in gear) the injectors are cut off.
+    // On the overrun (closed throttle above the cut-off speed, in gear) the injectors are cut off.
     if (m_running) {
-        const bool overrun = m_throttle < 0.02 && m_rpm > 1300.0 && ratio > 0.0;
+        const bool overrun = m_throttle < 0.02 && m_rpm > p.fuelCutRpm && ratio > 0.0;
         const double powerKw = std::max(0.0, m_torque) * m_rpm * 2.0 * std::numbers::pi / 60.0 / 1000.0;
         m_fuelRate = overrun ? 0.0 : 0.25 * m_rpm / p.idleRpm + 0.30 * powerKw;
         m_fuel = std::max(0.0, m_fuel - m_fuelRate / 3600.0 * dt);

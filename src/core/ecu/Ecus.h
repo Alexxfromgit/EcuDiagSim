@@ -3,6 +3,7 @@
 #include "ecu/Ecu.h"
 
 #include <array>
+#include <optional>
 
 namespace ecusim {
 
@@ -72,6 +73,9 @@ private:
     QByteArray adaptationStatus() const;
     void mixtureControl10ms();
     void riderInterlocks10ms(); ///< motorcycle: stand, clutch, stop and tip-over switches
+    /// Manual gearbox: the gear from the gear position sensor, or nothing while its circuit is
+    /// outside the valid window (the gear is then unknown, never assumed to be neutral).
+    std::optional<int> measuredGear() const;
     void obdMonitors100ms();
     void etcs10ms();          ///< ETCS relay, IG1ETCS and actuator current (wired circuits only)
     void camSensors10ms();    ///< CMP sensor A/B signals (wired circuits only)
