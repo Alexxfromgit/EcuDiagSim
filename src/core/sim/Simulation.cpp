@@ -19,6 +19,8 @@ Simulation::Simulation(const VehicleConfig &config)
     m_sensors.fitEsc(m_config.has(Equipment::Esc));
     m_sensors.fitKind(m_config.kind());
     m_sensors.fitParameters(m_config.parameters());
+    // Sensors the vehicle circuit wires are read through it (decided before the ECUs exist).
+    m_sensors.fitCircuit(m_electrical.definition().value(QStringLiteral("sensors")).toObject());
     if (m_config.manual())
         m_driver.selector = Selector::N; // the selector mirrors the manual gear: neutral
     if (m_electrical.internalBattery())
@@ -117,6 +119,7 @@ void Simulation::step()
     updateElectrical();
     m_vehicle.step(static_cast<double>(kStepUs) / 1e6, m_driver);
     m_sensors.update(m_vehicle, m_driver, ms);
+    updateCircuitSensors();
     for (Ecu *e : ecus())
         e->tick(ms);
     m_tester->tick(ms);
@@ -162,6 +165,21 @@ void Simulation::updateElectrical()
     m_vehicle.alternatorOutputAvailable = m_electrical.supplied(QStringLiteral("alternator"));
 }
 
+void Simulation::updateCircuitSensors()
+{
+    // Each wired sensor hands its nominal pin voltage to the circuit (used from the next solve),
+    // and the ECU reads what the wiring delivers to its terminal.
+    if (!m_electrical.fitted()) return;
+    QHash<QString, double> targets;
+    for (const QString &id : m_electrical.sensorIds()) {
+        Sensor *s = m_sensors.circuitSensor(id);
+        if (!s || !s->config().wired) continue;
+        targets.insert(id, s->nominalVoltage());
+        s->setCircuitVoltage(m_electrical.sensorSignal(id).value_or(0.0));
+    }
+    m_electrical.setSensorTargets(targets);
+}
+
 void Simulation::run(int milliseconds)
 {
     for (int i = 0; i < milliseconds; ++i)
@@ -192,9 +210,12 @@ void Simulation::buildFaultTargets()
     const QList<FaultType> analog = {FaultType::OpenCircuit, FaultType::ShortToGround, FaultType::ShortToBattery,
         FaultType::Stuck, FaultType::Offset, FaultType::Gain, FaultType::Noise, FaultType::Intermittent,
         FaultType::Erratic};
+    // A wired sensor's connections are circuit branches: only faults of the element itself remain.
+    const QList<FaultType> element = {FaultType::Stuck, FaultType::Offset, FaultType::Gain, FaultType::Noise,
+        FaultType::Erratic};
     for (Sensor *s : m_sensors.all()) {
         const Sensor::Config &c = s->config();
-        QList<FaultType> types = analog;
+        QList<FaultType> types = c.wired ? element : analog;
         if (c.id == QLatin1String("sas"))
             types.append(FaultType::Unconfigured); // wheel alignment: steering wheel re-centred, sensor not
         m_targets.append({c.id, c.name, c.ecu, FaultTarget::Kind::Sensor, c.unit, types, c.label});

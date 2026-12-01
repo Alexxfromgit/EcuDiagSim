@@ -1,4 +1,4 @@
-# Honda Accord CU2, personal package 0.4.0
+# Honda Accord CU2, personal package 0.5.0
 
 Target: 2009 European saloon, Type S, K24Z3 2.4 petrol, five-speed automatic,
 left-hand drive. The owner accepts the supplied 2011 exterior as the visual model.
@@ -15,11 +15,12 @@ This is an initial simulation profile, not a complete reproduction of Honda cont
   Coordinates are estimated from drawings, not measured CAD. Wheel markers use nominal track
   and wheelbase. Markers without a supported location are omitted from 3D, still accessible in
   the component list. Select a mapped component to see its evidence and location note.
-- SRS and stability-control packs provide existing generic simulation behavior. Direct TPMS
-  and the generic MAF/zirconia engine-OBD pack are excluded pending verification of the Honda
-  equipment and sensor architecture. Exclusion is not a claim that the real car lacks any system.
+- SRS and stability-control packs provide existing generic simulation behavior. Direct TPMS is
+  excluded pending verification of the equipment. The engine-OBD pack is optional and off by
+  default: it makes the PCM read the sourced MAF circuit, but its oxygen sensor is the generic
+  narrowband cell, whereas the K24Z3 uses an A/F sensor (C29/C30) that is not modelled.
 
-- A 61-branch DC circuit represents the battery/body/engine returns, starting interlock and
+- A 107-branch DC circuit represents the battery/body/engine returns, starting interlock and
   relay, starter solenoid/motor, main 100 A and ignition 50 A fuses, cabin fuel-pump 9 fuse
   (which also feeds PCM C10 IG1), FI MAIN 17, PGM-FI relays 1 and 2, PCM A7/A16 drivers, the
   inertia cutoff upstream of relay 2, and the G101/G603 returns. G101 is shared by the P/N
@@ -36,14 +37,25 @@ This is an initial simulation profile, not a complete reproduction of Honda cont
   Their key-on and running voltages match the PCM terminal table. ELD circuit faults set P1297/P1298.
 - Lighting: AS LT MAIN 50 A and DR LT MAIN 40 A behind the ELD feed the Multiplex lamp drivers for
   55 W low beams, 60 W high beams and 30 W of small lamps, following the driver's light switch.
+- Engine sensors on the PCM 5 V supplies: VCC1/SG1 (C13/C14) feed the MAP sensor (C11) and the
+  output shaft speed sensor supply; SG2 (B34) returns ECT1 (B24) and IAT (B32) against PCM
+  pull-ups; VCC3/SG3 (C12/C43) feed both throttle position tracks (C20, C21); the pedal sensor
+  has independent tracks on VCC4/SG4 (A26/A36, A18) and VCC5/SG5 (A25/A35, A19); the MAF (B31/B33)
+  is supplied from PGM-FI main relay 1. Key-on and idle pin voltages follow the terminal table.
+  Each VCC output is separately current-limited and drops with the PCM supply. Circuit codes
+  P0107/P0108, P0112/P0113, P0117/P0118, P0122/P0123, P0222/P0223, P2122/P2123, P2127/P2128,
+  P2135 and P2138 (and P0102/P0103 with the engine-OBD pack) follow the wiring; DIDs 0x1035-0x1039
+  and OBD PIDs 0B, 0F, 49 and 4A report the new inputs. One pedal or throttle track left means
+  limp mode (25 % opening); no usable track means idle.
 - Open circuits, added series resistance and output-to-ground shorts affect downstream loads.
   Fuses latch open after a short; repair the root fault and replace the fuse separately. A
   virtual voltmeter in Faults can measure between any two listed nodes. Each branch shows its
   current, voltage drop and source assumptions; isolated nodes display a floating reading.
-- Seven packaged lessons check capacity/starting, the two-second fuel-pump prime, loaded ground
+- Nine packaged lessons check capacity/starting, the two-second fuel-pump prime, loaded ground
   tests, P/N lead versus PCM lead versus shared G101 faults, short-circuit/fuse repair (with the
   PCM going offline because fuse 9 feeds its IG1 input), the charging circuit, the PCM charging
-  signals and ELD codes, and battery/lighting load with a B-cable voltage-drop test. They run in tests.
+  signals and ELD codes, battery/lighting load with a B-cable voltage-drop test, the sensor
+  supplies and shared returns, and the pedal/throttle track redundancy. They run in tests.
 
 ## Remaining approximations
 
@@ -52,11 +64,14 @@ consumption, ABS/VSA and SRS models. Parameters omitted from profile.json inheri
 car training defaults. Full throttle performance is not calibrated to the car. ECM and TCM
 remain separate logical training nodes; the real automatic uses a PCM. The TCM does not receive
 a separate physical marker. BCM is a logical representation, not a complete MICU/Multiplex
-network. DTCs other than P0562, P1297 and P1298, UDS services, CAN IDs and wiring paths remain
-the simulator's training definitions. D/S paddle logic, EPS, immobilizer, HVAC and sensor
-circuits other than the 5 V supply are not yet implemented. The viewer's animated harness is
-schematic; electrical branches use the separate extracted functional circuit and do not acquire
-invented 3D wire routes.
+network. DTCs other than P0562, P1297/P1298 and the sensor circuit codes listed above, UDS
+services, CAN IDs and wiring paths remain the simulator's training definitions. D/S paddle
+logic, EPS, immobilizer, HVAC, the A/F and secondary oxygen sensors, knock, cam/crank sensor
+wiring, ECT2 and the transmission sensors are not yet implemented. Sensor characteristics
+between documented points, pull-up/pull-down and track resistances, the 50 mA VCC limit, DTC
+thresholds and the limp reactions are estimates. The viewer's animated harness is schematic;
+electrical branches use the separate extracted functional circuit and do not acquire invented 3D
+wire routes.
 
 Circuit resistances, pickup currents and consumer voltage/current thresholds are estimates. The
 battery capacity, internal resistance, open-circuit curve and charge acceptance are generic

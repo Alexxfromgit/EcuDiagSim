@@ -36,6 +36,10 @@ the extracted facts. Do not redistribute the manuals as part of an installer.
 | Repair manual | 463-465 | 464-469 | R20A/K24Z charging, starting, cooling; select K24Z sheets (K24Z charging sheet 2 is PDF 465) |
 | Repair manual | 473-480 | 484-498 | K24Z engine/AT wiring, sheets 8-1 to 8-15 |
 | Repair manual | 485-490 | 503-509 | VSA, EPS, SRS, instruments |
+| Repair manual | 222-226 | 223-227 | K24Z DTC table: sensor circuit codes P0102-P0123, P0222/P0223, P2122-P2138 |
+| Repair manual | 228-232 | 229-233 | PCM connectors A/B/C: VCC1-VCC5, SG1-SG5, sensor inputs with key-on/idle voltages |
+| Repair manual | 474 | 487 | Sheet 8-4: MAF/IAT, ECT1 (SG2 splice), MAP and output shaft sensor (VCC1/SG1) |
+| Repair manual | 476 | 491 | Sheet 8-8: throttle body (VCC3/SG3, TPSA/TPSB), pedal sensor (VCC4/SG4, VCC5/SG5) |
 
 PDF offsets change around split diagram scans. Record both page numbers and sheet labels;
 never apply one offset to the whole book. OCR is an index; visually verify terminals, junction
@@ -166,11 +170,58 @@ settling shortened to seconds; the PCM's load-dependent ALTC strategy and P1549 
 lamp inrush and individual lamp fuses/grounds are not represented; light mains are assumed to pass
 through the ELD with No.3-1.
 
+## Engine sensor circuits chapter (0.5.0)
+
+The solver gained sensor elements. A branch `sensor` follows a plant value: a `thermistor` load
+against its PCM pull-up, the `upper`/`lower` halves of a potentiometer track, or an active `output`
+source. The simulation passes each wired sensor's nominal pin voltage; the element is sized so a
+healthy circuit reproduces it, and the PCM reads the solved pin voltage. Open supplies, returns
+and signals, shorts and shared references therefore act through the wiring. The `sensors`
+section names each PCM input pair with evidence and an optional characteristic `curve`. Limits rose
+to 96 nodes and 160 branches; elimination now uses forward elimination and back substitution.
+
+| Extracted circuit | Visually checked source |
+| --- | --- |
+| VCC1 C13 (YEL/RED) and SG1 C14 (GRN/WHT) through the 24-pin junction to MAP pins 1/3 and the output shaft speed sensor; MAP signal C11 (GRN/RED) | Sheet 8-4, PDF 487; C11 about 3.0 V key-on, 1.0 V idle (PDF 232) |
+| SG2 B34 (GRN/BLK) spliced to ECT1 pin 2 and MAF/IAT pin 4; ECT1 B24 (RED/WHT), IAT B32 (RED/YEL) | Sheet 8-4, PDF 487; B24 0.1-4.8 V, B32 0.1-4.0 V, about 1.8 V warm (PDF 231) |
+| MAF pin 3 YEL/BLK supply (off-sheet E, the PGM-FI main relay 1 output that feeds the injectors), VG+ B31 (RED/BLK), VG- B33 (BLK/BLU) | Sheet 8-4, PDF 487; sheet 8-1, PDF 484; B31 about 1.3 V idle (PDF 231) |
+| Throttle body: VCC3 C12 (BLU) pin 2, SG3 C43 (GRN) pin 4, TPSA C20 (RED/BLK) pin 1, TPSB C21 (RED/BLU) pin 3 | Sheet 8-8, PDF 491; C20 0.8/3.9 V, C21 1.7/4.1 V (PDF 233) |
+| Pedal sensor: VCC4 A26 (RED/BLK) pin 3, SG4 A36 (BLU/RED) pin 2, APSA A18 (YEL/BLK) pin 1; VCC5 A25 (BRN/WHT) pin 6, SG5 A35 (GRN) pin 5, APSB A19 (BLK) pin 4 | Sheet 8-8, PDF 491; A18 1.0/4.8 V, A19 0.5/2.4 V (PDF 229) |
+| Sensor circuit codes P0102/P0103, P0107/P0108, P0112/P0113, P0117/P0118, P0122/P0123, P0222/P0223, P2122/P2123, P2127/P2128, P2135, P2138 | DTC table PDF 223-227; no separate VCC codes are listed |
+
+| Value | Evidence | Status |
+| --- | --- | --- |
+| VCC outputs 5.0 V, held while the PCM is powered | Terminal tables | Documented; 1 Ohm output and 50 mA limit estimated |
+| TP A/B and pedal A/B characteristics | Released/pressed voltages | Documented end points, linear between |
+| MAP 3.0 V at 101.3 kPa, 1.0 V at idle | Terminal table | Documented; idle taken as 30 kPa, plant MAP model estimated |
+| ECT1/IAT NTC characteristics, 2.2 kOhm pull-ups | Ranges only | Estimated inside the documented ranges |
+| MAF characteristic | 1.3 V at idle | Idle point documented, rest estimated |
+| 1 MOhm signal pull-downs, track resistances | None | Estimated |
+| Range thresholds 0.08 / 4.92 V; 10 % correlation; limp 25 %, idle with no track | DTC table gives codes and causes only | Estimated |
+| A25 colour BRN/WHT (sheet) versus Br/B (table) | Sheet 8-8 and PDF 229 | Conflict noted; connection per the sheet |
+
+Diagnostic behaviour now available: key-on and idle terminal voltages match the tables; an open
+SG2 reads ECT1 and IAT cold together (P0118 + P0113) with substitute values; a short on VCC3 loses
+both throttle tracks (P0122 + P0222), switches the throttle control off and leaves VCC1 working;
+an open SG1 floats the MAP high (P0108) and an open VCC1 reads low (P0107); one lost pedal or
+throttle track gives limp mode; a resistive pedal B connection stays in range but disagrees (P2138);
+the MAF loses its output with an open supply or VG- return (P0102, engine-OBD pack). Lessons 08 and
+09 cover these.
+
+Known limits: the engine-OBD pack's oxygen sensor is a generic narrowband cell (the K24Z3 uses an
+A/F sensor), so the pack stays optional. ECT2 (A34), knock, cam and crank sensor wiring, the A/F
+and secondary oxygen sensors, the oil pressure switch (B7) and the transmission sensors on SG2/VCC2
+are not wired. The output shaft speed sensor is a supply load only. Sensor locations are not
+sourced, so no new 3D markers were added. The ETCS relay, DBW fuse 18 and the throttle motor are not
+part of the circuit.
+
 ## Remaining work and acceptance criteria
 
 1. **Extend electrical coverage.** Starting, PGM-FI, charging, battery, PCM charging inputs, the
-   5 V supply and headlamp loads are implemented. Add sensor circuits on the 5 V rails and SG
-   returns, the remaining body loads, then replace estimated electrical properties with applicable specifications. Expand
+   VCC1/3/4/5 sensor supplies with MAP, ECT1, IAT, MAF, TP and pedal sensors, and headlamp loads are
+   implemented. Add ECT2, the A/F and secondary oxygen sensors, knock and cam/crank wiring, the ETCS
+   relay and throttle motor, the remaining body loads, then replace estimated electrical properties
+   with applicable specifications. Expand
    shared-supply regression scenarios for every newly extracted circuit.
 2. **PCM and engine management.** Model combined PCM diagnostic
    identity, immobilizer, documented sensor architecture, throttle and idle learning. Fuel-pump
@@ -296,3 +347,18 @@ Independent review follow-up (0.4.0):
   per-millisecond settling check with the B cable open and a minimal-circuit current-limit test.
   44 shared invalid-circuit cases; the new schema pass agrees with every `schemaRejects` mark.
   Python suite 14 tests (5 platform/opt-in skips); Node viewer suite 18 passed.
+
+
+Engine sensor circuits verification (0.5.0):
+
+- PCM terminal tables (PDF 229-233), DTC table (PDF 223-227) and sheets 8-1, 8-4 and 8-8 (PDF 484,
+  487, 491) rendered at native scan resolution and traced pin by pin.
+- All 15 CTest suites passed with warnings as errors. The Honda electrical suite has 76 checks,
+  including terminal-table voltages, every wired sensor against its characteristic, shared SG2,
+  VCC3 short, MAP supply and return, MAF supply and VG-, pedal and throttle track loss, pedal
+  correlation, element-only sensor faults, an unchanged generic vehicle and all nine lessons.
+- Python packaging/schema suite: 14 tests, 5 platform/opt-in skips. 61 shared invalid-circuit cases;
+  the schema pass agrees with every `schemaRejects` mark. Node viewer suite: 18 passed.
+- Offline browser check with the supplied GLB passed against the staged 0.5.0 package in
+  build/honda-0.5-addons/honda-accord-cu2. The native Qt viewer check was not repeated: this chapter
+  adds no 3D markers or viewer changes.

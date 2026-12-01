@@ -38,6 +38,14 @@ QJsonObject hondaWith(std::initializer_list<std::pair<const char *, double>> val
     return json;
 }
 
+/// The same profile without its circuit (version 1): the generic, engine-sized sensors apply.
+QJsonObject withoutCircuit(QJsonObject json)
+{
+    json.remove(QStringLiteral("electrical"));
+    json[QStringLiteral("profileVersion")] = 1;
+    return json;
+}
+
 std::shared_ptr<const VehicleProfile> parsed(const QJsonObject &json)
 {
     QString error;
@@ -263,7 +271,8 @@ void tst_VehicleData::fastEngineFitsCanAndObd()
 {
     // The fastest engine accepted (a tall final drive keeps its top speed within the sensors).
     VehicleConfig fast;
-    fast.setProfile(parsed(hondaWith({{"redlineRpm", 15800}, {"ckpMaxRpm", 16000}, {"finalDrive", 10}})));
+    // Without the circuit: the Honda's own MAF characteristic ends below this engine's air flow.
+    fast.setProfile(parsed(withoutCircuit(hondaWith({{"redlineRpm", 15800}, {"ckpMaxRpm", 16000}, {"finalDrive", 10}}))));
     QVERIFY(fast.profile());
     Simulation sim(fast);
     testutil::startEngine(sim);
@@ -315,13 +324,14 @@ void tst_VehicleData::speedAndFuelStayWithinTheBus()
     QVERIFY(error.contains(QStringLiteral("speed")));
     // Review finding: the reverse gear counts too. The fast engine through a 10 final drive is
     // within the limit in top gear (0.566: ~356 km/h) but not through a 0.5 reverse (~403 km/h).
-    QVERIFY(VehicleProfile::parse(hondaWith({{"redlineRpm", 15800}, {"ckpMaxRpm", 16000}, {"finalDrive", 10}}),
-        VehicleKind::AutomaticCar, &error));
-    QVERIFY(!VehicleProfile::parse(hondaWith({{"redlineRpm", 15800}, {"ckpMaxRpm", 16000}, {"finalDrive", 10},
-        {"reverseRatio", 0.5}}), VehicleKind::AutomaticCar, &error));
+    // Without the circuit, as above: the Honda's own MAF characteristic ends below this air flow.
+    QVERIFY(VehicleProfile::parse(withoutCircuit(hondaWith({{"redlineRpm", 15800}, {"ckpMaxRpm", 16000},
+        {"finalDrive", 10}})), VehicleKind::AutomaticCar, &error));
+    QVERIFY(!VehicleProfile::parse(withoutCircuit(hondaWith({{"redlineRpm", 15800}, {"ckpMaxRpm", 16000},
+        {"finalDrive", 10}, {"reverseRatio", 0.5}})), VehicleKind::AutomaticCar, &error));
     QVERIFY(error.contains(QStringLiteral("speed")));
-    QVERIFY(VehicleProfile::parse(hondaWith({{"redlineRpm", 15800}, {"ckpMaxRpm", 16000}, {"finalDrive", 10},
-        {"reverseRatio", 0}}), VehicleKind::AutomaticCar, &error)); // 0: no reverse gear
+    QVERIFY(VehicleProfile::parse(withoutCircuit(hondaWith({{"redlineRpm", 15800}, {"ckpMaxRpm", 16000},
+        {"finalDrive", 10}, {"reverseRatio", 0}})), VehicleKind::AutomaticCar, &error)); // 0: no reverse gear
     // 1 500 Nm at 9 000 rpm, up to 15 800 rpm: about 690 l/h at full load.
     QVERIFY(!VehicleProfile::parse(hondaWith({{"redlineRpm", 15800}, {"ckpMaxRpm", 16000}, {"finalDrive", 10},
         {"peakTorqueNm", 1500}, {"peakTorqueRpm", 9000}, {"torqueSpanRpm", 25000}}), VehicleKind::AutomaticCar, &error));
@@ -382,8 +392,14 @@ void tst_VehicleData::absCodingLessonUsesTheFittedTyres()
 // so a healthy meter read wrong and the ECM set a MAF fault.
 void tst_VehicleData::largeEngineMafStaysHealthy()
 {
+    auto large = hondaWith({{"displacementL", 6.0}, {"redlineRpm", 5800}});
+    // The Honda wires its own meter, whose sourced characteristic ends at 200 g/s: too short.
+    QString error;
+    QVERIFY(!VehicleProfile::parse(large, VehicleKind::AutomaticCar, &error));
+    QVERIFY(error.contains(QStringLiteral("MAF")));
+    // Without a wired meter the generic one is sized for the engine.
     auto config = VehicleConfig::fromIds({QStringLiteral("engine_obd")});
-    config.setProfile(parsed(hondaWith({{"displacementL", 6.0}, {"redlineRpm", 5800}})));
+    config.setProfile(parsed(withoutCircuit(large)));
     QVERIFY(config.profile());
     Simulation sim(config);
     QVERIFY(sim.sensors().maf.config().physMax > maxEngineAirGps(sim.vehicle().params()));
