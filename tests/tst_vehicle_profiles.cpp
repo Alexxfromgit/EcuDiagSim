@@ -80,6 +80,14 @@ private slots:
     void motorcycleClusterAndEquipment();
     void motorcycleDiagnosticNames();
     void lessonsDeclareTheirSimulations();
+    void gearIsMeasuredBySensor_data();
+    void gearIsMeasuredBySensor();
+    void noTcmMeansNoTcmCommunicationFault();
+    void motorcycleStartPermissionIncludesRunInterlocks();
+    void motorcycleIdlesInGearWithTheClutchPulled();
+    void motorcycleLoadAndTyreRepairUseItsParameters();
+    void absSnapshotNamesOnlyFittedWheels();
+    void sequentialShiftsInLessons();
 };
 
 void tst_VehicleProfiles::kindIdentifiers()
@@ -461,6 +469,142 @@ void tst_VehicleProfiles::motorcycleDiagnosticNames()
         QVERIFY2(sim.sensors().byId(id), qPrintable(id));
     Simulation car(kind(VehicleKind::ManualCar));
     QVERIFY(!car.sensors().byId(QStringLiteral("side_stand"))); // rider switches only on the bike
+}
+
+void tst_VehicleProfiles::gearIsMeasuredBySensor_data()
+{
+    QTest::addColumn<VehicleKind>("simulation");
+    QTest::newRow("manual car") << VehicleKind::ManualCar;
+    QTest::newRow("motorcycle") << VehicleKind::Motorcycle;
+}
+
+// The ECM reads the gear through the gear position sensor (never the plant), for CAN, DID 0x1020
+// and the neutral interlock; a manual gearbox has no fluid temperature sensor.
+void tst_VehicleProfiles::gearIsMeasuredBySensor()
+{
+    QFETCH(VehicleKind, simulation);
+    Simulation sim(kind(simulation));
+    QVERIFY(sim.sensors().byId(QStringLiteral("gear_position")));
+    QVERIFY(!sim.sensors().byId(QStringLiteral("tft")));
+    startEngine(sim); // neutral; on the motorcycle with the stand down
+    QVERIFY(sim.vehicle().engineRunning());
+    QCOMPARE(sim.signal(QStringLiteral("CurrentGear"), -1), 0.0);
+    QVERIFY(sim.signal(QStringLiteral("TransTemp")) > 214.0); // raw 0xFF: not available
+    QCOMPARE(ask(sim, DiagId::EcmRequest, "22 10 20"), hex("62 10 20 01"));
+    QVERIFY(sim.injectFault(QStringLiteral("gear_position"), {FaultType::OpenCircuit}));
+    sim.run(1000);
+    QVERIFY(sim.ecm().dtcs().testFailed(dtc::P0914));
+    QCOMPARE(sim.signal(QStringLiteral("CurrentGear"), -1), 15.0); // invalid, not "neutral"
+    QCOMPARE(ask(sim, DiagId::EcmRequest, "22 10 20"), hex("62 10 20 FF"));
+    if (simulation == VehicleKind::Motorcycle) {
+        // Stand down and the gear unknown: the engine must not run (it might be in gear).
+        QVERIFY(!sim.vehicle().engineRunning());
+    }
+    QVERIFY(!sim.ipc().state().transFault);
+    sim.clearFault(QStringLiteral("gear_position"));
+    sim.run(500);
+    QCOMPARE(sim.signal(QStringLiteral("CurrentGear"), -1), 0.0);
+    QVERIFY(!sim.ecm().dtcs().testFailed(dtc::P0914));
+
+    Simulation sedan;
+    QVERIFY(!sedan.sensors().byId(QStringLiteral("gear_position"))); // the automatic has a TCM
+}
+
+void tst_VehicleProfiles::noTcmMeansNoTcmCommunicationFault()
+{
+    // U0101-87: U = 11, 0x0101 -> C1 01 87. Only a vehicle with a TCM can lose it.
+    Simulation manual(kind(VehicleKind::ManualCar));
+    startEngine(manual);
+    QVERIFY(!ask(manual, DiagId::BcmRequest, "19 0A").contains(hex("C1 01 87")));
+    QVERIFY(manual.injectFault(QStringLiteral("ecm"), {FaultType::PowerLoss}));
+    manual.run(3000); // the ECM's gearbox status frame stops too
+    QVERIFY(!manual.bcm().dtcs().testFailed(dtc::U0101));
+
+    Simulation sedan;
+    startEngine(sedan);
+    QVERIFY(ask(sedan, DiagId::BcmRequest, "19 0A").contains(hex("C1 01 87")));
+}
+
+void tst_VehicleProfiles::motorcycleStartPermissionIncludesRunInterlocks()
+{
+    Simulation sim(kind(VehicleKind::Motorcycle));
+    sim.driver().ignition = Ignition::On;
+    sim.run(500);
+    QCOMPARE(ask(sim, DiagId::EcmRequest, "22 10 25"), hex("62 10 25 01")); // neutral
+    sim.driver().engineStop = true; // the starter interlock alone would still permit cranking
+    sim.run(200);
+    QCOMPARE(ask(sim, DiagId::EcmRequest, "22 10 25"), hex("62 10 25 00"));
+    sim.driver().engineStop = false;
+    sim.driver().tippedOver = true;
+    sim.run(200);
+    QCOMPARE(ask(sim, DiagId::EcmRequest, "22 10 25"), hex("62 10 25 00"));
+}
+
+void tst_VehicleProfiles::motorcycleIdlesInGearWithTheClutchPulled()
+{
+    // 1300 rpm idle: the overrun fuel cut-off must sit above it, or the engine idles on no fuel.
+    static_assert(kMotorcycleParameters.fuelCutRpm > kMotorcycleParameters.idleHoldRpm);
+    static_assert(kCarParameters.fuelCutRpm == 1300.0); // the sedan's original value
+    Simulation sim(kind(VehicleKind::Motorcycle));
+    startEngine(sim);
+    sim.driver().sideStand = false;
+    sim.driver().clutch = 1;
+    sim.run(200);
+    sim.driver().manualGear = 1;
+    sim.run(10000);
+    QVERIFY(sim.vehicle().engineRunning());
+    QVERIFY2(sim.vehicle().fuelRateLph() > 0.0, "idling in gear with the clutch pulled must use fuel");
+}
+
+void tst_VehicleProfiles::motorcycleLoadAndTyreRepairUseItsParameters()
+{
+    Simulation sim(kind(VehicleKind::Motorcycle));
+    startEngine(sim);
+    launch(sim, 1.0);
+    // PID 04 is the torque against this engine's peak (64 Nm), not the car's 260 Nm.
+    const QByteArray load = ask(sim, DiagId::EcmRequest, "01 04");
+    QCOMPARE(load.size(), 3);
+    const double expected = sim.vehicle().engineTorque() / kMotorcycleParameters.peakTorqueNm * 255.0;
+    QVERIFY2(std::abs(static_cast<quint8>(load.at(2)) - expected) < 40.0, qPrintable(QString::number(expected)));
+    QVERIFY(static_cast<quint8>(load.at(2)) > 0x50); // a 260 Nm scale capped it at 0x3E (25 %)
+    // A repaired tyre is inflated to the motorcycle's own placard pressure.
+    QVERIFY(sim.injectFault(QStringLiteral("tyres"), Fault{FaultType::Leak, 2.0, 0.0, true}));
+    sim.run(30000);
+    QVERIFY(sim.vehicle().tyrePressureCold(2) < kMotorcycleParameters.placardBar);
+    sim.clearFault(QStringLiteral("tyres"));
+    QCOMPARE(sim.vehicle().tyrePressureCold(2), kMotorcycleParameters.placardBar);
+}
+
+void tst_VehicleProfiles::absSnapshotNamesOnlyFittedWheels()
+{
+    // Freeze frame of C0045-13 (rear wheel open): F40D, 3001 (front), 3003 (rear), F442 only.
+    Simulation sim(kind(VehicleKind::Motorcycle));
+    sim.driver().ignition = Ignition::On;
+    sim.run(1000);
+    QVERIFY(sim.injectFault(QStringLiteral("wss_rl"), {FaultType::OpenCircuit}));
+    sim.run(1000);
+    const QByteArray record = ask(sim, DiagId::AbsRequest, "19 04 40 45 13 FF");
+    QVERIFY2(record.startsWith(hex("59 04 40 45 13")), record.toHex(' ').constData());
+    QVERIFY(record.contains(hex("30 01 00 00")) && record.contains(hex("30 03 00 00")));
+    QVERIFY(!record.contains(hex("30 02")) && !record.contains(hex("30 04")));
+}
+
+void tst_VehicleProfiles::sequentialShiftsInLessons()
+{
+    static_assert(shiftReachable(kMotorcycleParameters, 0, 1) && shiftReachable(kMotorcycleParameters, 1, 2)
+        && shiftReachable(kMotorcycleParameters, 0, 2) && shiftReachable(kMotorcycleParameters, 5, 6));
+    static_assert(!shiftReachable(kMotorcycleParameters, 0, 6) && !shiftReachable(kMotorcycleParameters, 1, 3)
+        && !shiftReachable(kMotorcycleParameters, 4, 2));
+    static_assert(shiftReachable(kCarParameters, 0, 6) && shiftReachable(kCarParameters, 1, -1));
+    Simulation sim(kind(VehicleKind::Motorcycle));
+    const QByteArray lesson = R"({"name":"Skip","simulations":["motorcycle"],"steps":[
+        {"action":"ignition","value":"on"},{"action":"clutch","value":100},{"action":"manualGear","value":6}]})";
+    QString error;
+    QVERIFY2(sim.scenario().loadJson(lesson, &error), qPrintable(error));
+    sim.scenario().start();
+    sim.run(2000);
+    QCOMPARE(sim.driver().manualGear, 0); // neutral to sixth is five lever strokes, not one
+    QCOMPARE(sim.scenario().state(), ScenarioRunner::State::Failed);
 }
 
 void tst_VehicleProfiles::lessonsDeclareTheirSimulations()

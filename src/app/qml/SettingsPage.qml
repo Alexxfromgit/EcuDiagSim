@@ -53,6 +53,27 @@ Popup {
         function onVehicleChanged() { root.pending = App.equipment.slice(); root.confirmStop = false }
     }
     Dialog {
+        id: licenseDialog
+        property string licenseText: ""
+        parent: Overlay.overlay
+        anchors.centerIn: Overlay.overlay
+        modal: true
+        width: Math.min(640, root.width - 24)
+        height: Math.min(460, root.height - 24)
+        title: "License and attribution"
+        standardButtons: Dialog.Close
+        onClosed: licenseText = ""
+        contentItem: ScrollView {
+            TextArea {
+                readOnly: true
+                selectByMouse: true
+                textFormat: TextEdit.PlainText
+                wrapMode: TextEdit.Wrap
+                text: licenseDialog.licenseText || "The verified license is unavailable or exceeds the 1 MB display limit."
+            }
+        }
+    }
+    Dialog {
         id: removeAddonDialog
         property string addonId: ""
         property string addonName: ""
@@ -189,10 +210,13 @@ Popup {
                                 }
                                 Button {
                                     text: "License"
-                                    visible: modelData.licenseUrl !== ""
-                                    onClicked: Qt.openUrlExternally(modelData.licenseUrl)
+                                    visible: modelData.active
+                                    onClicked: {
+                                        licenseDialog.licenseText = App.addonLicenseText(modelData.id)
+                                        licenseDialog.open()
+                                    }
                                     ToolTip.visible: hovered
-                                    ToolTip.text: "Open the package's license and attribution file"
+                                    ToolTip.text: "Show the package's license and attribution"
                                 }
                                 Button {
                                     text: "Remove…"
@@ -320,6 +344,7 @@ Popup {
                                     Layout.fillWidth: true
                                     visible: card.modelData.lessons.length > 0
                                     text: "Lessons: " + card.modelData.lessons.join(" · ")
+                                    textFormat: Text.PlainText // add-on lesson names, shown as written
                                     color: Theme.textDim
                                     font.pixelSize: 11
                                     wrapMode: Text.WordWrap
