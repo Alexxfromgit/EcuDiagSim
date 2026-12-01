@@ -16,6 +16,7 @@
 #include <QtQml/qqmlregistration.h>
 
 #include <memory>
+#include <optional>
 
 /// The application's single QML entry point ("App"): owns the simulation, drives it in
 /// real time and exposes driver inputs, cluster state, faults, scenarios and the
@@ -167,16 +168,32 @@ public:
     QString addonsDirectory() const { return m_addons.directory(); }
     Q_INVOKABLE void refreshAddons() { m_addons.rescan(); }
     Q_INVOKABLE bool removeAddon(const QString &id);
+    Q_INVOKABLE QString addonLicenseText(const QString &id) const;
     /// Waits for pending add-on scans (tests, command-line start-up). False on timeout.
     bool waitForAddons(int timeoutMs = 60000) { return m_addons.waitForScan(timeoutMs); }
     QString modelAssetName() const;
     qint64 modelAssetSize() const;
     int modelRevision() const { return m_modelRevision; }
     /// For the viewer's model URL handler: only the selected vehicle's model may be read.
-    QString modelAssetFile(const QString &vehicleId) const { return vehicleId == m_vehicleId ? modelAssetPath() : QString(); }
+    /// The selected add-on vehicle's model file and its verified digest; nothing for another ID.
+    struct ModelAsset
+    {
+        QString path, sha256;
+    };
+    std::optional<ModelAsset> modelAsset(const QString &vehicleId) const
+    {
+        const auto *vehicle = vehicleId == m_vehicleId ? m_addons.vehicle(vehicleId) : nullptr;
+        return vehicle ? std::optional<ModelAsset>(ModelAsset{vehicle->modelPath, vehicle->modelSha256}) : std::nullopt;
+    }
+    /// Apply an explicit command-line vehicle choice or fall back to the sedan for this launch.
+    bool setStartupVehicle(const QString &id);
+    void useSedanAtStartup();
 
     int manualGear() const { return m_sim->driver().manualGear; }
     void setManualGear(int gear);
+    /// True when the gearbox can shift from one gear to the other in one go (sequential
+    /// motorcycle gearbox: adjacent positions only). The clutch and standstill rules still apply.
+    Q_INVOKABLE bool gearReachable(int from, int to) const;
     double clutch() const { return m_sim->driver().clutch * 100; }
     void setClutch(double percent);
     double rearBrake() const { return m_sim->driver().rearBrake * 100; }

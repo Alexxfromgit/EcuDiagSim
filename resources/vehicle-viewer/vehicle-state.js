@@ -9,9 +9,10 @@ export const locations = Object.freeze({
     tpms_rl: [-.79, .13, 1.24], tpms_rr: [.79, .13, 1.24],
     // Engine: crank sensor at the flywheel, coolant sensor in the thermostat housing, throttle
     // position on the throttle body, oil pressure switch on the block, MAF in the intake duct,
-    // pre-catalyst oxygen sensor in the downpipe; gearbox fluid sensor in the gearbox sump.
+    // pre-catalyst oxygen sensor in the downpipe; gearbox fluid sensor in the gearbox sump, the
+    // manual gearbox's gear position sensor on its selector shaft.
     ckp: [-.18, .32, -1.27], ect: [.06, .72, -1.99], tps: [.29, .785, -1.42],
-    tft: [.13, .27, -.76], eop: [-.19, .42, -1.55], fls: [.20, .37, .80],
+    tft: [.13, .27, -.76], gear_position: [.20, .36, -.88], eop: [-.19, .42, -1.55], fls: [.20, .37, .80],
     maf: [.39, .79, -1.62], o2: [-.27, .32, -1.12],
     sas: [-.40, .86, -.51], yaw: [0, .50, .08],
     alternator: [.24, .55, -1.88], cooling: [0, .58, -2.0],
@@ -34,7 +35,7 @@ export const motorcycleLocations = Object.freeze({
     alternator: [-.19, .42, .04], cooling: [0, .55, -.48], oil_pump: [0, .35, -.15],
     bulb_low_left: [0, .93, -.72], intake_leak: [0, .74, -.14], ignition_coils: [0, .65, -.14],
     throttle_body: [.12, .73, -.1], tyres: [.15, .32, .72],
-    side_stand: [-.23, .28, .18], clutch_switch: [-.30, 1.03, -.4],
+    side_stand: [-.23, .28, .18], clutch_switch: [-.30, 1.03, -.4], gear_position: [-.17, .36, .02],
     engine_stop: [.30, 1.03, -.4], tilt: [0, .79, .26],
     ecm: [0, .78, .35], abs: [0, .52, .22], bcm: [0, .85, .55], ipc: [0, 1.1, -.56],
     abs_e2e: [0, .60, .22], can_bus: [0, .73, .15]
@@ -42,6 +43,16 @@ export const motorcycleLocations = Object.freeze({
 // Layouts per built-in simulation (snapshot.vehicle.simulation), not per vehicle model: every
 // motorcycle add-on shares the motorcycle layout, every car the car layout.
 export const isMotorcycle = simulation => simulation === "motorcycle";
+// Credit line of an add-on model from its glTF asset.extras. Extras are free-form JSON: only
+// non-empty strings count as attribution, anything else falls back to the generic credit
+// instead of aborting the model load.
+export function modelCredit(extras) {
+    const text = value => typeof value === "string" && value.trim() ? value.trim() : "";
+    const author = text(extras?.author).split(" (")[0];
+    const license = text(extras?.license).split(" (")[0].replaceAll("-", " ");
+    return { text: author ? `${author} · ${license || "see source license"}` : "Local model · see source license",
+        detail: [extras?.title, extras?.author, extras?.license, extras?.source].map(text).filter(Boolean).join(" · ") };
+}
 export function locationsFor(simulation) { return isMotorcycle(simulation) ? motorcycleLocations : locations; }
 export const motorcycleHarness = Object.freeze({
     nodes: { front: [0, .65, -.7], bars: [0, .98, -.4], engine: [0, .57, -.15],

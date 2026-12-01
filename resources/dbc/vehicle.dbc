@@ -64,8 +64,8 @@ BO_ 784 ECM_Fuel: 8 ECM
  SG_ FuelLevelExtended : 40|16@1+ (0.25,0) [0|16383.75] "l" IPC
 
 BO_ 416 TCM_Status: 8 TCM
- SG_ CurrentGear : 0|4@1+ (1,0) [0|7] "" ECM,IPC
- SG_ TargetGear : 4|4@1+ (1,0) [0|7] "" ECM
+ SG_ CurrentGear : 0|4@1+ (1,0) [0|15] "" ECM,IPC
+ SG_ TargetGear : 4|4@1+ (1,0) [0|15] "" ECM
  SG_ GearSelector : 8|2@1+ (1,0) [0|3] "" ECM,BCM,IPC
  SG_ ShiftInProgress : 10|1@1+ (1,0) [0|1] "" ECM
  SG_ LimpMode : 11|1@1+ (1,0) [0|1] "" ECM,IPC
@@ -121,7 +121,8 @@ CM_ BO_ 864 "Tyre pressures from the TPMS sensors, 500 ms (only with tyre pressu
 CM_ SG_ 864 TpmsLampReq "0 = off, 1 = low pressure (lamp on), 2 = system fault (lamp flashes 60 s, then on)";
 CM_ SG_ 864 TpmsSensorValid "Bit n: data from wheel n (0 FL, 1 FR, 2 RL, 3 RR) is current";
 CM_ BO_ 848 "Body status, 100 ms. Sent permanently (BCM is on terminal 30).";
-CM_ SG_ 416 CurrentGear "0 = no drive (P/N), 1..6 = forward gear, 7 = reverse";
+CM_ SG_ 416 CurrentGear "0 = no drive (P/N), 1..6 = forward gear, 7 = reverse, 15 = invalid (manual gearbox: gear position circuit fault)";
+CM_ SG_ 416 TransTemp "Raw 0xFF (215) = not available: a manual gearbox has no fluid temperature sensor";
 CM_ SG_ 416 GearSelector "0 = P, 1 = R, 2 = N, 3 = D";
 CM_ SG_ 848 IgnitionState "0 = off, 1 = on, 2 = start";
 CM_ SG_ 848 Headlamps "0 = off, 1 = parking lights, 2 = low beam";
@@ -142,7 +143,9 @@ BA_ "GenMsgCycleTime" BO_ 848 100;
 BA_ "GenMsgCycleTime" BO_ 864 500;
 BA_ "GenMsgCycleTime" BO_ 880 100;
 
-VAL_ 416 CurrentGear 0 "None" 1 "1" 2 "2" 3 "3" 4 "4" 5 "5" 6 "6" 7 "R";
+VAL_ 416 CurrentGear 0 "None" 1 "1" 2 "2" 3 "3" 4 "4" 5 "5" 6 "6" 7 "R" 15 "Invalid";
+VAL_ 416 TargetGear 0 "None" 1 "1" 2 "2" 3 "3" 4 "4" 5 "5" 6 "6" 7 "R" 15 "Invalid";
+VAL_ 416 TransTemp 255 "Not available";
 VAL_ 416 GearSelector 0 "P" 1 "R" 2 "N" 3 "D";
 VAL_ 848 IgnitionState 0 "Off" 1 "On" 2 "Start";
 VAL_ 848 Headlamps 0 "Off" 1 "Park" 2 "Low";

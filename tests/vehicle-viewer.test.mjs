@@ -336,3 +336,14 @@ test("network geometry refreshes when a profile changes a component location", (
     assert.notEqual(before, after);
     assert.deepEqual(after.edge.from, [.4, .8, -1.1]);
 });
+
+test("add-on model attribution tolerates any JSON in glTF extras", async () => {
+    const { modelCredit } = await import("../resources/vehicle-viewer/vehicle-state.js");
+    for (const extras of [undefined, null, 7, "x", { author: { name: "Someone" }, license: ["CC-BY-4.0"], title: 7 }]) {
+        assert.equal(modelCredit(extras).text, "Local model · see source license");
+        assert.equal(typeof modelCredit(extras).detail, "string");
+    }
+    const named = modelCredit({ author: "Jane Doe (studio)", license: "CC-BY-4.0 (link)", title: "Bike", source: { url: 1 } });
+    assert.equal(named.text, "Jane Doe · CC BY 4.0");
+    assert.equal(named.detail, "Bike · Jane Doe (studio) · CC-BY-4.0 (link)");
+});

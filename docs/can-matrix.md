@@ -110,13 +110,13 @@ since the trip reset, and the range from the tank level.
 
 | Signal | Start bit | Length | Notes |
 |---|---|---|---|
-| CurrentGear | 0 | 4 | 0 none, 1…6, 7 reverse |
+| CurrentGear | 0 | 4 | 0 none, 1…6, 7 reverse, 15 invalid (manual gearbox: gear position circuit fault) |
 | TargetGear | 4 | 4 | |
 | GearSelector | 8 | 2 | 0 P, 1 R, 2 N, 3 D |
 | ShiftInProgress | 10 | 1 | |
 | LimpMode | 11 | 1 | fixed third gear |
 | TcmMilReq | 12 | 1 | the TCM has no lamp of its own; the ECM stores P0700 and lights the MIL |
-| TransTemp | 16 | 8 | offset −40 °C |
+| TransTemp | 16 | 8 | offset −40 °C; raw 0xFF = not available (manual gearbox: no fluid temperature sensor) |
 
 ### 0x350 BCM_Status
 
@@ -173,8 +173,8 @@ diagnostic server.
 
 | Receiver | Message | Timeout | DTC |
 |---|---|---|---|
-| ECM | ABS_Status 200 ms, TCM_Status 200 ms, BCM_Status 500 ms | | U0121, U0101, U0140 |
+| ECM | ABS_Status 200 ms, TCM_Status 200 ms, BCM_Status 500 ms | | U0121, U0101 (automatic only), U0140 |
 | TCM | ECM_Engine 200 ms, ABS_Status 200 ms | | U0100, U0121 |
 | ABS | ECM_Engine 200 ms, BCM_Status 500 ms | | U0100, U0140 |
-| BCM | ECM_Status 1000 ms, TCM_Status 500 ms, ABS_Status 500 ms | | U0100, U0101, U0121 |
+| BCM | ECM_Status 1000 ms, TCM_Status 500 ms, ABS_Status 500 ms | | U0100, U0101 (automatic only), U0121 |
 | IPC | all of the above | | no DTC; lights the lamp of the silent ECU |

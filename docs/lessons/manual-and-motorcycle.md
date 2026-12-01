@@ -28,7 +28,9 @@ values for a generic vehicle of each class, not any manufacturer's data or servi
 5. Pull the clutch before changing gear or stopping. Engaging it abruptly at low speed stalls.
 
 Gears change only with the clutch pulled beyond 80 %. Reverse (manual car) is selected and left
-only at a standstill. With the clutch engaged the engine turns with the wheels: closing the
+only at a standstill. The motorcycle's sequential gearbox moves one position per lever stroke in
+the order 1-N-2-3-4-5-6 (neutral between first and second): from neutral to sixth takes five
+up-shifts. With the clutch engaged the engine turns with the wheels: closing the
 throttle brakes the vehicle; pulling the clutch lets it coast.
 
 ## Motorcycle interlocks
@@ -47,8 +49,14 @@ engine run in gear.
 Neutral always permits starting. P1601–P1604 are this simulator's own codes in the
 manufacturer-controlled P16xx range, not any manufacturer's assignments. Stuck or offset faults
 can still give plausible voltages: compare the true and measured values instead of assuming every
-interlock fault sets a code. ECM DIDs: 0x1020 engaged gear + 1, 0x1021 clutch pulled %,
-0x1022 stand down, 0x1023 STOP, 0x1024 tip-over, 0x1025 starter permitted.
+interlock fault sets a code. ECM DIDs: 0x1020 measured gear + 1 (0xFF unknown), 0x1021 clutch
+pulled %, 0x1022 stand down, 0x1023 STOP, 0x1024 tip-over, 0x1025 start permitted (start and run
+interlocks both satisfied).
+
+The ECM knows the gear only from the **gear position sensor** (manual car and motorcycle): a
+resistor ladder from 0.5 V (reverse) to 4.5 V (sixth). Outside 0.2–4.8 V it stores P0914, reports
+the gear as invalid and never treats it as neutral, so a broken wire does not permit starting or
+running with the stand down.
 
 ## Motorcycle lessons
 
@@ -73,8 +81,9 @@ and its lamp lit.
 
 ## Manual cars
 
-The ECM publishes the engaged gear in the existing gearbox status message (reverse as gear 7, like
-the automatic); no transmission control unit is fitted, so no TCM codes, U0101 or TRANS lamp.
+The ECM publishes the measured gear in the existing gearbox status message (reverse as gear 7, like
+the automatic; 15 while the gear position circuit is faulty); no transmission control unit is
+fitted, so no TCM codes, U0101 or TRANS lamp, and `TransTemp` is sent as not available (raw 0xFF).
 Engine, charging, cooling, oil pressure, fuel, throttle, CAN and lighting faults and the optional
 equipment behave as on the sedan.
 
