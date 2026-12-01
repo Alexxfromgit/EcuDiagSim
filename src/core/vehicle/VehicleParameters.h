@@ -109,11 +109,14 @@ constexpr double maxEngineFuelRateLph(const VehicleParameters &p)
     return most;
 }
 
-/// Road speed in the top gear at the rev limiter: the most the vehicle can reach under power.
+/// Road speed in the tallest gear at the rev limiter: the most the vehicle can reach under power,
+/// forwards or backwards. That is the top forward gear, or the reverse gear if it is taller.
 constexpr double maxGearedSpeedKph(const VehicleParameters &p)
 {
-    const double top = p.ratios[static_cast<size_t>(p.gearCount)] * p.finalDrive;
-    return (p.redlineRpm + kRevLimiterOvershootRpm) / 60.0 / top * 2.0 * std::numbers::pi * p.wheelRadiusM * 3.6;
+    double tallest = p.ratios[static_cast<size_t>(p.gearCount)];
+    if (p.reverseRatio > 0.0)
+        tallest = std::min(tallest, p.reverseRatio);
+    return (p.redlineRpm + kRevLimiterOvershootRpm) / 60.0 / (tallest * p.finalDrive) * 2.0 * std::numbers::pi * p.wheelRadiusM * 3.6;
 }
 
 /// Limits a profile must keep so healthy readings fit their sensors and CAN signals (with margin):
