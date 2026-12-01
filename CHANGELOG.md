@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.5.0](https://github.com/Alexxfromgit/EcuDiagSim/compare/v0.4.0...v0.5.0) (2026-12-01)
+
+
+### Features
+
+* support separately installed vehicle add-ons ([#17](https://github.com/Alexxfromgit/EcuDiagSim/issues/17)) ([3cc6748](https://github.com/Alexxfromgit/EcuDiagSim/commit/3cc67488445e89b563ad9efe7a0efbddf2e89713))
+
+
+### Bug Fixes
+
+* reject add-on ids, versions, paths and digests with a trailing newline ([#28](https://github.com/Alexxfromgit/EcuDiagSim/issues/28)) ([de16daf](https://github.com/Alexxfromgit/EcuDiagSim/commit/de16daf0b751782b91c8de4b1f43c7bc74f97c90))
+
 ## [0.4.0](https://github.com/Alexxfromgit/EcuDiagSim/compare/v0.3.1...v0.4.0) (2026-11-28)
 
 
