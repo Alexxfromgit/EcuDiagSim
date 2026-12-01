@@ -949,5 +949,5 @@ void tst_HondaElectrical::supplyFaults()
     QVERIFY(sim.vehicle().engineRunning());
 }
 
-QTEST_GUILESS_MAIN(tst_HondaElectrical)
+ECUSIM_TEST_SHARDED_MAIN(tst_HondaElectrical)
 #include "tst_honda_electrical.moc"
