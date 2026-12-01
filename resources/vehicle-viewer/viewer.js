@@ -6,6 +6,9 @@ import { createVehicleNetwork } from "./vehicle-network.js";
 import { isMotorcycle, targetsFromSnapshot, visibleTargets, shouldAnimateFlow, systemColors, SelectionGesture } from "./vehicle-state.js";
 
 const byId = id => document.getElementById(id);
+// The host reuses one parsed profile, so identity settles it at no cost; a recorded snapshot may
+// carry an equal copy, which must not rebuild the vehicle.
+const sameProfile = (a, b) => a === b || JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 let bridge;
 let viewer;
 
@@ -48,7 +51,7 @@ class VehicleViewer {
         // Most light comes from the studio environment; the overhead key adds shape and a soft shadow.
         this.scene.add(new THREE.HemisphereLight(0xc8eaff, 0x1b2733, .45));
         const key = new THREE.DirectionalLight(0xf2f7ff, 2.2);
-        key.position.set(-1.6, 9, -2.4); key.castShadow = true;
+        key.position.set(-1.6, 9, -2.4); key.castShadow = true; this.key = key;
         key.shadow.mapSize.set(2048, 2048);
         Object.assign(key.shadow.camera, { left: -3.4, right: 3.4, top: 3.4, bottom: -3.4, near: 3, far: 16 });
         // Normal offset removes self-shadowing stripes ("acne") on the curved, glossy panels.
@@ -214,11 +217,25 @@ class VehicleViewer {
 
     cameraPreset(preset) {
         this.framed = preset;
+        this.fitStage();
         this.controls.target.set(0, .62, 0);
         const directions = { perspective: [-5.4, 2.9, -5.8], top: [0, 9, .001], front: [0, 1.7, -7.6], rear: [4.9, 2.4, 6.3], side: [-8, 1.8, 0] };
         const direction = new THREE.Vector3(...(directions[preset] ?? directions.perspective)).normalize();
         this.camera.position.copy(this.controls.target).addScaledVector(direction, this.fitDistance(direction));
         this.controls.update(); this.invalidate();
+    }
+
+    // Zoom limit, fog, far plane and shadow area follow the vehicle's size; the generic vehicles keep
+    // the original 16 m zoom-out and 3.4 m shadow area, a longer add-on model gets proportionally more.
+    fitStage() {
+        const [halfWidth, height, halfLength] = this.vehicle.bounds ?? [.96, 1.42, 2.5];
+        const maxDistance = Math.max(16, Math.hypot(halfWidth, height, halfLength) * 5);
+        this.controls.maxDistance = maxDistance;
+        this.scene.fog.density = .035 * 16 / maxDistance;
+        this.camera.far = Math.max(80, maxDistance * 3); this.camera.updateProjectionMatrix();
+        const shadow = Math.max(3.4, Math.hypot(halfWidth, halfLength) + .6);
+        Object.assign(this.key.shadow.camera, { left: -shadow, right: shadow, top: shadow, bottom: -shadow, far: Math.max(16, shadow * 4) });
+        this.key.shadow.camera.updateProjectionMatrix();
     }
 
     // Distance at which the whole car fills the panel with a margin, for any aspect ratio.
@@ -262,13 +279,15 @@ class VehicleViewer {
         const identity = snapshot.model?.id ?? "sedan";
         const bike = isMotorcycle(simulation);
         const profileChanged = identity !== (this.snapshot.model?.id ?? "sedan")
-            || simulation !== (this.snapshot.vehicle?.simulation ?? "automatic-car");
+            || simulation !== (this.snapshot.vehicle?.simulation ?? "automatic-car")
+            || snapshot.model?.revision !== this.snapshot.model?.revision
+            || !sameProfile(snapshot.vehicle?.profile, this.snapshot.vehicle?.profile);
         this.snapshot = snapshot;
         if (profileChanged) {
             this.modelGeneration = (this.modelGeneration ?? 0) + 1;
             this.modelKey = "";
             this.scene.remove(this.vehicle.root); disposeObject(this.vehicle.root);
-            this.vehicle = identity === "sedan" ? createVehicle() : createProfileVehicle(simulation);
+            this.vehicle = identity === "sedan" ? createVehicle() : createProfileVehicle(simulation, snapshot.vehicle?.profile, snapshot.vehicle?.lengthM);
             this.scene.add(this.vehicle.root); this.vehicle.diagnostic(this.diagnosticMode);
             this.selectedId = "";
             this.contact.scale.set(bike ? .35 : 1, bike ? .42 : 1, 1);
@@ -285,6 +304,8 @@ class VehicleViewer {
             byId("model-loading").hidden = true;
         }
         byId("vehicle-name").textContent = snapshot.model?.name ?? "EXECUTIVE SEDAN";
+        byId("profile-status").textContent = snapshot.vehicle?.profile?.summary ?? "";
+        byId("profile-status").hidden = !snapshot.vehicle?.profile?.summary;
         const credit = this.vehicle.credit ?? { text: "Sedan: Fishboe · adapted · CC BY 4.0", detail: "Gourami - Luxury Saloon by Fishboe/ministephen, via sevnworks. CC BY 4.0. See licenses/sedan." };
         byId("asset-credit").textContent = credit.text; byId("asset-credit").title = credit.detail;
         if (profileChanged) byId("scene-caption").textContent = this.diagnosticMode ? "Sensor circuits · live CAN activity" : snapshot.model?.name ?? "Modern executive sedan";
@@ -332,8 +353,9 @@ class VehicleViewer {
                 target.id === this.selectedId ? "selected" : ""].join(" ");
         }
         const currentIds = new Set(this.targets.map(target => target.id));
+        const positionedIds = new Set(this.targets.filter(target => target.position).map(target => target.id));
         for (const [id, marker] of this.markers) {
-            if (currentIds.has(id)) continue;
+            if (positionedIds.has(id)) continue;
             this.scene.remove(marker.mesh, marker.proxy);
             marker.mesh.geometry.dispose(); marker.mesh.material.dispose();
             marker.proxy.geometry.dispose(); marker.proxy.material.dispose();
@@ -364,7 +386,7 @@ class VehicleViewer {
             const buffer = await response.arrayBuffer();
             if (generation !== this.modelGeneration) return;
             loading.textContent = `Preparing ${model.name ?? "vehicle model"} materials and textures…`;
-            candidate = createProfileVehicle(this.snapshot.vehicle?.simulation);
+            candidate = createProfileVehicle(this.snapshot.vehicle?.simulation, this.snapshot.vehicle?.profile, this.snapshot.vehicle?.lengthM);
             await candidate.load(buffer);
             if (generation !== this.modelGeneration) { disposeObject(candidate.root); return; }
             this.scene.remove(this.vehicle.root); disposeObject(this.vehicle.root);
@@ -458,11 +480,16 @@ class VehicleViewer {
         if (!target) return;
         byId("selected-kind").textContent = target.kind;
         byId("selected-name").textContent = target.name;
-        byId("selected-description").textContent = target.controller?.description ??
+        byId("selected-description").textContent = target.locationInfo?.note ?? target.controller?.description ??
             (target.kind === "Network" ? "Logical network target" : target.position ? "Illustrative position on the concept vehicle" : "Available through the component list");
         byId("selected-status").textContent = target.faulted ? "Fault active" : target.controller?.state ?? "Healthy";
         byId("selected-status").classList.toggle("faulted", target.faulted);
         const rows = [["Controller", target.ecu || "Vehicle network"]];
+        if (target.locationInfo) {
+            const source = this.snapshot.vehicle?.profile?.sources?.[target.locationInfo.source];
+            rows.push(["Location accuracy", target.locationInfo.status],
+                ["Location source", `${source?.title ?? target.locationInfo.source}: ${target.locationInfo.locator}`]);
+        }
         const connection = [...this.network.records.values()].find(record => record.edge.targetId === target.id);
         if (connection) rows.push(["Connection", connection.edge.kind === "radio" ? "TPMS radio" :
             connection.edge.kind === "can" ? "CAN bus" : "Wired circuit"]);
@@ -567,11 +594,24 @@ function connectHost() {
     script.onerror = () => fail("The vehicle connection could not be established.");
     script.onload = () => new window.QWebChannel(window.qt.webChannelTransport, channel => {
         bridge = channel.objects.vehicleBridge;
+        // The profile is sent only when the vehicle changes: parse it once and attach that copy to
+        // every refreshed state. Property values arrive before their change signals, so the state
+        // that announces a new vehicle already finds the new profile here.
+        let profile = null, profileJson = "";
         const apply = () => {
-            try { viewer.setState(JSON.parse(bridge.stateJson)); }
+            try {
+                if (bridge.profileJson !== profileJson) {
+                    profileJson = bridge.profileJson;
+                    profile = profileJson ? JSON.parse(profileJson) : null;
+                }
+                const state = JSON.parse(bridge.stateJson);
+                if (state.vehicle) state.vehicle.profile = profile;
+                viewer.setState(state);
+            }
             catch (error) { fail(`The vehicle state could not be displayed: ${error.message}`); }
         };
         bridge.stateJsonChanged.connect(apply);
+        bridge.profileJsonChanged.connect(apply);
         bridge.displayActiveChanged.connect(() => viewer.setDisplayActive(bridge.displayActive));
         viewer.setDisplayActive(bridge.displayActive);
         apply(); bridge.viewerReady();
@@ -588,6 +628,7 @@ try {
         getRenderState: () => ({ frames: viewer.renderer.info.render.frame, pulses: viewer.network.pulses.count,
             vehicle: viewer.snapshot.model?.id ?? "sedan", simulation: viewer.snapshot.vehicle?.simulation ?? "automatic-car",
             modelLoaded: viewer.vehicle.loaded ?? false,
+            modelSize: new THREE.Box3().setFromObject(viewer.vehicle.shell).getSize(new THREE.Vector3()).toArray(),
             drawCalls: viewer.renderer.info.render.calls, geometries: viewer.renderer.info.memory.geometries,
             textures: viewer.renderer.info.memory.textures,
             firstPulse: Array.from(viewer.network.pulses.instanceMatrix.array.slice(0, 16)),
@@ -603,7 +644,8 @@ try {
     // never exposes this: in the app, models only arrive through ecusim-model:.
     if (location.protocol !== "qrc:")
         window.vehicleViewer.loadModelForTest = async buffer => {
-            await viewer.vehicle.load(buffer); viewer.setState(viewer.snapshot); viewer.cameraPreset("perspective"); viewer.invalidate();
+            await viewer.vehicle.load(buffer); viewer.setState(viewer.snapshot); viewer.cameraPreset("perspective");
+            byId("asset-status").textContent = "Local model loaded"; viewer.invalidate();
         };
     connectHost();
     document.body.dataset.viewerReady = "true";

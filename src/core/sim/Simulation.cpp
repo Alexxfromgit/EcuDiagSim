@@ -15,6 +15,7 @@ Simulation::Simulation(const VehicleConfig &config)
     m_sensors.fitEngineObd(m_config.has(Equipment::EngineObd));
     m_sensors.fitEsc(m_config.has(Equipment::Esc));
     m_sensors.fitKind(m_config.kind());
+    m_sensors.fitParameters(m_config.parameters());
     if (m_config.manual())
         m_driver.selector = Selector::N; // the selector mirrors the manual gear: neutral
     m_ctx = std::make_unique<SimContext>(SimContext{m_bus, m_dbc, m_vehicle, m_driver, m_sensors, m_config});

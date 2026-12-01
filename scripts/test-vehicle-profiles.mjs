@@ -75,6 +75,47 @@ try {
             if (process.env.ECUSIM_VIEWER_SCREENSHOT_DIR) await page.screenshot({ path: path.join(process.env.ECUSIM_VIEWER_SCREENSHOT_DIR, "motorcycle-diagnostic.png") });
         }
     }
+    if (process.env.ECUSIM_HONDA_PACKAGE) {
+        const folder = process.env.ECUSIM_HONDA_PACKAGE;
+        const manifest = JSON.parse(await readFile(path.join(folder, "addon.json"), "utf8"));
+        const vehicle = manifest.vehicles[0];
+        const profile = JSON.parse(await readFile(path.join(folder, vehicle.profile), "utf8"));
+        const state = { model: { id: vehicle.id, name: vehicle.name, revision: 1 }, running: false,
+            vehicle: { simulation: vehicle.simulation, profile, lengthM: profile.parameters.lengthM.value },
+            targets: [...Object.keys(profile.markers), "ect", "tcm"].map(id => ({ id, name: id.toUpperCase(),
+                ecu: id.startsWith("wss") || id === "abs" ? "ABS" : "ECM" })),
+            ecus: ["ECM", "TCM", "ABS", "BCM", "IPC", "SRS"].map(name => ({ name, state: "ok", dtcCount: 0, confirmed: 0 })),
+            sensors: [], faults: [] };
+        await page.evaluate(s => window.vehicleViewer.setState(s), state);
+        asset = await readFile(path.join(folder, vehicle.model));
+        await page.evaluate(async size => {
+            const bytes = new Uint8Array(size);
+            for (let offset = 0; offset < size; offset += 1024 * 1024) {
+                const chunk = atob(await window.readTestModelChunk(offset));
+                for (let i = 0; i < chunk.length; i++) bytes[offset + i] = chunk.charCodeAt(i);
+            }
+            await window.vehicleViewer.loadModelForTest(bytes.buffer);
+        }, asset.length);
+        assert.equal((await page.evaluate(() => window.vehicleViewer.getRenderState())).modelLoaded, true);
+        const size = (await page.evaluate(() => window.vehicleViewer.getRenderState())).modelSize;
+        assert.ok(Math.abs(size[2] - profile.parameters.lengthM.value) < .001);
+        assert.ok(size[0] > 1.5 && size[0] < 2.5 && size[1] > 1 && size[1] < 2, "Honda model must be upright at car proportions");
+        assert.match(await page.locator("#profile-status").textContent(), /Partial Honda profile/);
+        await page.locator("#exterior").click();
+        if (process.env.ECUSIM_VIEWER_SCREENSHOT_DIR) {
+            await page.screenshot({ path: path.join(process.env.ECUSIM_VIEWER_SCREENSHOT_DIR, "honda-exterior.png") });
+        }
+        await page.locator("#diagnostic").click();
+        await page.locator("#target-select").selectOption("ecm");
+        assert.match(await page.locator("#selected-description").textContent(), /PCM in the left engine-bay/);
+        assert.match(await page.locator("#selected-values").textContent(), /estimated/);
+        assert.match(await page.locator("#selected-values").textContent(), /397/);
+        assert.equal(await page.locator('[data-target="ect"]').count(), 0, "unmapped locations must not get generic markers");
+        if (process.env.ECUSIM_VIEWER_SCREENSHOT_DIR) {
+            await page.screenshot({ path: path.join(process.env.ECUSIM_VIEWER_SCREENSHOT_DIR, "honda-diagnostic.png") });
+        }
+        console.log("PASS: personal Honda GLB, profile markers, source inspector, unmapped components");
+    }
     assert.deepEqual(errors, []); assert.deepEqual(requests, []);
     console.log("PASS: profile switching, original sedan restoration, rider markers and wiring, local textured GLBs, offline rendering");
 } finally { await browser?.close(); await new Promise(resolve => server.close(resolve)); }

@@ -1,8 +1,10 @@
 #include "AppController.h"
 
 #include "sim/ScenarioRunner.h"
+#include "vehicle/VehicleProfile.h"
 
 #include <QDateTime>
+#include <QEventLoop>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -104,6 +106,9 @@ AppController::AppController(QObject *parent)
             {QStringLiteral("equipment"), equipmentNames(o.value(QLatin1String("equipment")).toArray())},
             {QStringLiteral("steps"), o.value(QLatin1String("steps")).toArray().size()}});
     }
+    checkBuiltinLessons();
+
+    connect(this, &AppController::equipmentChanged, this, [this] { m_faultTargetsValid = false; });
 
     m_timer.setInterval(kTimerMs);
     m_timer.setTimerType(Qt::PreciseTimer);
@@ -113,11 +118,100 @@ AppController::AppController(QObject *parent)
     m_updates->checkOnStartup();
 }
 
-AppController::~AppController() = default;
+AppController::~AppController()
+{
+    // The check runs on copies; stop it at the next lesson rather than finishing it for nobody.
+    if (m_lessonCheckCancel)
+        m_lessonCheckCancel->store(true);
+}
+
+bool AppController::isBuiltinLesson(const QString &path) const
+{
+    return std::any_of(m_builtinLessons.cbegin(), m_builtinLessons.cend(),
+        [&path](const QVariant &v) { return v.toMap().value(QStringLiteral("path")).toString() == path; });
+}
+
+void AppController::checkBuiltinLessons()
+{
+    if (m_lessonCheckCancel)
+        m_lessonCheckCancel->store(true);
+    m_lessonCheckCancel.reset();
+    m_profileLessons.clear();
+    // The built-in lessons are written and tested for the generic vehicles. A profile that only
+    // places markers keeps their physics; one that changes parameters gets the lessons that still
+    // pass on it, run exactly as runScenario() would: this configuration plus the lesson's equipment.
+    const auto profile = m_userConfig.profile();
+    m_lessonFilter = profile && !(profile->parameters == VehicleParameters::of(m_userConfig.kind()));
+    m_lessonCheckPending = m_lessonFilter;
+    if (m_lessonFilter) {
+        const QString kind = VehicleConfig::kindId(m_userConfig.kind());
+        const QStringList available = availableEquipment();
+        QList<std::pair<QString, QByteArray>> lessons;
+        for (const QVariant &v : std::as_const(m_builtinLessons)) {
+            const QString path = v.toMap().value(QStringLiteral("path")).toString();
+            if (!v.toMap().value(QStringLiteral("simulations")).toStringList().contains(kind))
+                continue;
+            QFile file(path);
+            if (!file.open(QIODevice::ReadOnly))
+                continue;
+            const QByteArray json = file.readAll();
+            const QJsonArray needed = QJsonDocument::fromJson(json).object().value(QLatin1String("equipment")).toArray();
+            if (std::all_of(needed.cbegin(), needed.cend(), [&](const QJsonValue &e) { return available.contains(e.toString()); }))
+                lessons.append({path, json});
+        }
+        auto cancel = std::make_shared<std::atomic_bool>(false);
+        m_lessonCheckCancel = cancel;
+        ScenarioRunner::passingLessons(m_userConfig, std::move(lessons), cancel)
+            .then(this, [this, cancel](const QStringList &passed) {
+                if (cancel != m_lessonCheckCancel)
+                    return; // superseded by a later vehicle or equipment choice
+                m_profileLessons = QSet<QString>(passed.cbegin(), passed.cend());
+                m_lessonCheckPending = false;
+                emit scenariosChanged();
+            });
+    }
+    emit scenariosChanged();
+}
+
+bool AppController::runStartupScenario(const QString &value, int timeoutMs)
+{
+    bool isNumber = false;
+    const int number = value.toInt(&isNumber);
+    if (isNumber) {
+        // A number picks from the list as the Lessons tab shows it, which for a profiled vehicle
+        // is final only once the built-in lessons have been checked.
+        if (!waitForLessonCheck(timeoutMs)) {
+            setMessage(QStringLiteral("The lessons for this vehicle are still being checked; choose one in the Lessons tab."));
+            return false;
+        }
+        const QVariantList list = scenarios();
+        if (number < 1 || number > list.size()) {
+            setMessage(QStringLiteral("No lesson number %1: %2 lessons are available for %3.")
+                           .arg(number).arg(list.size()).arg(vehicleName()));
+            return false;
+        }
+        runScenario(list.at(number - 1).toMap().value(QStringLiteral("path")).toString());
+    } else {
+        runScenario(value);
+    }
+    return m_sim->scenario().state() == ScenarioRunner::State::Running;
+}
+
+bool AppController::waitForLessonCheck(int timeoutMs)
+{
+    QElapsedTimer timer;
+    timer.start();
+    while (m_lessonCheckPending && timer.elapsed() < timeoutMs)
+        QCoreApplication::processEvents(QEventLoop::AllEvents, 50);
+    return !m_lessonCheckPending;
+}
 
 void AppController::createSimulation(const VehicleConfig &config)
 {
     m_vehicleFrameCounts.clear();
+    m_faultTargetsValid = false;
+    m_vehicleProfileValid = false;
+    m_vehicleProfileJsonValid = false;
     m_sim = std::make_unique<Simulation>(config);
     m_trace->setDatabase(&m_sim->dbc());
     m_sim->bus().addListener([this](const BusFrame &frame) {
@@ -248,9 +342,12 @@ void AppController::setEquipment(const QStringList &ids)
             accepted.append(id);
     VehicleConfig config = VehicleConfig::fromIds(accepted);
     config.setKind(m_userConfig.kind());
+    config.setProfile(m_userConfig.profile());
     QSettings().setValue(equipmentSettingsKey(), config.ids());
     const bool choiceChanged = config != m_userConfig;
     m_userConfig = config;
+    if (choiceChanged)
+        checkBuiltinLessons(); // the lessons run with this equipment
     if (!choiceChanged && m_sim->config() == config)
         return;
     rebuild(config);
@@ -527,6 +624,29 @@ QVariantMap AppController::cluster() const
         {QStringLiteral("redline"), m_sim->vehicle().redlineRpm()}};
 }
 
+QVariantMap AppController::vehicleProfile() const
+{
+    if (!m_vehicleProfileValid) {
+        const auto profile = m_sim->config().profile();
+        m_vehicleProfile = profile ? profile->document.toVariantMap() : QVariantMap();
+        m_vehicleProfileValid = true;
+    }
+    return m_vehicleProfile;
+}
+
+QString AppController::vehicleProfileJson() const
+{
+    if (!m_vehicleProfileJsonValid) {
+        const auto profile = m_sim->config().profile();
+        m_vehicleProfileJson = profile ? QString::fromUtf8(QJsonDocument(profile->document).toJson(QJsonDocument::Compact))
+                                       : QString();
+        m_vehicleProfileJsonValid = true;
+    }
+    return m_vehicleProfileJson;
+}
+
+// Emitted on every frame and read by several views: keep it small. The profile has its own
+// property (vehicleProfile).
 QVariantMap AppController::vehicle() const
 {
     const VehicleModel &v = m_sim->vehicle();
@@ -545,6 +665,8 @@ QVariantMap AppController::vehicle() const
         {QStringLiteral("bulb_low_left"), v.bulbLowLeftOpen ? QStringLiteral("open") : QStringLiteral("ok")}};
     return {{QStringLiteral("id"), m_vehicleId}, {QStringLiteral("simulation"), simulation()},
         {QStringLiteral("name"), vehicleName()},
+        {QStringLiteral("lengthM"), v.params().lengthM},
+        {QStringLiteral("gearCount"), v.params().gearCount},
         {QStringLiteral("manual"), manualTransmission()}, {QStringLiteral("motorcycle"), motorcycle()},
         {QStringLiteral("manualGear"), manualGear()}, {QStringLiteral("clutch"), clutch()},
         {QStringLiteral("sideStand"), sideStand()}, {QStringLiteral("engineStop"), engineStop()},
@@ -664,6 +786,8 @@ QVariantList AppController::sensors() const
 
 QVariantList AppController::faultTargets() const
 {
+    if (m_faultTargetsValid)
+        return m_faultTargets;
     static const char *kKinds[] = {"Sensors", "Components", "Control units", "Network"};
     QVariantList list;
     for (const FaultTarget &t : m_sim->faultTargets()) {
@@ -679,6 +803,8 @@ QVariantList AppController::faultTargets() const
             {QStringLiteral("label"), t.label},
             {QStringLiteral("types"), types}});
     }
+    m_faultTargets = list;
+    m_faultTargetsValid = true;
     return list;
 }
 
@@ -820,6 +946,14 @@ void AppController::runScenario(const QString &path)
         }
         json = file.readAll();
     }
+    // A built-in lesson for the generic vehicles runs on a profile only once it is known to pass.
+    if (m_lessonFilter && isBuiltinLesson(path) && !m_profileLessons.contains(path)) {
+        setMessage(m_lessonCheckPending
+                ? QStringLiteral("Still checking which built-in lessons suit this vehicle. Try again in a moment.")
+                : QStringLiteral("This built-in lesson was written for the generic vehicle; its checks do not hold for ")
+                    + vehicleName() + QStringLiteral("."));
+        return;
+    }
     // A lesson always starts from a known state, with the equipment it needs fitted.
     const QJsonObject lesson = QJsonDocument::fromJson(json).object();
     // One rule for built-in, packaged and opened lesson files: the lesson lists the simulation.
@@ -938,6 +1072,7 @@ VehicleConfig AppController::configurationFor(const QString &id) const
         equipment.removeIf([&](const auto &item) { return !vehicle->equipmentOptions.contains(item); });
     auto config = VehicleConfig::fromIds(equipment);
     config.setKind(vehicle ? vehicle->simulation : VehicleKind::AutomaticCar);
+    if (vehicle) config.setProfile(vehicle->profile);
     return config;
 }
 
@@ -1040,10 +1175,12 @@ void AppController::selectVehicle(const QString &id, const QString &message)
     const auto *vehicle = m_addons.vehicle(id);
     m_vehicleRevision = vehicle ? vehicle->revision : QString();
     m_userConfig = configurationFor(id);
+    checkBuiltinLessons();
     ++m_modelRevision;
     setRunning(false);
     rebuild(m_userConfig);
     emit vehicleChanged();
+    emit scenariosChanged(); // now for the new simulation
     emit equipmentChanged();
     if (!message.isEmpty())
         setMessage(message);
@@ -1055,7 +1192,8 @@ QVariantList AppController::scenarios() const
     QVariantList list;
     const QString kind = simulation();
     for (const auto &v : m_builtinLessons)
-        if (v.toMap().value(QStringLiteral("simulations")).toStringList().contains(kind))
+        if (v.toMap().value(QStringLiteral("simulations")).toStringList().contains(kind)
+            && (!m_lessonFilter || m_profileLessons.contains(v.toMap().value(QStringLiteral("path")).toString())))
             list.append(v);
     if (const auto *vehicle = m_addons.vehicle(m_vehicleId)) {
         for (const AddonLesson &lesson : vehicle->lessons) {
@@ -1095,7 +1233,7 @@ void AppController::setManualGear(int gear)
 {
     if (!manualTransmission())
         return;
-    gear = std::clamp(gear, reverseGear() ? -1 : 0, 6);
+    gear = std::clamp(gear, reverseGear() ? -1 : 0, m_sim->vehicle().params().gearCount);
     auto &d = m_sim->driver();
     if (gear == d.manualGear)
         return;
@@ -1118,7 +1256,7 @@ void AppController::setManualGear(int gear)
 
 bool AppController::gearReachable(int from, int to) const
 {
-    return manualTransmission() && to >= (reverseGear() ? -1 : 0) && to <= 6
+    return manualTransmission() && to >= (reverseGear() ? -1 : 0) && to <= m_sim->vehicle().params().gearCount
         && shiftReachable(m_sim->vehicle().params(), from, to);
 }
 

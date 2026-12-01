@@ -50,6 +50,9 @@ vehicle starts a fresh, paused simulation. Add-on assets are distributed separat
 own licenses and are not part of public builds or releases. See
 [add-on installation and publishing](docs/addons.md) and
 [manual cars and motorcycles](docs/lessons/manual-and-motorcycle.md). Imported models are static.
+Schema-2 add-ons can supply physical parameters and sourced diagnostic marker locations; the
+[Honda CU2 implementation record](docs/vehicles/honda-accord-cu2.md) describes the initial personal
+package and its accuracy limits. Its model and source manuals are supplied locally.
 
 ## The diagnostic workspace
 

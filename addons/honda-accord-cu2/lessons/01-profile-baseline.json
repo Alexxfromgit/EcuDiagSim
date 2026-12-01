@@ -1,0 +1,109 @@
+{
+  "name": "Accord CU2: fuel capacity and starting baseline",
+  "description": "Check the documented 65-litre capacity, starting interlock and out-of-fuel behavior using the initial Honda profile. Engine diagnostics remain generic.",
+  "simulations": [
+    "automatic-car"
+  ],
+  "level": "Beginner",
+  "topics": [
+    "Honda CU2",
+    "Fuel",
+    "Starting"
+  ],
+  "steps": [
+    {
+      "action": "ignition",
+      "value": "off"
+    },
+    {
+      "action": "fuel",
+      "value": 65
+    },
+    {
+      "action": "ignition",
+      "value": "on"
+    },
+    {
+      "action": "wait",
+      "ms": 4000
+    },
+    {
+      "action": "expect",
+      "signal": "FuelLevelExtended",
+      "op": "==",
+      "value": 65
+    },
+    {
+      "action": "expect",
+      "lamp": "lowFuel",
+      "value": false
+    },
+    {
+      "action": "selector",
+      "value": "D"
+    },
+    {
+      "action": "startEngine"
+    },
+    {
+      "action": "wait",
+      "ms": 3500
+    },
+    {
+      "action": "expect",
+      "signal": "EngineRunning",
+      "op": "==",
+      "value": 0,
+      "note": "Starting is inhibited with Drive selected."
+    },
+    {
+      "action": "selector",
+      "value": "P"
+    },
+    {
+      "action": "ignition",
+      "value": "off"
+    },
+    {
+      "action": "fuel",
+      "value": 0
+    },
+    {
+      "action": "ignition",
+      "value": "on"
+    },
+    {
+      "action": "startEngine"
+    },
+    {
+      "action": "wait",
+      "ms": 3500
+    },
+    {
+      "action": "expect",
+      "signal": "EngineRunning",
+      "op": "==",
+      "value": 0,
+      "note": "An empty tank prevents the engine from firing."
+    },
+    {
+      "action": "fuel",
+      "value": 20
+    },
+    {
+      "action": "startEngine"
+    },
+    {
+      "action": "waitFor",
+      "signal": "EngineRunning",
+      "op": "==",
+      "value": 1,
+      "timeout": 5000,
+      "note": "Adding fuel allows a normal start in Park."
+    },
+    {
+      "action": "ignition",
+      "value": "off"
+    }
+  ]
+}

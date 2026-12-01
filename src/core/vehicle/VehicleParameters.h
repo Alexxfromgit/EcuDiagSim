@@ -2,7 +2,9 @@
 
 #include "vehicle/VehicleConfig.h"
 
+#include <algorithm>
 #include <array>
+#include <numbers>
 
 namespace ecusim {
 
@@ -53,8 +55,81 @@ struct VehicleParameters
     double startFuelL;
     double lowFuelL;               ///< cluster low fuel warning threshold
 
+    int gearCount = 6;             ///< number of usable forward ratios
+    double lengthM = 4.6;          ///< exterior length for model normalization
+
     static const VehicleParameters &of(VehicleKind kind);
+    bool operator==(const VehicleParameters &) const = default;
 };
+
+/// How far the rev limiter lets the engine overshoot the redline before it cuts the throttle.
+inline constexpr double kRevLimiterOvershootRpm = 200.0;
+
+/// Air mass flow of the four-stroke engine: one displacement every two revolutions, air at
+/// 1.2 g/l, 85 % filling; the throttle plate sets the manifold pressure (the closed plate still
+/// lets idle air through). The plant, the ECM's speed-density model and the MAF fitting share it.
+constexpr double engineAirGps(const VehicleParameters &p, double rpm, double throttle01)
+{
+    const double throttle = throttle01 < 0.0 ? 0.0 : throttle01 > 1.0 ? 1.0 : throttle01;
+    return rpm / 120.0 * p.displacementL * 1.2 * 0.85 * (0.16 + 0.84 * throttle);
+}
+
+/// The most air the engine can draw: wide open at the rev limiter.
+constexpr double maxEngineAirGps(const VehicleParameters &p)
+{
+    return engineAirGps(p, p.redlineRpm + kRevLimiterOvershootRpm, 1.0);
+}
+
+/// Full-load torque at an engine speed: a parabola around the peak (VehicleModel::maxTorque).
+constexpr double engineTorqueNm(const VehicleParameters &p, double rpm)
+{
+    const double x = (rpm - p.peakTorqueRpm) / p.torqueSpanRpm;
+    return std::max(0.0, p.peakTorqueNm * (1.0 - x * x));
+}
+
+/// Fuel consumption of the running engine: friction and pumping losses grow with engine speed,
+/// the useful work costs about 0.3 l/kWh. The plant and the profile limits share it.
+constexpr double engineFuelRateLph(const VehicleParameters &p, double rpm, double torqueNm)
+{
+    const double powerKw = std::max(0.0, torqueNm) * rpm * 2.0 * std::numbers::pi / 60.0 / 1000.0;
+    return 0.25 * rpm / p.idleRpm + 0.30 * powerKw;
+}
+
+/// The most fuel the engine can burn: full load at every speed up to the rev limiter (above the
+/// redline the limiter closes the throttle), with the idle controller's torque at low speed.
+constexpr double maxEngineFuelRateLph(const VehicleParameters &p)
+{
+    double most = 0.0;
+    for (double rpm = 0.0; rpm <= p.redlineRpm + kRevLimiterOvershootRpm; rpm += 1.0) {
+        double torque = rpm > p.redlineRpm ? 0.0 : engineTorqueNm(p, rpm);
+        if (rpm < p.idleHoldRpm)
+            torque = std::max(torque, p.idleHoldTorqueNm);
+        most = std::max(most, engineFuelRateLph(p, rpm, torque));
+    }
+    return most;
+}
+
+/// Road speed in the tallest gear at the rev limiter: the most the vehicle can reach under power,
+/// forwards or backwards. That is the top forward gear, or the reverse gear if it is taller.
+constexpr double maxGearedSpeedKph(const VehicleParameters &p)
+{
+    double tallest = p.ratios[static_cast<size_t>(p.gearCount)];
+    if (p.reverseRatio > 0.0)
+        tallest = std::min(tallest, p.reverseRatio);
+    return (p.redlineRpm + kRevLimiterOvershootRpm) / 60.0 / (tallest * p.finalDrive) * 2.0 * std::numbers::pi * p.wheelRadiusM * 3.6;
+}
+
+/// Limits a profile must keep so healthy readings fit their sensors and CAN signals (with margin):
+/// the wheel speed sensors measure up to 400 km/h (WheelSpeed_* carry 409.5), and CAN FuelRate
+/// carries 655.35 l/h. scripts/vehicle_profile.py applies the same limits.
+inline constexpr double kMaxProfileSpeedKph = 380.0;
+inline constexpr double kMaxProfileFuelLph = 640.0;
+
+/// The MAF range is fitted this far above the engine's maximum air flow. A profile may demand at
+/// most kMaxProfileAirGps, so the fitted range stays within the 655.35 g/s that OBD PID 0x10 and
+/// CAN AirMassFlow can carry. scripts/vehicle_profile.py applies the same limit.
+inline constexpr double kMafHeadroom = 1.25;
+inline constexpr double kMaxProfileAirGps = 500.0;
 
 /// The original sedan: 1.5 t, 2.0 l, six-speed automatic. Every existing test and lesson is
 /// tuned to these values; a manual car shares them and only swaps the gearbox control.
@@ -82,7 +157,7 @@ inline constexpr VehicleParameters kMotorcycleParameters{
     .displacementL = 0.649, .idleRpm = 1300.0, .idleHoldRpm = 1600.0, .idleHoldTorqueNm = 8.0,
     .engineBrakeNm = 7.0, .fuelCutRpm = 1900.0, .redlineRpm = 12000.0, .crankRpm = 300.0, .peakTorqueNm = 64.0,
     .peakTorqueRpm = 8500.0, .torqueSpanRpm = 11000.0, .ckpMaxRpm = 15000.0,
-    .tankL = 15.0, .startFuelL = 12.0, .lowFuelL = 3.0};
+    .tankL = 15.0, .startFuelL = 12.0, .lowFuelL = 3.0, .gearCount = 6, .lengthM = 2.1};
 
 /// A shift the gearbox can make in one go. The selection range itself (reverse fitted, 0..6) is
 /// checked by the caller. A sequential gearbox moves one position per lever stroke in the order

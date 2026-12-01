@@ -1,4 +1,5 @@
 #include "vehicle/VehicleConfig.h"
+#include "vehicle/VehicleProfile.h"
 
 namespace ecusim {
 
@@ -7,8 +8,19 @@ bool VehicleConfig::supports(VehicleKind kind, Equipment item)
     return kind != VehicleKind::Motorcycle || item == Equipment::EngineObd;
 }
 
+const VehicleParameters &VehicleConfig::parameters() const
+{
+    return m_profile ? m_profile->parameters : VehicleParameters::of(m_kind);
+}
+
+void VehicleConfig::setProfile(std::shared_ptr<const VehicleProfile> profile)
+{
+    m_profile = profile && profile->simulation == m_kind ? std::move(profile) : nullptr;
+}
+
 void VehicleConfig::setKind(VehicleKind kind)
 {
+    if (kind != m_kind) m_profile.reset();
     m_kind = kind;
     for (const EquipmentInfo &e : catalog())
         if (!supports(e.item))
@@ -76,7 +88,7 @@ VehicleConfig VehicleConfig::fromJson(const QJsonArray &ids)
 
 VehicleConfig VehicleConfig::united(const VehicleConfig &other) const
 {
-    VehicleConfig config;
+    VehicleConfig config = *this;
     config.m_bits = m_bits | other.m_bits;
     config.setKind(m_kind);
     return config;

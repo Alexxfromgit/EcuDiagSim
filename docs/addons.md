@@ -41,10 +41,12 @@ Velopack installation folder (`%LOCALAPPDATA%\EcuDiagSim`), which the main insta
 `ECUSIM_ADDONS_DIR` selects another absolute folder for development and testing; installers and
 the app must use the same value.
 
-## Package format, schema 1
+## Package formats, schemas 1 and 2
 
 One folder per package, named exactly as its ID, holds `addon.json` and data files. The manifest
-is described by [addon.schema.json](addon.schema.json), which editors can use for completion:
+is described by [addon.schema.json](addon.schema.json), which editors can use for completion.
+Schema 1 keeps the original generic simulation behavior. Schema 2 additionally allows a vehicle
+to reference a `profile` JSON file with physical parameters, evidence and marker locations:
 
 ```json
 {
@@ -83,7 +85,10 @@ is described by [addon.schema.json](addon.schema.json), which editors can use fo
   The viewer normalises its size, ground position and heading; diagnostic markers use the
   simulation's illustrative layout.
 - **Lessons:** each vehicle gets the application's built-in lessons for its simulation (see
-  [manual cars and motorcycles](lessons/manual-and-motorcycle.md)). Packaged lessons use the
+  [manual cars and motorcycles](lessons/manual-and-motorcycle.md)). Those lessons are written for
+  the generic vehicles: when a [vehicle profile](#vehicle-profiles-schema-2) changes the physics, the
+  application first runs each of them on the profile in the background and offers only those that
+  pass with the selected equipment. Packaged lessons use the
   [scenario format](scenarios.md), must list the vehicle's simulation in `"simulations"`, need a
   name and steps, and may require only equipment the vehicle offers.
 - **Files:** only `.glb`, `.json`, `.txt` and `.md`, with portable names. The packaging tool adds
@@ -130,3 +135,45 @@ is likewise a separate release step. No signing credential is part of this repos
 Asset licenses continue to apply to every copy of a package, including copies shared with
 collaborators through a private repository: repository access does not grant any rights the
 asset license does not.
+
+
+## Vehicle profiles (schema 2)
+
+A schema-2 manifest can add `"profile": "profile.json"` to a vehicle. The profile must be a declared,
+hashed JSON file. Older schema-1-only applications reject the package. Existing schema-1 packages
+remain supported; using a profile with schema 1 is an error. The profile's `simulation` must match
+its vehicle. See [vehicle-profile.schema.json](vehicle-profile.schema.json) for editor validation
+and [the Honda implementation record](vehicles/honda-accord-cu2.md) for the first package.
+
+Profiles have `profileVersion: 1`, `simulation`, a user-facing `summary`, `sources`, `parameters`
+and `markers`. Each parameter or marker has a `value`, `status` (`documented`, `derived`,
+`estimated`), `source` referencing a source ID, `locator` and `note`. Every source has a `title`
+and `reference`. These are text references; loading a profile never fetches a URL or local file.
+
+The numeric bounds in `resources/vehicle-profiles/parameter-rules.json` are shared by the C++
+loader and Python builder. `ratios` is an array of 1-6 strictly decreasing positive forward
+ratios; it determines the gear count, with no zero placeholder. Unspecified parameters retain
+training defaults. The bounds keep every value within what the simulation can report: the
+redline plus the 200 rpm limiter overshoot fits CAN `EngineRPM` and OBD PID 0C, peak torque fits
+CAN `EngineTorque`, and the wheel radius gives a rolling circumference within the ABS coding range
+(1600-2400 mm), which becomes the ABS factory coding. Cross-field checks reject invalid fuel
+capacities and engine speed limits: the crank sensor range must cover the limiter overshoot, idle
+must stay below the inherited idle-hold speed (and so below the overrun fuel cut-off), and
+displacement and redline may demand at most 500 g/s of air, for which the MAF range is fitted with
+25 % headroom. The tallest gear at the rev limiter, the top forward gear or a taller reverse
+gear, may reach at most 380 km/h (the wheel speed sensors measure up to 400 km/h), and full load at any engine speed may burn at most 640 l/h (CAN `FuelRate`
+carries 655.35 l/h). Text limits count Unicode characters, and IDs must match the whole pattern.
+The current plant still uses a torque parabola and generic control logic; numeric overrides do
+not establish OEM calibration or diagnostic compatibility.
+
+`markers` maps simulation target IDs to evidence records whose values are `[x, y, z]` in metres:
++Y up, front at -Z, vehicle left at -X, body centred horizontally and tyres on the ground. The
+GLB is scaled to `lengthM`. An optional `modelRotationDeg` evidence record supplies Euler XYZ
+rotation in degrees before scaling, for assets whose authored up axis or heading needs correction. Profile vehicles have no invented marker fallback: unmapped targets
+stay available in the component list. The inspector shows mapped location notes and evidence.
+The existing harness remains schematic. Do not label estimated coordinates as measured mounting
+positions merely because a manual identifies the assembly location.
+
+The personal Honda template contains no model. `scripts/prepare-honda-addon.py --model <local.glb>`
+assembles a verified package under `build/honda-addons`, leaving the asset outside Git. The generic
+packager also supports schema-2 packages for the existing platform installers.
