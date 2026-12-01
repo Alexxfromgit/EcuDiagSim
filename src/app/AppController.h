@@ -8,6 +8,7 @@
 
 #include <QElapsedTimer>
 #include <QHash>
+#include <QSet>
 #include <QObject>
 #include <QTimer>
 #include <QUrl>
@@ -15,6 +16,7 @@
 #include <QVariantMap>
 #include <QtQml/qqmlregistration.h>
 
+#include <atomic>
 #include <memory>
 #include <optional>
 
@@ -98,6 +100,9 @@ class AppController : public QObject
     Q_PROPERTY(QVariantMap vehicle READ vehicle NOTIFY frameUpdated)
     /// The vehicle's profile document; large, so kept out of the per-frame vehicle map.
     Q_PROPERTY(QVariantMap vehicleProfile READ vehicleProfile NOTIFY vehicleChanged)
+    /// The same document as compact JSON for the 3D view, which receives it only when the vehicle
+    /// changes (empty without a profile).
+    Q_PROPERTY(QString vehicleProfileJson READ vehicleProfileJson NOTIFY vehicleChanged)
     Q_PROPERTY(QVariantList ecus READ ecus NOTIFY slowUpdated)
     Q_PROPERTY(QVariantList sensors READ sensors NOTIFY slowUpdated)
     /// Ids of the fitted sensors; changes only with the equipment, so views can use it as a stable model.
@@ -108,7 +113,11 @@ class AppController : public QObject
     Q_PROPERTY(QVariantList activeFaults READ activeFaults NOTIFY faultsChanged)
 
     // --- scenarios and replay ---
-    Q_PROPERTY(QVariantList scenarios READ scenarios NOTIFY vehicleChanged)
+    /// Built-in lessons for this simulation, then the add-on vehicle's own. For a profile that
+    /// changes the physics, only the built-in lessons that pass on it (checked in the background).
+    Q_PROPERTY(QVariantList scenarios READ scenarios NOTIFY scenariosChanged)
+    /// True while the built-in lessons are being checked against the vehicle's profile.
+    Q_PROPERTY(bool lessonCheckPending READ lessonCheckPending NOTIFY scenariosChanged)
     Q_PROPERTY(QVariantList scenarioLog READ scenarioLog NOTIFY scenarioChanged)
     Q_PROPERTY(QString scenarioState READ scenarioState NOTIFY scenarioChanged)
     Q_PROPERTY(QString scenarioName READ scenarioName NOTIFY scenarioChanged)
@@ -249,6 +258,7 @@ public:
     QVariantMap cluster() const;
     QVariantMap vehicle() const;
     QVariantMap vehicleProfile() const;
+    QString vehicleProfileJson() const;
     QVariantList ecus() const;
     QVariantList sensors() const;
     QStringList sensorIds() const;
@@ -256,6 +266,9 @@ public:
     QVariantList activeFaults() const;
 
     QVariantList scenarios() const;
+    bool lessonCheckPending() const { return m_lessonCheckPending; }
+    /// Waits for the background lesson check (tests). False on timeout.
+    bool waitForLessonCheck(int timeoutMs = 300000);
     QVariantList scenarioLog() const { return m_scenarioLog; }
     QString scenarioState() const;
     QString scenarioName() const;
@@ -305,10 +318,13 @@ signals:
     void inputsChanged();
     void faultsChanged();
     void scenarioChanged();
+    void scenariosChanged();
     void messageChanged();
 
 private:
     void addonsUpdated();
+    void checkBuiltinLessons();
+    bool isBuiltinLesson(const QString &path) const;
     ecusim::VehicleConfig configurationFor(const QString &id) const;
     QStringList availableEquipment() const;
     void createSimulation(const ecusim::VehicleConfig &config);
@@ -327,11 +343,19 @@ private:
     QString m_pendingVehicleId; ///< requested before the first add-on scan finished
     int m_modelRevision = 0;
     QVariantList m_builtinLessons;
+    // Built-in lessons are written for the generic vehicles. With a profile that changes their
+    // parameters, only those that pass on m_userConfig are offered.
+    bool m_lessonFilter = false;
+    bool m_lessonCheckPending = false;
+    QSet<QString> m_profileLessons;
+    std::shared_ptr<std::atomic_bool> m_lessonCheckCancel; ///< of the check in progress
     // faultTargets() is read from QML far more often than it changes (equipmentChanged): built once.
     mutable QVariantList m_faultTargets;
     mutable bool m_faultTargetsValid = false;
     mutable QVariantMap m_vehicleProfile;
     mutable bool m_vehicleProfileValid = false;
+    mutable QString m_vehicleProfileJson;
+    mutable bool m_vehicleProfileJsonValid = false;
     QHash<QString, quint64> m_vehicleFrameCounts;
     TraceModel *m_trace;
     ScannerViewModel *m_scanner;
