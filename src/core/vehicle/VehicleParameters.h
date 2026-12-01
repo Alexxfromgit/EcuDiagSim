@@ -30,6 +30,7 @@ struct VehicleParameters
     // --- drivetrain ---
     std::array<double, 7> ratios;  ///< index 1..6 forward gears; index 0 unused
     double reverseRatio;           ///< 0: no reverse gear
+    bool sequentialGearbox;        ///< one gear per lever stroke in the order 1-N-2-3-4-5-6
     double finalDrive;             ///< everything between gearbox output and wheel
     double drivelineEff;
 
@@ -39,6 +40,7 @@ struct VehicleParameters
     double idleHoldRpm;            ///< below this the idle controller adds torque
     double idleHoldTorqueNm;
     double engineBrakeNm;          ///< drag torque with a closed throttle above idleHoldRpm
+    double fuelCutRpm;             ///< overrun fuel cut-off above this speed (closed throttle, in gear)
     double redlineRpm;
     double crankRpm;
     double peakTorqueNm;
@@ -64,10 +66,10 @@ inline constexpr VehicleParameters kCarParameters{
     .wheelbaseM = 2.7, .trackM = 1.55, .steeringRatio = 15.0, .steeringLockDeg = 540.0,
     .wheelFitted = {true, true, true, true}, .brakeShare = {0.3, 0.3, 0.2, 0.2},
     .separateRearBrake = false, .parkBrake = true, .placardBar = 2.4,
-    .ratios = {0.0, 4.17, 2.34, 1.52, 1.14, 0.87, 0.69}, .reverseRatio = 3.40, .finalDrive = 3.2,
+    .ratios = {0.0, 4.17, 2.34, 1.52, 1.14, 0.87, 0.69}, .reverseRatio = 3.40, .sequentialGearbox = false, .finalDrive = 3.2,
     .drivelineEff = 0.9,
     .displacementL = 2.0, .idleRpm = 800.0, .idleHoldRpm = 1100.0, .idleHoldTorqueNm = 30.0,
-    .engineBrakeNm = 25.0, .redlineRpm = 6200.0, .crankRpm = 250.0, .peakTorqueNm = 260.0,
+    .engineBrakeNm = 25.0, .fuelCutRpm = 1300.0, .redlineRpm = 6200.0, .crankRpm = 250.0, .peakTorqueNm = 260.0,
     .peakTorqueRpm = 3800.0, .torqueSpanRpm = 5200.0, .ckpMaxRpm = 8000.0,
     .tankL = 55.0, .startFuelL = 40.0, .lowFuelL = 7.0};
 
@@ -78,12 +80,24 @@ inline constexpr VehicleParameters kMotorcycleParameters{
     .wheelbaseM = 1.45, .trackM = 0.0, .steeringRatio = 1.0, .steeringLockDeg = 35.0,
     .wheelFitted = {true, false, true, false}, .brakeShare = {0.65, 0.0, 0.35, 0.0},
     .separateRearBrake = true, .parkBrake = false, .placardBar = 2.5,
-    .ratios = {0.0, 2.73, 1.94, 1.55, 1.30, 1.13, 0.96}, .reverseRatio = 0.0, .finalDrive = 4.7,
+    .ratios = {0.0, 2.73, 1.94, 1.55, 1.30, 1.13, 0.96}, .reverseRatio = 0.0, .sequentialGearbox = true, .finalDrive = 4.7,
     .drivelineEff = 0.92,
     .displacementL = 0.649, .idleRpm = 1300.0, .idleHoldRpm = 1600.0, .idleHoldTorqueNm = 8.0,
-    .engineBrakeNm = 7.0, .redlineRpm = 12000.0, .crankRpm = 300.0, .peakTorqueNm = 64.0,
+    .engineBrakeNm = 7.0, .fuelCutRpm = 1900.0, .redlineRpm = 12000.0, .crankRpm = 300.0, .peakTorqueNm = 64.0,
     .peakTorqueRpm = 8500.0, .torqueSpanRpm = 11000.0, .ckpMaxRpm = 15000.0,
     .tankL = 15.0, .startFuelL = 12.0, .lowFuelL = 3.0, .gearCount = 6, .lengthM = 2.1};
+
+/// A shift the gearbox can make in one go. The selection range itself (reverse fitted, 0..6) is
+/// checked by the caller. A sequential gearbox moves one position per lever stroke in the order
+/// 1-N-2-3-4-5-6: neutral sits between first and second, so 1->2 and 2->1 are single strokes too.
+constexpr bool shiftReachable(const VehicleParameters &p, int from, int to)
+{
+    if (!p.sequentialGearbox || from == to)
+        return true;
+    const auto position = [](int gear) { return gear == 1 ? 0 : gear == 0 ? 1 : gear; };
+    const int step = position(to) - position(from);
+    return step == 1 || step == -1 || (from >= 1 && from <= 2 && to >= 1 && to <= 2);
+}
 
 inline const VehicleParameters &VehicleParameters::of(VehicleKind kind)
 {

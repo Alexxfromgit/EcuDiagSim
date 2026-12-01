@@ -1,6 +1,6 @@
 import * as THREE from "./vendor/three.module.min.js";
 import { GLTFLoader } from "./vendor/GLTFLoader.js";
-import { isMotorcycle, locationsFor } from "./vehicle-state.js";
+import { isMotorcycle, locationsFor, modelCredit } from "./vehicle-state.js";
 
 // An add-on vehicle: a procedural placeholder of its simulation's class until its GLB is loaded.
 // These assemblies annotate the training simulation; they are not OEM CAD or service locations.
@@ -34,7 +34,7 @@ export function createProfileVehicle(simulation, profile = null, lengthM = null)
         ? Object.fromEntries(Object.entries(profile.markers ?? {}).map(([id, record]) => [id, record.value]))
         : locationsFor(simulation);
     const parts = new Map();
-    for (const id of ["ecm", "abs", "bcm", "ipc", "ckp", "ect", "tps", "eop", "fls", "side_stand", "clutch_switch", "engine_stop", "tilt"]) {
+    for (const id of ["ecm", "abs", "bcm", "ipc", "ckp", "ect", "tps", "eop", "fls", "gear_position", "side_stand", "clutch_switch", "engine_stop", "tilt"]) {
         if (!positions[id]) continue;
         const controller = ["ecm", "abs", "bcm", "ipc"].includes(id);
         parts.set(id, box(controller ? [.12, .07, .13] : [.045, .045, .045], positions[id], controller ? 0x485a70 : 0x53bfb2, components));
@@ -82,11 +82,7 @@ export function createProfileVehicle(simulation, profile = null, lengthM = null)
             return url;
         });
         const gltf = await new GLTFLoader(manager).parseAsync(buffer, "");
-        const extras = json.asset?.extras;
-        const author = extras?.author?.split(" (")[0];
-        const license = extras?.license?.split(" (")[0]?.replaceAll("-", " ");
-        credit = { text: author ? `${author} · ${license || "see source license"}` : "Local model · see source license",
-            detail: [extras?.title, extras?.author, extras?.license, extras?.source].filter(Boolean).join(" · ") };
+        credit = modelCredit(json.asset?.extras);
         const imported = new THREE.Group();
         imported.add(gltf.scene);
         const rotation = profile?.modelRotationDeg?.value;

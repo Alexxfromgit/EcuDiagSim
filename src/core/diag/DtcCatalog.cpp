@@ -66,6 +66,9 @@ const QList<DtcCatalogEntry> &dtcCatalog()
         {P0523, "ECM", "Engine oil pressure sensor circuit high", "Sensor voltage above 4.8 V for 2 s."},
         {P0524, "ECM", "Engine oil pressure too low",
             "Below 0.4 bar with the engine running for more than 3 s, for 2 s."},
+        {P0914, "ECM", "Gear shift position circuit",
+            "Manual gearbox: gear position sensor voltage outside 0.2..4.8 V for 0.2 s. The gear is unknown: "
+            "not counted as neutral, reported as invalid on CAN."},
         {P2176, "ECM", "Throttle actuator control system - idle position not learned",
             "A new throttle body has not been adapted yet. Run routine 0x0201 (throttle adaptation)."},
         {P0218, "TCM", "Transmission fluid over temperature", "Fluid temperature above 135 degC for 3 s."},
