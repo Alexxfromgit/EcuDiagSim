@@ -28,7 +28,10 @@ them into a speed.
 1. Scan tool → UDS → **ABS** → *Coding* **Read**: `62 01 00 FF FF FF` — blank.
 2. **Write** `00 07 9C` straight away: `7F 2E 7F`, the default session does not allow it.
 3. **Extended session**, **Write** again: `7F 2E 33`, *securityAccessDenied*.
-4. **Unlock**, then **Write** `00 07 9C`: `6E 01 00`. Flags `00`, circumference `0x079C` = 1948 mm.
+4. **Unlock**, then **Write** this car's coding: `6E 01 00`. On the generic sedan that is
+   `00 07 9C` — flags `00` (`01` with stability control fitted: writing `00` would code it out),
+   circumference `0x079C` = 1948 mm. An add-on vehicle with other tyres has its own circumference;
+   the scan tool's coding example shows it. **Read** again to check what the module holds.
 
 Try `00 09 9C` (2460 mm) first: the ABS answers `7F 2E 31` (*requestOutOfRange*) — the server
 checks the value, not only the format.

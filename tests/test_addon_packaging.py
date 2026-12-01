@@ -221,6 +221,26 @@ class AddonPackaging(unittest.TestCase):
         legacy["profileVersion"] = 1
         pack._profile_module.validate_profile(legacy, "automatic-car")
 
+    def test_speed_and_fuel_limits_match_the_loader(self):
+        """The same examples as tst_VehicleData::speedAndFuelStayWithinTheBus."""
+        profile = json.loads((ROOT / "addons/honda-accord-cu2/profile.json").read_text(encoding="utf-8"))
+        validate = pack._profile_module.validate_profile
+
+        def changed(ratios=None, **values):
+            result = copy.deepcopy(profile)
+            for key, value in values.items():
+                result["parameters"][key] = dict(result["parameters"]["tankL"], value=value)
+            if ratios:
+                result["parameters"]["ratios"]["value"] = ratios
+            return result
+        fast = {"redlineRpm": 15800, "ckpMaxRpm": 16000}
+        validate(changed(finalDrive=10, **fast), "automatic-car")
+        validate(changed(redlineRpm=6000, peakTorqueNm=1500, peakTorqueRpm=4000, torqueSpanRpm=25000), "automatic-car")
+        for name, invalid in (("speed", changed([1.0], finalDrive=3.2, **fast)),
+                              ("fuel", changed(finalDrive=10, peakTorqueNm=1500, peakTorqueRpm=9000, torqueSpanRpm=25000, **fast))):
+            with self.subTest(name), self.assertRaisesRegex(ValueError, name):
+                validate(invalid, "automatic-car")
+
     def test_profile_text_and_identifiers_match_the_loader(self):
         profile = json.loads((ROOT / "addons/honda-accord-cu2/profile.json").read_text(encoding="utf-8"))
         validate = pack._profile_module.validate_profile
