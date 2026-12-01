@@ -543,9 +543,10 @@ bool AppController::electricalFitted() const
     return m_sim->electrical().fitted();
 }
 
-QVariantMap AppController::electricalBranch(const QString &id) const
+QVariant AppController::electricalBranch(const QString &id) const
 {
-    return m_sim->electrical().branchSnapshot(id);
+    const QVariantMap branch = m_sim->electrical().branchSnapshot(id);
+    return branch.isEmpty() ? QVariant::fromValue(nullptr) : QVariant(branch);
 }
 
 QVariantMap AppController::vehicleProfile() const
