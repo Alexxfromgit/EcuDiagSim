@@ -277,11 +277,15 @@ void tst_Addons::digestsAreCachedUntilAFileChanges()
     QVERIFY(!AddonRegistry::readAddon(directory, kApp, &cache).valid());
     cache.clear();
     QVERIFY(AddonRegistry::readAddon(directory, kApp, &cache).valid());
-    QElapsedTimer timer;
-    timer.start();
-    for (int i = 0; i < 20; ++i)
-        QVERIFY(AddonRegistry::readAddon(directory, kApp, &cache).valid());
-    QVERIFY2(timer.elapsed() < 2000, "cached validation must not rehash the model");
+    // Later reads keep trusting the digest the read stored: a rehash would replace the poisoned
+    // value and pass. Checked by content, not elapsed time, which is unreliable on sanitizer runners.
+    const QString digest = cache.value(modelPath).sha256;
+    cache[modelPath].sha256 = QString(64, QLatin1Char('0'));
+    for (int i = 0; i < 3; ++i)
+        QVERIFY(!AddonRegistry::readAddon(directory, kApp, &cache).valid());
+    QCOMPARE(cache.value(modelPath).sha256, QString(64, QLatin1Char('0')));
+    cache[modelPath].sha256 = digest;
+    QVERIFY(AddonRegistry::readAddon(directory, kApp, &cache).valid());
     // A changed file (new size) is hashed again and fails its inventory entry.
     QFile file(modelPath);
     QVERIFY(file.open(QIODevice::Append));
