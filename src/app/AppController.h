@@ -127,8 +127,9 @@ public:
     QVariantList electricalNodes() const { return electrical().value(QStringLiteral("nodes")).toList(); }
     bool electricalFitted() const;
     QVariantMap electricalBattery() const;
-    /// One circuit branch as in electrical().branches; empty for an unknown ID.
-    Q_INVOKABLE QVariantMap electricalBranch(const QString &id) const;
+    /// One circuit branch as in electrical().branches, or null for an unknown ID. Typed QVariant
+    /// on purpose: Qt 6.8's QML compiler crashes reading a property of a returned QVariantMap.
+    Q_INVOKABLE QVariant electricalBranch(const QString &id) const;
     Q_INVOKABLE QVariantMap measureVoltage(const QString &positive, const QString &negative) const;
     explicit AppController(QObject *parent = nullptr);
     ~AppController() override;
