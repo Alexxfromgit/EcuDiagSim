@@ -467,6 +467,16 @@
               },
               "evidence": {
                 "$ref": "#/$defs/evidence"
+              },
+              "lowV": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 5
+              },
+              "highV": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 5
               }
             }
           }

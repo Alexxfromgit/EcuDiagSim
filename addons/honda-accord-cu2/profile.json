@@ -18,6 +18,10 @@
     "engineering": {
       "title": "EcuDiagSim provisional engineering assumptions",
       "reference": "README.md in this package"
+    },
+    "esm": {
+      "title": "Honda Accord 2009 Electronic Service Manual, Europe (TL1, edition 1, March 2008), English",
+      "reference": "Owner's mounted ESM disc (local copy; not distributed)"
     }
   },
   "parameters": {
@@ -36,11 +40,11 @@
       "note": "Saloon wheelbase."
     },
     "trackM": {
-      "value": 1.5875,
+      "value": 1.5925,
       "status": "derived",
-      "source": "owners",
-      "locator": "Printed 418 / PDF 424",
-      "note": "Average of the 2.4-litre front 1.585 m and rear 1.590 m tracks; plant currently uses one track."
+      "source": "esm",
+      "locator": "ESM Design Specifications, Dimensions: Track",
+      "note": "Average of the front 1,585-1,595 mm and rear 1,590-1,600 mm tracks; the plant uses one track."
     },
     "displacementL": {
       "value": 2.354,
@@ -57,11 +61,11 @@
       "note": "Approximate fuel tank capacity. Starting fuel remains a simulation setup choice."
     },
     "massKg": {
-      "value": 1560,
-      "status": "estimated",
-      "source": "owners",
-      "locator": "Printed 419 / PDF 425",
-      "note": "Provisional kerb mass within documented 1518-1607 kg range for 2.4 automatic; exact equipment mass unknown. No occupants included."
+      "value": 1607,
+      "status": "documented",
+      "source": "esm",
+      "locator": "ESM Design Specifications, Weight: Curb weight (K24Z3) A/T",
+      "note": "Kerb mass of the K24Z3 automatic (1,607 kg; maximum permissible 2,030 kg). No occupants included."
     },
     "wheelRadiusM": {
       "value": 0.33435,
@@ -85,18 +89,18 @@
       "note": "General engine table, pending automatic-specific confirmation."
     },
     "redlineRpm": {
-      "value": 7200,
-      "status": "estimated",
-      "source": "engineering",
-      "locator": "Engine baseline",
-      "note": "Provisional cutoff, not a documented ECU limit. Torque remains the generic parabolic plant model."
+      "value": 7300,
+      "status": "documented",
+      "source": "esm",
+      "locator": "ESM Fuel and Emissions System Description - Fuel Supply System",
+      "note": "Fuel cutoff above 7,300 rpm protects against over-revving (5,000 rpm with the vehicle stopped on the A/T, not modelled). The torque curve remains the generic plant model."
     },
     "idleRpm": {
-      "value": 750,
-      "status": "estimated",
-      "source": "engineering",
-      "locator": "Engine baseline",
-      "note": "Provisional warm idle target. Cold-start and load compensation remain generic."
+      "value": 800,
+      "status": "documented",
+      "source": "esm",
+      "locator": "ESM Idle Speed Inspection (K24Z engine)",
+      "note": "A/T idle without load in P or N: 800 +/- 50 rpm (also 800 +/- 50 rpm with high electrical load). Cold-start compensation remains generic."
     },
     "ratios": {
       "value": [
@@ -106,24 +110,24 @@
         0.772,
         0.566
       ],
-      "status": "estimated",
-      "source": "japan",
-      "locator": "December 2008 Accord specifications, transmission row",
-      "note": "Honda Japan CU2 reference; European MM7A applicability needs confirmation. Establishes a five-speed baseline."
+      "status": "documented",
+      "source": "esm",
+      "locator": "ESM Design Specifications, AUTOMATIC TRANSMISSION (MM7A)",
+      "note": "MM7A five-speed ratios for the K24Z3 automatic; they match the earlier Honda Japan reference."
     },
     "finalDrive": {
       "value": 4.437,
-      "status": "estimated",
-      "source": "japan",
-      "locator": "December 2008 Accord specifications, final reduction row",
-      "note": "Cross-market reference pending European MM7A confirmation."
+      "status": "documented",
+      "source": "esm",
+      "locator": "ESM Design Specifications, AUTOMATIC TRANSMISSION (MM7A)",
+      "note": "MM7A single helical final reduction."
     },
     "reverseRatio": {
       "value": 2.0,
-      "status": "estimated",
-      "source": "japan",
-      "locator": "December 2008 Accord specifications, reverse row",
-      "note": "Cross-market reference pending European MM7A confirmation."
+      "status": "documented",
+      "source": "esm",
+      "locator": "ESM Design Specifications, AUTOMATIC TRANSMISSION (MM7A)",
+      "note": "MM7A reverse ratio."
     }
   },
   "markers": {
@@ -511,6 +515,160 @@
       "source": "engineering",
       "locator": "Headlamp positions on the supplied exterior model",
       "note": "Headlamp unit; coordinates are estimated from the exterior model."
+    },
+    "ect": {
+      "value": [
+        -0.18,
+        0.8,
+        -1.65
+      ],
+      "status": "estimated",
+      "source": "esm",
+      "locator": "ESM PGM-FI System Component Location Index (K24Z, LHD illustration)",
+      "note": "ECT sensor 1 at the thermostat end of the cylinder head. Assembly location from the ESM drawing; 3D coordinates are estimated from the perspective illustration."
+    },
+    "el_ect": {
+      "value": [
+        -0.18,
+        0.8,
+        -1.65
+      ],
+      "status": "estimated",
+      "source": "esm",
+      "locator": "ESM PGM-FI System Component Location Index (K24Z, LHD illustration)",
+      "note": "ECT sensor 1 at the thermostat end of the cylinder head. Assembly location from the ESM drawing; 3D coordinates are estimated from the perspective illustration."
+    },
+    "map": {
+      "value": [
+        -0.08,
+        0.82,
+        -1.67
+      ],
+      "status": "estimated",
+      "source": "esm",
+      "locator": "ESM PGM-FI System Component Location Index (K24Z, LHD illustration)",
+      "note": "MAP sensor on the intake manifold. Assembly location from the ESM drawing; 3D coordinates are estimated from the perspective illustration."
+    },
+    "el_map_upper": {
+      "value": [
+        -0.08,
+        0.82,
+        -1.67
+      ],
+      "status": "estimated",
+      "source": "esm",
+      "locator": "ESM PGM-FI System Component Location Index (K24Z, LHD illustration)",
+      "note": "MAP sensor on the intake manifold. Assembly location from the ESM drawing; 3D coordinates are estimated from the perspective illustration."
+    },
+    "maf": {
+      "value": [
+        -0.5,
+        0.78,
+        -1.48
+      ],
+      "status": "estimated",
+      "source": "esm",
+      "locator": "ESM PGM-FI System Component Location Index (K24Z, LHD illustration)",
+      "note": "MAF/IAT sensor in the intake air duct ahead of the throttle body. Assembly location from the ESM drawing; 3D coordinates are estimated from the perspective illustration."
+    },
+    "iat": {
+      "value": [
+        -0.5,
+        0.78,
+        -1.48
+      ],
+      "status": "estimated",
+      "source": "esm",
+      "locator": "ESM PGM-FI System Component Location Index (K24Z, LHD illustration)",
+      "note": "MAF/IAT sensor in the intake air duct ahead of the throttle body. Assembly location from the ESM drawing; 3D coordinates are estimated from the perspective illustration."
+    },
+    "el_maf_output": {
+      "value": [
+        -0.5,
+        0.78,
+        -1.48
+      ],
+      "status": "estimated",
+      "source": "esm",
+      "locator": "ESM PGM-FI System Component Location Index (K24Z, LHD illustration)",
+      "note": "MAF/IAT sensor in the intake air duct ahead of the throttle body. Assembly location from the ESM drawing; 3D coordinates are estimated from the perspective illustration."
+    },
+    "el_iat": {
+      "value": [
+        -0.5,
+        0.78,
+        -1.48
+      ],
+      "status": "estimated",
+      "source": "esm",
+      "locator": "ESM PGM-FI System Component Location Index (K24Z, LHD illustration)",
+      "note": "MAF/IAT sensor in the intake air duct ahead of the throttle body. Assembly location from the ESM drawing; 3D coordinates are estimated from the perspective illustration."
+    },
+    "tps": {
+      "value": [
+        -0.22,
+        0.8,
+        -1.59
+      ],
+      "status": "estimated",
+      "source": "esm",
+      "locator": "ESM Electronic Throttle Control System Component Location Index (K24Z)",
+      "note": "Throttle body (throttle actuator and TP sensors A/B) on the intake manifold. Assembly location from the ESM drawing; 3D coordinates are estimated from the perspective illustration."
+    },
+    "tps_b": {
+      "value": [
+        -0.22,
+        0.8,
+        -1.59
+      ],
+      "status": "estimated",
+      "source": "esm",
+      "locator": "ESM Electronic Throttle Control System Component Location Index (K24Z)",
+      "note": "Throttle body (throttle actuator and TP sensors A/B) on the intake manifold. Assembly location from the ESM drawing; 3D coordinates are estimated from the perspective illustration."
+    },
+    "el_tpsa_upper": {
+      "value": [
+        -0.22,
+        0.8,
+        -1.59
+      ],
+      "status": "estimated",
+      "source": "esm",
+      "locator": "ESM Electronic Throttle Control System Component Location Index (K24Z)",
+      "note": "Throttle body (throttle actuator and TP sensors A/B) on the intake manifold. Assembly location from the ESM drawing; 3D coordinates are estimated from the perspective illustration."
+    },
+    "app_a": {
+      "value": [
+        -0.35,
+        0.32,
+        -0.98
+      ],
+      "status": "estimated",
+      "source": "esm",
+      "locator": "ESM Electronic Throttle Control System Component Location Index (K24Z)",
+      "note": "Accelerator pedal module with APP sensors A/B in the driver's footwell. Assembly location from the ESM drawing; 3D coordinates are estimated from the perspective illustration."
+    },
+    "app_b": {
+      "value": [
+        -0.35,
+        0.32,
+        -0.98
+      ],
+      "status": "estimated",
+      "source": "esm",
+      "locator": "ESM Electronic Throttle Control System Component Location Index (K24Z)",
+      "note": "Accelerator pedal module with APP sensors A/B in the driver's footwell. Assembly location from the ESM drawing; 3D coordinates are estimated from the perspective illustration."
+    },
+    "el_appa_upper": {
+      "value": [
+        -0.35,
+        0.32,
+        -0.98
+      ],
+      "status": "estimated",
+      "source": "esm",
+      "locator": "ESM Electronic Throttle Control System Component Location Index (K24Z)",
+      "note": "Accelerator pedal module with APP sensors A/B in the driver's footwell. Assembly location from the ESM drawing; 3D coordinates are estimated from the perspective illustration."
     }
   },
   "modelRotationDeg": {
@@ -558,7 +716,7 @@
       "hl_hi_l": "Left high-beam filament",
       "hl_lo_r": "Right low-beam filament",
       "hl_hi_r": "Right high-beam filament",
-      "park": "Parking, tail and licence-plate lamps",
+      "park": "Left front position light (F10 RED)",
       "pcm_5v": "PCM 5 V sensor supply (VCC)",
       "altl_pcm": "PCM B46 ALTL input (WHT/BLU)",
       "alt_l": "Alternator L terminal, pin 3",
@@ -599,7 +757,18 @@
       "maf_ig": "MAF/IAT sensor pin 3 supply (YEL/BLK)",
       "maf_gnd": "MAF/IAT sensor pin 2 (BLK/BLU) / PCM B33 VG-",
       "maf_vg": "MAF/IAT sensor pin 1 output",
-      "maf_vg_pcm": "PCM B31 VG+ input (RED/BLK)"
+      "maf_vg_pcm": "PCM B31 VG+ input (RED/BLK)",
+      "f30": "Driver's under-dash No.30 (15 A) H/L LO output",
+      "f28": "Driver's under-dash No.28 (10 A) H/L HI output",
+      "f27": "Driver's under-dash No.27 (10 A) small lights output",
+      "as_f4": "Passenger's under-dash No.4 (15 A) H/L LO output",
+      "as_f1": "Passenger's under-dash No.1 (10 A) H/L HI output",
+      "as_f2": "Passenger's under-dash No.2 (10 A) small light output",
+      "park_r": "Right front position light (E12 GRY)",
+      "rear_lamps": "Taillights and licence plate lights (D11 RED)",
+      "g302": "Ground G302 (left engine compartment: left headlight, left position light)",
+      "g201": "Ground G201 (right engine compartment: right headlight, right position light)",
+      "g901": "Ground G901 (rear harness: taillights, licence plate lights)"
     },
     "branches": [
       {
@@ -1065,10 +1234,10 @@
         "ratingA": 15,
         "evidence": {
           "value": "functional circuit extraction",
-          "status": "derived",
-          "source": "repair",
-          "locator": "Printed 463 / PDF 465, K24Z charging sheet 2; Printed 479 / PDF 495, sheet 8-12 legend",
-          "note": "IG1-fed alternator (ACG) supply. Rated 15 A on the fuse legends and charging sheet; the two DTC-table rows (PDF 224, 226) print 10 A, a conflict noted here; the same BLK/RED circuit also feeds other IG1 loads that are not modelled. Connectivity follows the cited sheet; branch resistance and any pickup value are estimated, not measured Honda specifications."
+          "status": "documented",
+          "source": "esm",
+          "locator": "ESM Fuse to Components Index - driver's under-dash fuse/relay box, fuse 7; wiring diagram sheet 9 (charging)",
+          "note": "No. 7 (15 A) feeds the ELD, alternator IG terminal (BLK/YEL), brake pedal position switch, CMP sensor A, secondary HO2S, engine mount and purge solenoids. The 15 A rating resolves the 10 A printed in the secondary repair publication's DTC table. Fuse resistance is an estimate."
         }
       },
       {
@@ -1092,24 +1261,25 @@
         "from": "alt_b",
         "to": "engine_ground",
         "kind": "source",
-        "ohms": 0.0114,
+        "ohms": 0.00952,
         "volts": 14.5,
         "control": "alternator",
         "coil": "el_alt_ig",
         "pullInA": 0.05,
         "evidence": {
           "value": {
+            "ratedOutputA": 105,
+            "atV": 13.5,
             "regulatedV": [
               13.9,
               15.1
             ],
-            "minimumOutputA": 87.5,
-            "atV": 13.5
+            "minimumServiceA": 87.5
           },
           "status": "derived",
-          "source": "repair",
-          "locator": "Printed 243-244 / PDF 244-245, K24Z charging system check",
-          "note": "Regulated output 13.9-15.1 V at 2000 rpm with headlights on; at least 87.5 A at 13.5 V. Modelled as a 14.5 V Thevenin source, (14.5 - 13.5) / 87.5 = 0.0114 Ohm, active only while the engine runs with the IG terminal supplied. No speed dependence, current limit, temperature compensation or PCM ALTC duty control. A C terminal held low by the PCM or by a short selects an estimated 12.7 V low set-point; an open C line leaves the regulator at its standard set-point. The rectifier conducts only forward; output is capped at an estimated 100 A, just above the documented 87.5 A minimum, where the source becomes constant-current."
+          "source": "esm",
+          "locator": "ESM Alternator specifications (output at 13.5 V); Alternator and Regulator Circuit Troubleshooting",
+          "note": "Rated output 105 A at 13.5 V and normal engine temperature. Service check: 13.9-15.1 V at the alternator at 2,000 rpm with the high beams on, and 87.5 A or more at 13.5 V. Modelled as 14.5 V behind (14.5 - 13.5) / 105 = 0.0095 Ohm, conducting forward only and limited to the rated 105 A; active while the engine runs with the IG terminal supplied. No speed or temperature dependence."
         },
         "lowVolts": 12.7,
         "lowSense": {
@@ -1117,7 +1287,7 @@
           "negative": "engine_ground",
           "belowV": 2.0
         },
-        "maxA": 100,
+        "maxA": 105,
         "rectifier": true
       },
       {
@@ -1159,10 +1329,10 @@
         "ohms": 0.005,
         "evidence": {
           "value": "functional circuit extraction",
-          "status": "derived",
-          "source": "repair",
-          "locator": "Printed 494-495 / PDF 513-514, sheets 19-1 and 19-2 (models without daytime lights)",
-          "note": "Feeds the passenger-side Multiplex unit lamp drivers. Branch resistance and any pickup value are estimated, not measured Honda specifications."
+          "status": "documented",
+          "source": "esm",
+          "locator": "ESM Fuse to Components Index - under-hood fuse/relay box, No.3-3 / No.3-5",
+          "note": "No.3-3 AS LT MAIN fuse (50 A): feeds the passenger's under-dash fuses 1-5. Fuse resistance is an estimate."
         },
         "ratingA": 50
       },
@@ -1175,26 +1345,26 @@
         "ohms": 0.005,
         "evidence": {
           "value": "functional circuit extraction",
-          "status": "derived",
-          "source": "repair",
-          "locator": "Printed 494-495 / PDF 513-514, sheets 19-1 and 19-2 (models without daytime lights)",
-          "note": "Feeds the driver-side Multiplex unit lamp drivers. Branch resistance and any pickup value are estimated, not measured Honda specifications."
+          "status": "documented",
+          "source": "esm",
+          "locator": "ESM Fuse to Components Index - under-hood fuse/relay box, No.3-3 / No.3-5",
+          "note": "No.3-5 DR LT MAIN fuse (40 A): feeds the driver's under-dash fuses 26-31. Fuse resistance is an estimate."
         },
         "ratingA": 40
       },
       {
         "id": "el_hl_lo_l_drv",
-        "name": "Left low-beam driver (driver Multiplex)",
-        "from": "dr_lt",
+        "name": "Left low-beam driver (driver's MICU, F21 RED/YEL)",
+        "from": "f30",
         "to": "hl_lo_l",
         "kind": "switch",
         "ohms": 0.05,
         "evidence": {
           "value": "functional circuit extraction",
-          "status": "derived",
-          "source": "repair",
-          "locator": "Printed 494-495 / PDF 513-514, sheets 19-1 and 19-2 (models without daytime lights)",
-          "note": "Multiplex unit power driver with its individual lamp fuse lumped. The individual fuse numbers and lamp grounds are not legible in the low-resolution scan of sheet 19-2. Branch resistance and any pickup value are estimated, not measured Honda specifications."
+          "status": "documented",
+          "source": "esm",
+          "locator": "ESM Headlights (without DRL), Front Position Lights, Taillights, License Plate Lights and Automatic Lighting Control Circuit Diagram; Fuse to Components Index (driver's and passenger's boxes); Ground Circuit Identification",
+          "note": "MICU intelligent power driver output; F21 RED/YEL to the left headlight. The driver resistance is an estimate."
         },
         "control": "low_beam"
       },
@@ -1202,30 +1372,30 @@
         "id": "el_hl_lo_l",
         "name": "Left low-beam bulb (55 W)",
         "from": "hl_lo_l",
-        "to": "body_ground",
+        "to": "g302",
         "kind": "load",
         "ohms": 3.3,
         "evidence": {
           "value": "functional circuit extraction",
-          "status": "derived",
-          "source": "repair",
-          "locator": "Printed 494-495 / PDF 513-514, sheets 19-1 and 19-2 (models without daytime lights)",
-          "note": "55 W halogen low beam; 3.3 Ohm is the hot resistance at 13.5 V. Lamp ground lumped to body."
+          "status": "documented",
+          "source": "esm",
+          "locator": "ESM Design Specifications, Electrical ratings: Light bulbs; ESM Headlights (without DRL), Front Position Lights, Taillights, License Plate Lights and Automatic Lighting Control Circuit Diagram; Fuse to Components Index (driver's and passenger's boxes); Ground Circuit Identification",
+          "note": "55 W H11 halogen bulb; 3.3 Ohm is the hot resistance at 13.5 V. Returns through G302."
         }
       },
       {
         "id": "el_hl_hi_l_drv",
-        "name": "Left high-beam driver (driver Multiplex)",
-        "from": "dr_lt",
+        "name": "Left high-beam driver (driver's MICU, F13 WHT/RED)",
+        "from": "f28",
         "to": "hl_hi_l",
         "kind": "switch",
         "ohms": 0.05,
         "evidence": {
           "value": "functional circuit extraction",
-          "status": "derived",
-          "source": "repair",
-          "locator": "Printed 494-495 / PDF 513-514, sheets 19-1 and 19-2 (models without daytime lights)",
-          "note": "Multiplex unit power driver with its individual lamp fuse lumped. The individual fuse numbers and lamp grounds are not legible in the low-resolution scan of sheet 19-2. Branch resistance and any pickup value are estimated, not measured Honda specifications."
+          "status": "documented",
+          "source": "esm",
+          "locator": "ESM Headlights (without DRL), Front Position Lights, Taillights, License Plate Lights and Automatic Lighting Control Circuit Diagram; Fuse to Components Index (driver's and passenger's boxes); Ground Circuit Identification",
+          "note": "MICU intelligent power driver output; F13 WHT/RED to the left headlight. The driver resistance is an estimate."
         },
         "control": "high_beam"
       },
@@ -1233,30 +1403,30 @@
         "id": "el_hl_hi_l",
         "name": "Left high-beam bulb (60 W)",
         "from": "hl_hi_l",
-        "to": "body_ground",
+        "to": "g302",
         "kind": "load",
         "ohms": 3.04,
         "evidence": {
           "value": "functional circuit extraction",
-          "status": "derived",
-          "source": "repair",
-          "locator": "Printed 494-495 / PDF 513-514, sheets 19-1 and 19-2 (models without daytime lights)",
-          "note": "60 W halogen high beam; 3.04 Ohm hot resistance at 13.5 V. Lamp ground lumped to body."
+          "status": "documented",
+          "source": "esm",
+          "locator": "ESM Design Specifications, Electrical ratings: Light bulbs; ESM Headlights (without DRL), Front Position Lights, Taillights, License Plate Lights and Automatic Lighting Control Circuit Diagram; Fuse to Components Index (driver's and passenger's boxes); Ground Circuit Identification",
+          "note": "60 W HB3 halogen bulb; 3.04 Ohm is the hot resistance at 13.5 V. Returns through G302."
         }
       },
       {
         "id": "el_hl_lo_r_drv",
-        "name": "Right low-beam driver (passenger Multiplex)",
-        "from": "as_lt",
+        "name": "Right low-beam driver (passenger's MICU, E10 BRN)",
+        "from": "as_f4",
         "to": "hl_lo_r",
         "kind": "switch",
         "ohms": 0.05,
         "evidence": {
           "value": "functional circuit extraction",
-          "status": "derived",
-          "source": "repair",
-          "locator": "Printed 494-495 / PDF 513-514, sheets 19-1 and 19-2 (models without daytime lights)",
-          "note": "Multiplex unit power driver with its individual lamp fuse lumped. The individual fuse numbers and lamp grounds are not legible in the low-resolution scan of sheet 19-2. Branch resistance and any pickup value are estimated, not measured Honda specifications."
+          "status": "documented",
+          "source": "esm",
+          "locator": "ESM Headlights (without DRL), Front Position Lights, Taillights, License Plate Lights and Automatic Lighting Control Circuit Diagram; Fuse to Components Index (driver's and passenger's boxes); Ground Circuit Identification",
+          "note": "MICU intelligent power driver output; E10 BRN to the right headlight. The driver resistance is an estimate."
         },
         "control": "low_beam"
       },
@@ -1264,30 +1434,30 @@
         "id": "el_hl_lo_r",
         "name": "Right low-beam bulb (55 W)",
         "from": "hl_lo_r",
-        "to": "body_ground",
+        "to": "g201",
         "kind": "load",
         "ohms": 3.3,
         "evidence": {
           "value": "functional circuit extraction",
-          "status": "derived",
-          "source": "repair",
-          "locator": "Printed 494-495 / PDF 513-514, sheets 19-1 and 19-2 (models without daytime lights)",
-          "note": "55 W halogen low beam; 3.3 Ohm hot resistance at 13.5 V. Lamp ground lumped to body."
+          "status": "documented",
+          "source": "esm",
+          "locator": "ESM Design Specifications, Electrical ratings: Light bulbs; ESM Headlights (without DRL), Front Position Lights, Taillights, License Plate Lights and Automatic Lighting Control Circuit Diagram; Fuse to Components Index (driver's and passenger's boxes); Ground Circuit Identification",
+          "note": "55 W H11 halogen bulb; 3.3 Ohm is the hot resistance at 13.5 V. Returns through G201."
         }
       },
       {
         "id": "el_hl_hi_r_drv",
-        "name": "Right high-beam driver (passenger Multiplex)",
-        "from": "as_lt",
+        "name": "Right high-beam driver (passenger's MICU, E2 ORN)",
+        "from": "as_f1",
         "to": "hl_hi_r",
         "kind": "switch",
         "ohms": 0.05,
         "evidence": {
           "value": "functional circuit extraction",
-          "status": "derived",
-          "source": "repair",
-          "locator": "Printed 494-495 / PDF 513-514, sheets 19-1 and 19-2 (models without daytime lights)",
-          "note": "Multiplex unit power driver with its individual lamp fuse lumped. The individual fuse numbers and lamp grounds are not legible in the low-resolution scan of sheet 19-2. Branch resistance and any pickup value are estimated, not measured Honda specifications."
+          "status": "documented",
+          "source": "esm",
+          "locator": "ESM Headlights (without DRL), Front Position Lights, Taillights, License Plate Lights and Automatic Lighting Control Circuit Diagram; Fuse to Components Index (driver's and passenger's boxes); Ground Circuit Identification",
+          "note": "MICU intelligent power driver output; E2 ORN to the right headlight. The driver resistance is an estimate."
         },
         "control": "high_beam"
       },
@@ -1295,46 +1465,46 @@
         "id": "el_hl_hi_r",
         "name": "Right high-beam bulb (60 W)",
         "from": "hl_hi_r",
-        "to": "body_ground",
+        "to": "g201",
         "kind": "load",
         "ohms": 3.04,
         "evidence": {
           "value": "functional circuit extraction",
-          "status": "derived",
-          "source": "repair",
-          "locator": "Printed 494-495 / PDF 513-514, sheets 19-1 and 19-2 (models without daytime lights)",
-          "note": "60 W halogen high beam; 3.04 Ohm hot resistance at 13.5 V. Lamp ground lumped to body."
+          "status": "documented",
+          "source": "esm",
+          "locator": "ESM Design Specifications, Electrical ratings: Light bulbs; ESM Headlights (without DRL), Front Position Lights, Taillights, License Plate Lights and Automatic Lighting Control Circuit Diagram; Fuse to Components Index (driver's and passenger's boxes); Ground Circuit Identification",
+          "note": "60 W HB3 halogen bulb; 3.04 Ohm is the hot resistance at 13.5 V. Returns through G201."
         }
       },
       {
         "id": "el_park_drv",
-        "name": "Parking and tail lamp driver (driver Multiplex)",
-        "from": "dr_lt",
+        "name": "Small lights driver (driver's MICU, F10 / D11 RED)",
+        "from": "f27",
         "to": "park",
         "kind": "switch",
         "ohms": 0.05,
         "evidence": {
           "value": "functional circuit extraction",
-          "status": "derived",
-          "source": "repair",
-          "locator": "Printed 494-495 / PDF 513-514, sheets 19-1 and 19-2 (models without daytime lights)",
-          "note": "Front, rear and licence-plate lamps are lumped on one driver. Branch resistance and any pickup value are estimated, not measured Honda specifications."
+          "status": "documented",
+          "source": "esm",
+          "locator": "ESM Headlights (without DRL), Front Position Lights, Taillights, License Plate Lights and Automatic Lighting Control Circuit Diagram; Fuse to Components Index (driver's and passenger's boxes); Ground Circuit Identification",
+          "note": "MICU intelligent power driver output; F10 RED to the left position light and D11 RED to the rear lamps. The driver resistance is an estimate."
         },
         "control": "parking"
       },
       {
         "id": "el_park_lamps",
-        "name": "Parking, tail and licence lamps (6 x 5 W)",
+        "name": "Left front position light (5 W)",
         "from": "park",
-        "to": "body_ground",
+        "to": "g302",
         "kind": "load",
-        "ohms": 6.08,
+        "ohms": 36.45,
         "evidence": {
           "value": "functional circuit extraction",
-          "status": "derived",
-          "source": "repair",
-          "locator": "Printed 494-495 / PDF 513-514, sheets 19-1 and 19-2 (models without daytime lights)",
-          "note": "Two front and two rear 5 W lamps plus two 5 W licence lamps, lumped; hot resistance at 13.5 V."
+          "status": "documented",
+          "source": "esm",
+          "locator": "ESM Design Specifications, Electrical ratings: Light bulbs; ESM Headlights (without DRL), Front Position Lights, Taillights, License Plate Lights and Automatic Lighting Control Circuit Diagram; Fuse to Components Index (driver's and passenger's boxes); Ground Circuit Identification",
+          "note": "5 W front position light; hot resistance at 13.5 V. Returns through G302."
         }
       },
       {
@@ -1529,7 +1699,7 @@
           "status": "derived",
           "source": "repair",
           "locator": "Printed 463 / PDF 465, K24Z charging sheet 2; Printed 225 / PDF 226, K24Z DTC table",
-          "note": "Fed from the ACG 7 circuit; the DTC table lists ACG fuse No.7 among P1298 causes. Electronics current is estimated. The A1 wire colour reads BLK/RED (the ACG circuit) but is ambiguous at the scan resolution (possibly BLU/RED); the ACG connection rests on the DTC cause list."
+          "note": "Fed from the ACG 7 circuit; the DTC table lists ACG fuse No.7 among P1298 causes. Electronics current is estimated. The A1 wire colour reads BLK/RED (the ACG circuit) but is ambiguous at the scan resolution (possibly BLU/RED); the ACG connection rests on the DTC cause list. ESM fuse index: fuse 7 (15 A) feeds the ELD; ESM ground identification: the ELD grounds at G301 (left engine compartment)."
         }
       },
       {
@@ -1564,7 +1734,7 @@
           "status": "estimated",
           "source": "repair",
           "locator": "Printed 228 / PDF 229, PCM terminal table; Printed 225 / PDF 226, K24Z DTC table",
-          "note": "A24 reads 0.1-4.8 V with ignition ON depending on electrical load. Represented as 4.8 V at no load falling linearly to 0.1 V at an estimated 100 A through the sensing loop; the direction of the characteristic is an assumption."
+          "note": "A24 reads 0.1-4.8 V with ignition ON depending on electrical load. Represented as 4.8 V at no load falling linearly to 0.1 V at an estimated 100 A through the sensing loop; the direction of the characteristic is an assumption. ESM DTC troubleshooting reads the ELD in amperes: P1297 (low voltage) at 72 A or more, P1298 (high voltage) at 0.2 A or less, confirming that the voltage falls as the load rises."
         },
         "volts": 4.8,
         "control": "always",
@@ -2199,7 +2369,7 @@
           "status": "derived",
           "source": "repair",
           "locator": "Printed 476 / PDF 491, K24Z sheet 8-8",
-          "note": "Sheet 8-8 draws A25 VCC5 as BRN/WHT; the terminal table lists the colour as Br/B. Connection per the sheet. Connection, pin and wire colour from the cited sheet; the harness resistance is an estimate, not a measured Honda specification."
+          "note": "Sheet 8-8 and the ESM terminal table both give A25 VCC5 as BRN/WHT (the secondary publication's table printed Br/B). Harness resistance is an estimate, not a measured Honda specification."
         }
       },
       {
@@ -2382,6 +2552,208 @@
           "locator": "Printed 474 / PDF 487, K24Z sheet 8-4",
           "note": "Represented as a PCM input pull-down so an open signal reads low, as the low-voltage DTC causes (harness, sensor) imply; the 1 MOhm value is an estimate."
         }
+      },
+      {
+        "id": "el_dr_f30",
+        "name": "Driver's under-dash No.30 fuse (15 A, H/L LO)",
+        "from": "dr_lt",
+        "to": "f30",
+        "kind": "fuse",
+        "ohms": 0.01,
+        "ratingA": 15,
+        "evidence": {
+          "value": "functional circuit extraction",
+          "status": "documented",
+          "source": "esm",
+          "locator": "ESM Headlights (without DRL), Front Position Lights, Taillights, License Plate Lights and Automatic Lighting Control Circuit Diagram; Fuse to Components Index (driver's and passenger's boxes); Ground Circuit Identification",
+          "note": "Fed by No.3-5 DR LT MAIN; protects the driver's MICU low-beam output. Fuse resistance is an estimate."
+        }
+      },
+      {
+        "id": "el_dr_f28",
+        "name": "Driver's under-dash No.28 fuse (10 A, H/L HI)",
+        "from": "dr_lt",
+        "to": "f28",
+        "kind": "fuse",
+        "ohms": 0.01,
+        "ratingA": 10,
+        "evidence": {
+          "value": "functional circuit extraction",
+          "status": "documented",
+          "source": "esm",
+          "locator": "ESM Headlights (without DRL), Front Position Lights, Taillights, License Plate Lights and Automatic Lighting Control Circuit Diagram; Fuse to Components Index (driver's and passenger's boxes); Ground Circuit Identification",
+          "note": "Fed by No.3-5 DR LT MAIN; protects the driver's MICU high-beam output. Fuse resistance is an estimate."
+        }
+      },
+      {
+        "id": "el_dr_f27",
+        "name": "Driver's under-dash No.27 fuse (10 A, small lights)",
+        "from": "dr_lt",
+        "to": "f27",
+        "kind": "fuse",
+        "ohms": 0.01,
+        "ratingA": 10,
+        "evidence": {
+          "value": "functional circuit extraction",
+          "status": "documented",
+          "source": "esm",
+          "locator": "ESM Headlights (without DRL), Front Position Lights, Taillights, License Plate Lights and Automatic Lighting Control Circuit Diagram; Fuse to Components Index (driver's and passenger's boxes); Ground Circuit Identification",
+          "note": "Fed by No.3-5 DR LT MAIN; licence plate lights, taillights and the left front position light (LHD). Fuse resistance is an estimate."
+        }
+      },
+      {
+        "id": "el_as_f4",
+        "name": "Passenger's under-dash No.4 fuse (15 A, H/L LO)",
+        "from": "as_lt",
+        "to": "as_f4",
+        "kind": "fuse",
+        "ohms": 0.01,
+        "ratingA": 15,
+        "evidence": {
+          "value": "functional circuit extraction",
+          "status": "documented",
+          "source": "esm",
+          "locator": "ESM Headlights (without DRL), Front Position Lights, Taillights, License Plate Lights and Automatic Lighting Control Circuit Diagram; Fuse to Components Index (driver's and passenger's boxes); Ground Circuit Identification",
+          "note": "Fed by No.3-3 AS LT MAIN; protects the passenger's MICU low-beam output. Fuse resistance is an estimate."
+        }
+      },
+      {
+        "id": "el_as_f1",
+        "name": "Passenger's under-dash No.1 fuse (10 A, H/L HI)",
+        "from": "as_lt",
+        "to": "as_f1",
+        "kind": "fuse",
+        "ohms": 0.01,
+        "ratingA": 10,
+        "evidence": {
+          "value": "functional circuit extraction",
+          "status": "documented",
+          "source": "esm",
+          "locator": "ESM Headlights (without DRL), Front Position Lights, Taillights, License Plate Lights and Automatic Lighting Control Circuit Diagram; Fuse to Components Index (driver's and passenger's boxes); Ground Circuit Identification",
+          "note": "Fed by No.3-3 AS LT MAIN; protects the passenger's MICU high-beam output. Fuse resistance is an estimate."
+        }
+      },
+      {
+        "id": "el_as_f2",
+        "name": "Passenger's under-dash No.2 fuse (10 A, small light)",
+        "from": "as_lt",
+        "to": "as_f2",
+        "kind": "fuse",
+        "ohms": 0.01,
+        "ratingA": 10,
+        "evidence": {
+          "value": "functional circuit extraction",
+          "status": "documented",
+          "source": "esm",
+          "locator": "ESM Headlights (without DRL), Front Position Lights, Taillights, License Plate Lights and Automatic Lighting Control Circuit Diagram; Fuse to Components Index (driver's and passenger's boxes); Ground Circuit Identification",
+          "note": "Fed by No.3-3 AS LT MAIN; the right front position light. Fuse resistance is an estimate."
+        }
+      },
+      {
+        "id": "el_park_r_drv",
+        "name": "Right front position light driver (passenger's MICU, E12 GRY)",
+        "from": "as_f2",
+        "to": "park_r",
+        "kind": "switch",
+        "ohms": 0.05,
+        "control": "parking",
+        "evidence": {
+          "value": "functional circuit extraction",
+          "status": "documented",
+          "source": "esm",
+          "locator": "ESM Headlights (without DRL), Front Position Lights, Taillights, License Plate Lights and Automatic Lighting Control Circuit Diagram; Fuse to Components Index (driver's and passenger's boxes); Ground Circuit Identification",
+          "note": "MICU intelligent power driver output; E12 GRY to the right front position light. The driver resistance is an estimate."
+        }
+      },
+      {
+        "id": "el_park_r",
+        "name": "Right front position light (5 W)",
+        "from": "park_r",
+        "to": "g201",
+        "kind": "load",
+        "ohms": 36.45,
+        "evidence": {
+          "value": "functional circuit extraction",
+          "status": "documented",
+          "source": "esm",
+          "locator": "ESM Design Specifications, Electrical ratings: Light bulbs; ESM Headlights (without DRL), Front Position Lights, Taillights, License Plate Lights and Automatic Lighting Control Circuit Diagram; Fuse to Components Index (driver's and passenger's boxes); Ground Circuit Identification",
+          "note": "5 W front position light; hot resistance at 13.5 V. Returns through G201."
+        }
+      },
+      {
+        "id": "el_rear_lamp_wire",
+        "name": "Small lights feed to the rear (D11 RED)",
+        "from": "park",
+        "to": "rear_lamps",
+        "kind": "wire",
+        "ohms": 0.05,
+        "evidence": {
+          "value": "functional circuit extraction",
+          "status": "documented",
+          "source": "esm",
+          "locator": "ESM Headlights (without DRL), Front Position Lights, Taillights, License Plate Lights and Automatic Lighting Control Circuit Diagram; Fuse to Components Index (driver's and passenger's boxes); Ground Circuit Identification",
+          "note": "D11 RED to both taillights and the two licence plate lights; harness resistance is an estimate."
+        }
+      },
+      {
+        "id": "el_rear_lamps",
+        "name": "Taillights and licence plate lights (4 x 5 W)",
+        "from": "rear_lamps",
+        "to": "g901",
+        "kind": "load",
+        "ohms": 9.11,
+        "evidence": {
+          "value": "functional circuit extraction",
+          "status": "documented",
+          "source": "esm",
+          "locator": "ESM Design Specifications, Electrical ratings: Light bulbs; ESM Headlights (without DRL), Front Position Lights, Taillights, License Plate Lights and Automatic Lighting Control Circuit Diagram; Fuse to Components Index (driver's and passenger's boxes); Ground Circuit Identification",
+          "note": "Two 5 W taillights and two 5 W licence plate lights in parallel; hot resistance at 13.5 V. Return through G901."
+        }
+      },
+      {
+        "id": "el_g302",
+        "name": "Ground G302 (left engine compartment)",
+        "from": "g302",
+        "to": "body_ground",
+        "kind": "wire",
+        "ohms": 0.01,
+        "evidence": {
+          "value": "functional circuit extraction",
+          "status": "documented",
+          "source": "esm",
+          "locator": "ESM Headlights (without DRL), Front Position Lights, Taillights, License Plate Lights and Automatic Lighting Control Circuit Diagram; Fuse to Components Index (driver's and passenger's boxes); Ground Circuit Identification",
+          "note": "Left headlight and left front position light return. Ground resistance is an estimate."
+        }
+      },
+      {
+        "id": "el_g201",
+        "name": "Ground G201 (right engine compartment)",
+        "from": "g201",
+        "to": "body_ground",
+        "kind": "wire",
+        "ohms": 0.01,
+        "evidence": {
+          "value": "functional circuit extraction",
+          "status": "documented",
+          "source": "esm",
+          "locator": "ESM Headlights (without DRL), Front Position Lights, Taillights, License Plate Lights and Automatic Lighting Control Circuit Diagram; Fuse to Components Index (driver's and passenger's boxes); Ground Circuit Identification",
+          "note": "Right headlight and right front position light return. Ground resistance is an estimate."
+        }
+      },
+      {
+        "id": "el_g901",
+        "name": "Ground G901 (rear harness)",
+        "from": "g901",
+        "to": "body_ground",
+        "kind": "wire",
+        "ohms": 0.01,
+        "evidence": {
+          "value": "functional circuit extraction",
+          "status": "documented",
+          "source": "esm",
+          "locator": "ESM Headlights (without DRL), Front Position Lights, Taillights, License Plate Lights and Automatic Lighting Control Circuit Diagram; Fuse to Components Index (driver's and passenger's boxes); Ground Circuit Identification",
+          "note": "Taillights and licence plate lights return. Ground resistance is an estimate."
+        }
       }
     ],
     "consumers": {
@@ -2426,23 +2798,23 @@
       "value": "functional circuit extraction",
       "status": "derived",
       "source": "repair",
-      "locator": "Printed 228 / PDF 229, A7/A9/A16 terminal table; K24Z sheets 4, 8-3, 8-11, 8-12; ground locations printed 400 / PDF 401; charging sheet printed 463 / PDF 465 and check printed 243-244 / PDF 244-245; PCM B45-B47 printed 231 / PDF 232; DTCs printed 225 / PDF 226; lighting sheets PDF 513-514; PCM terminal table printed 228-232 / PDF 229-233; sensor sheets 8-4 (PDF 487) and 8-8 (PDF 491); DTC table printed 222-226 / PDF 223-227",
+      "locator": "Printed 228 / PDF 229, A7/A9/A16 terminal table; K24Z sheets 4, 8-3, 8-11, 8-12; ground locations printed 400 / PDF 401; charging sheet printed 463 / PDF 465 and check printed 243-244 / PDF 244-245; PCM B45-B47 printed 231 / PDF 232; DTCs printed 225 / PDF 226; lighting sheets PDF 513-514; PCM terminal table printed 228-232 / PDF 229-233; sensor sheets 8-4 (PDF 487) and 8-8 (PDF 491); DTC table printed 222-226 / PDF 223-227; Honda ESM (Europe 2009): ECM/PCM inputs and outputs, DTC troubleshooting, fuse indexes, ground identification, headlight and charging circuit diagrams, component location indexes",
       "note": "Wiring connectivity, the two-second prime, PCM terminal voltages (A7, A9, A16, A24, B45-B47, VCC), the alternator regulated voltage and output, lamp wattages and the ELD/charging DTCs are documented. Battery capacity and internal resistance, consumer thresholds, branch resistances, relay pickup currents, the ELD characteristic and the instantaneous fuse clearing (twice rating) are estimates. Sensor circuits other than the 5 V supply are not included."
     },
     "battery": {
       "ohms": 0.01,
-      "capacityAh": 60,
+      "capacityAh": 45,
       "initialSoc": 0.85,
       "evidence": {
         "value": {
-          "capacityAh": 60,
+          "capacityAh": 45,
           "ohms": 0.01,
           "initialSoc": 0.85
         },
         "status": "estimated",
-        "source": "engineering",
-        "locator": "No battery rating is printed in the owner or repair manual",
-        "note": "Estimated 60 Ah battery. 0.010 Ohm internal resistance corresponds to a typical 520 A cold-cranking rating ((12.6 - 7.2) / 520). Starting state of charge 85 %. Open-circuit voltage 11.8-12.7 V with charge, and a polarization voltage that limits charge acceptance as the battery fills, are generic lead-acid estimates."
+        "source": "esm",
+        "locator": "ESM Design Specifications, Electrical ratings: Battery 12 V-45 Ah/20 HR (36 Ah/5 HR); ESM Battery Test",
+        "note": "Capacity 45 Ah (20-hour rate) is documented. The 0.010 Ohm internal resistance, 85 % starting charge, open-circuit voltage and polarization are generic lead-acid estimates. Service load test: three times the Ah rating (135 A) for 15 s must stay above 9.6 V."
       }
     },
     "signals": {
@@ -2470,7 +2842,7 @@
         "curve": [
           [
             -40,
-            4.75
+            4.9
           ],
           [
             -20,
@@ -2507,20 +2879,32 @@
           [
             140,
             0.2
+          ],
+          [
+            180,
+            0.08
           ]
         ],
         "evidence": {
           "value": {
-            "volts": [
-              0.1,
-              4.8
+            "endPoints": [
+              [
+                -40,
+                4.9
+              ],
+              [
+                180,
+                0.08
+              ]
             ]
           },
           "status": "estimated",
-          "source": "repair",
-          "locator": "Printed 230 / PDF 231, terminal B24",
-          "note": "B24 reads 0.1-4.8 V depending on coolant temperature (documented range). The NTC characteristic inside that range is a typical-thermistor estimate."
-        }
+          "source": "esm",
+          "locator": "ESM DTC Troubleshooting (K24Z), HDS readings for P0117/P0118; Printed 230 / PDF 231, terminal B24",
+          "note": "P0117 at about 180 degC or 0.08 V or less, P0118 at about -40 degC or 4.90 V or more: these are the curve end points and fault thresholds. B24 reads 0.1-4.8 V in service. The NTC shape between them is a typical-thermistor estimate."
+        },
+        "lowV": 0.08,
+        "highV": 4.9
       },
       "iat": {
         "positive": "iat_pcm",
@@ -2528,7 +2912,7 @@
         "curve": [
           [
             -40,
-            4.0
+            4.9
           ],
           [
             -20,
@@ -2565,53 +2949,67 @@
           [
             150,
             0.12
+          ],
+          [
+            180,
+            0.08
           ]
         ],
         "evidence": {
           "value": {
-            "volts": [
-              0.1,
-              4.0
+            "endPoints": [
+              [
+                -40,
+                4.9
+              ],
+              [
+                180,
+                0.08
+              ]
             ],
             "warmVolts": 1.8
           },
           "status": "estimated",
-          "source": "repair",
-          "locator": "Printed 230 / PDF 231, terminal B32",
-          "note": "B32 reads 0.1-4.0 V, about 1.8 V at normal operating temperature (documented). The characteristic places 1.8 V at 40 degC intake air; the curve shape and the intake temperature model are estimates."
-        }
+          "source": "esm",
+          "locator": "ESM DTC Troubleshooting (K24Z), HDS readings for P0112/P0113; Printed 230 / PDF 231, terminal B32",
+          "note": "P0112 at about 180 degC or 0.08 V or less, P0113 at about -40 degC or 4.90 V or more (curve end points and thresholds). B32 reads 0.1-4.0 V, about 1.8 V at normal operating temperature, placed at 40 degC intake air; the shape between is an estimate."
+        },
+        "lowV": 0.08,
+        "highV": 4.9
       },
       "map": {
         "positive": "map_pcm",
         "negative": "pcm_gnd",
         "curve": [
           [
-            10,
-            0.44
+            3,
+            0.23
           ],
           [
-            30,
-            1.0
-          ],
-          [
-            101.3,
-            3.0
-          ],
-          [
-            120,
-            3.53
+            160,
+            4.49
           ]
         ],
         "evidence": {
           "value": {
-            "keyOnVolts": 3.0,
-            "idleVolts": 1.0
+            "points": [
+              [
+                3,
+                0.23
+              ],
+              [
+                160,
+                4.49
+              ]
+            ]
           },
           "status": "derived",
-          "source": "repair",
-          "locator": "Printed 231 / PDF 232, terminal C11",
-          "note": "C11 reads about 3.0 V with the ignition ON (atmospheric) and about 1.0 V at idle (documented). Linear through both points with idle taken as 30 kPa (estimate)."
-        }
+          "source": "esm",
+          "locator": "ESM DTC Troubleshooting (K24Z), HDS readings for P0107/P0108; Printed 231 / PDF 232, terminal C11",
+          "note": "P0107 troubleshoots from about 3 kPa or 0.23 V or less and P0108 from about 160 kPa or 4.49 V or more: the HDS scale is linear through those points, which gives 2.90 V at 101.3 kPa (terminal table: about 3.0 V) and 1.0 V at about 31 kPa (terminal table: idle about 1.0 V)."
+        },
+        "lowV": 0.23,
+        "highV": 4.49
       },
       "maf": {
         "positive": "maf_vg_pcm",
@@ -2642,19 +3040,25 @@
             3.8
           ],
           [
-            200,
-            4.6
+            202,
+            4.89
           ]
         ],
         "evidence": {
           "value": {
-            "idleVolts": 1.3
+            "idleVolts": 1.3,
+            "top": [
+              202,
+              4.89
+            ]
           },
           "status": "estimated",
-          "source": "repair",
-          "locator": "Printed 230 / PDF 231, terminal B31",
-          "note": "B31 reads about 1.3 V at idle (documented), placed at the simulated 2.5 g/s idle air flow. The rest of the hot-film characteristic is an estimate."
-        }
+          "source": "esm",
+          "locator": "ESM DTC Troubleshooting (K24Z), HDS readings for P0102/P0103; Printed 230 / PDF 231, terminal B31",
+          "note": "P0102 at about 0 g/s or 0.1 V or less, P0103 at about 202 g/s or 4.89 V or more; B31 about 1.3 V at idle, placed at the simulated idle air flow. The rest of the hot-wire characteristic is an estimate."
+        },
+        "lowV": 0.1,
+        "highV": 4.89
       },
       "tps": {
         "positive": "tpsa_pcm",
@@ -2675,10 +3079,12 @@
             "openVolts": 3.9
           },
           "status": "documented",
-          "source": "repair",
-          "locator": "Printed 232 / PDF 233, terminal C20",
-          "note": "C20 reads about 0.8 V released and 3.9 V with the pedal pressed (ignition ON). Linear between them; full travel taken as wide open."
-        }
+          "source": "esm",
+          "locator": "ESM DTC Troubleshooting (K24Z), HDS readings for P0122/P0123; Printed 232 / PDF 233, terminal C20; ESM ECM/PCM Inputs and Outputs",
+          "note": "C20 reads about 0.8 V released and 3.9 V with the pedal pressed (ignition ON). Linear between them; full travel taken as wide open. Circuit faults are troubleshot from 0.3 V or less and 4.8 V or more."
+        },
+        "lowV": 0.3,
+        "highV": 4.8
       },
       "tps_b": {
         "positive": "tpsb_pcm",
@@ -2699,10 +3105,12 @@
             "openVolts": 4.1
           },
           "status": "documented",
-          "source": "repair",
-          "locator": "Printed 232 / PDF 233, terminal C21",
-          "note": "C21 reads about 1.7 V released and 4.1 V with the pedal pressed (ignition ON). Linear between them."
-        }
+          "source": "esm",
+          "locator": "ESM DTC Troubleshooting (K24Z), HDS readings for P0222/P0223; Printed 232 / PDF 233, terminal C21; ESM ECM/PCM Inputs and Outputs",
+          "note": "C21 reads about 1.7 V released and 4.1 V with the pedal pressed (ignition ON). Linear between them. Circuit faults are troubleshot from 0.3 V or less and 4.8 V or more."
+        },
+        "lowV": 0.3,
+        "highV": 4.8
       },
       "app_a": {
         "positive": "appa_pcm",
@@ -2723,10 +3131,12 @@
             "pressedVolts": 4.8
           },
           "status": "documented",
-          "source": "repair",
-          "locator": "Printed 228 / PDF 229, terminal A18",
-          "note": "A18 reads about 1.0 V released and 4.8 V pressed (ignition ON). Linear between them; pressed taken as full travel."
-        }
+          "source": "esm",
+          "locator": "ESM DTC Troubleshooting (K24Z), HDS readings for P2122/P2123; Printed 228 / PDF 229, terminal A18; ESM ECM/PCM Inputs and Outputs",
+          "note": "A18 reads about 1.0 V released and 4.8 V pressed (ignition ON). Linear between them; pressed taken as full travel. Circuit faults are troubleshot from 0.2 V or less and 4.9 V or more."
+        },
+        "lowV": 0.2,
+        "highV": 4.9
       },
       "app_b": {
         "positive": "appb_pcm",
@@ -2747,10 +3157,12 @@
             "pressedVolts": 2.4
           },
           "status": "documented",
-          "source": "repair",
-          "locator": "Printed 228 / PDF 229, terminal A19",
-          "note": "A19 reads about 0.5 V released and 2.4 V pressed (ignition ON): half the slope of sensor A. Linear between them."
-        }
+          "source": "esm",
+          "locator": "ESM DTC Troubleshooting (K24Z), HDS readings for P2127/P2128; Printed 228 / PDF 229, terminal A19; ESM ECM/PCM Inputs and Outputs",
+          "note": "A19 reads about 0.5 V released and 2.4 V pressed (ignition ON): half the slope of sensor A. Linear between them. Circuit faults are troubleshot from 0.2 V or less and 4.0 V or more."
+        },
+        "lowV": 0.2,
+        "highV": 4.0
       }
     }
   }

@@ -8,9 +8,10 @@ namespace {
 /// TCM_Status.TransTemp "not available": raw 0xFF (offset -40 degC), see resources/dbc/vehicle.dbc.
 constexpr double kTransTempNotAvailable = 215.0;
 /// Circuit-range checks. Generic sensors use a 0.2 / 4.8 V window. Sensors wired through a
-/// sourced circuit use 0.08 / 4.92 V (estimated), outside their documented 0.1-4.8 V ranges.
-bool rangeLow(const Sensor &s) { return s.voltage() < (s.config().wired ? 0.08 : 0.2); }
-bool rangeHigh(const Sensor &s) { return s.voltage() > (s.config().wired ? 4.92 : 4.8); }
+/// sourced circuit use their own limits (the profile's lowV / highV, inclusive as the service
+/// manual's "or less" / "or more" readings), defaulting to an estimated 0.08 / 4.92 V.
+bool rangeLow(const Sensor &s) { return s.config().wired ? s.voltage() <= s.config().lowVolts : s.voltage() < 0.2; }
+bool rangeHigh(const Sensor &s) { return s.config().wired ? s.voltage() >= s.config().highVolts : s.voltage() > 4.8; }
 } // namespace
 
 quint8 crc8J1850(const QByteArray &data)

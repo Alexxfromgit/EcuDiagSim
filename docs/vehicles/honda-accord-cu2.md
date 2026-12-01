@@ -15,6 +15,7 @@ CU2 Type S, K24Z3 2.4 petrol, automatic, left-hand drive. Personal offline use. 
 | [Honda Europe 2011 press kit](https://hondanews.eu/gb/en/cars/media/pressreleases/3540/honda-accord-press-kit) | Revision history | Contains later transmission changes and UK diesel Type S; do not substitute for 2009 petrol specifications |
 | [Honda repair portal](https://www.techinfo.honda-eu.com/en/automobile) | Potential authoritative locations, diagrams, diagnostic procedures | Public portal inspected; subscription repair content not accessed |
 | Supplied GLB | Static exterior, metadata attribution | 2011 exterior; 74 meshes, no animations; not mechanical CAD |
+| Honda Accord ESM, Europe 2009 (TL1, edition 1, March 2008), English, owner's disc | Design specifications, PCM inputs/outputs, DTC troubleshooting readings, fuse indexes, ground identification, wiring book, component locations, service tests | Manufacturer source; covers R20A/K24Z, M/T/A/T, LHD/RHD; page keys are cited with each fact |
 
 No scanned manual pages or binary models are committed. Source references are retained with
 the extracted facts. Do not redistribute the manuals as part of an installer.
@@ -153,7 +154,7 @@ runs the schema over every case to keep those marks honest:
 | A24 ELD 0.1-4.8 V with load; supply from ACG 7, ground G301, PCM 5 V pull-up | PDF 229, 465; DTCs PDF 226 | Range and causes documented; characteristic direction and 100 A full scale estimated |
 | PCM VCC about 5.0 V | PDF 229-232 tables | Documented |
 | AS LT MAIN 50 A, DR LT MAIN 40 A, Multiplex lamp drivers; 55/60/5 W bulbs | PDF 513-514 | Feeds and wattages documented; lamp fuses/grounds lumped |
-| Battery 60 Ah, 0.010 Ohm, 85 % initial charge | No manual rating | Estimated (typical 520 A CCA) |
+| Battery 45 Ah (20 h), 0.010 Ohm, 85 % initial charge | ESM electrical ratings (0.5.1) | Capacity documented; resistance and charge estimated |
 | P1297/P1298 at A24 below 0.08 V / above 4.92 V for 3 s | PDF 226 gives codes and causes only | Thresholds and debounce estimated |
 | Alternator rectifier and 100 A output limit | PDF 244: at least 87.5 A at 13.5 V | Forward-only conduction modelled; limit estimated |
 
@@ -167,7 +168,7 @@ the L input; other vehicles keep the generic voltage-based lamp.
 
 Known limits: battery constants and charge acceptance are generic estimates with surface-charge
 settling shortened to seconds; the PCM's load-dependent ALTC strategy and P1549 are not modelled;
-lamp inrush and individual lamp fuses/grounds are not represented; light mains are assumed to pass
+lamp inrush is not represented (individual lamp fuses and grounds were added in 0.5.1); light mains are assumed to pass
 through the ELD with No.3-1.
 
 ## Engine sensor circuits chapter (0.5.0)
@@ -197,8 +198,8 @@ to 96 nodes and 160 branches; elimination now uses forward elimination and back 
 | ECT1/IAT NTC characteristics, 2.2 kOhm pull-ups | Ranges only | Estimated inside the documented ranges |
 | MAF characteristic | 1.3 V at idle | Idle point documented, rest estimated |
 | 1 MOhm signal pull-downs, track resistances | None | Estimated |
-| Range thresholds 0.08 / 4.92 V; 10 % correlation; limp 25 %, idle with no track | DTC table gives codes and causes only | Estimated |
-| A25 colour BRN/WHT (sheet) versus Br/B (table) | Sheet 8-8 and PDF 229 | Conflict noted; connection per the sheet |
+| Per-sensor range limits (0.5.1: ESM DTC troubleshooting readings) | ESM P0102-P2128 pages | Documented; debounce, 10 % correlation and limp reactions estimated |
+| A25 colour BRN/WHT | Sheet 8-8 and the ESM terminal table | Documented (the secondary table's Br/B was a misprint) |
 
 Diagnostic behaviour now available: key-on and idle terminal voltages match the tables; an open
 SG2 reads ECT1 and IAT cold together (P0118 + P0113) with substitute values; a short on VCC3 loses
@@ -211,9 +212,36 @@ the MAF loses its output with an open supply or VG- return (P0102, engine-OBD pa
 Known limits: the engine-OBD pack's oxygen sensor is a generic narrowband cell (the K24Z3 uses an
 A/F sensor), so the pack stays optional. ECT2 (A34), knock, cam and crank sensor wiring, the A/F
 and secondary oxygen sensors, the oil pressure switch (B7) and the transmission sensors on SG2/VCC2
-are not wired. The output shaft speed sensor is a supply load only. Sensor locations are not
-sourced, so no new 3D markers were added. The ETCS relay, DBW fuse 18 and the throttle motor are not
+are not wired. The output shaft speed sensor is a supply load only. Sensor locations were
+added in 0.5.1 from the ESM location drawings. The ETCS relay, DBW fuse 18 and the throttle motor are not
 part of the circuit.
+
+## Honda ESM cross-check (0.5.1)
+
+The owner supplied Honda's own Electronic Service Manual for the European 2009 Accord. It was
+indexed (2,964 contents entries, 3,358 pages); diagrams were read by composing each figure with its
+text overlay. The ESM confirms the extracted circuits and replaces most estimates in the
+implemented areas:
+
+| Area | ESM evidence | Change |
+| --- | --- | --- |
+| PCM terminals A/B/C (49P, K24Z) | ECM/PCM Inputs and Outputs | Every modelled pin, colour and voltage confirmed; A25 VCC5 is BRN/WHT |
+| Grounds | Ground Circuit Identification | G101 (PCM, engine harness), G301 (ELD), G603 (fuel pump) confirmed |
+| Charging | Alternator specifications, charging troubleshooting, wiring sheet 9 | Rated 105 A at 13.5 V: 0.0095 Ohm, limited at 105 A (was 87.5 A / 100 A estimate); 13.9-15.1 V check uses the high beams; IG fuse No.7 is 15 A |
+| Battery | Design specifications | 45 Ah (20 h) instead of an estimated 60 Ah; service load test 135 A for 15 s above 9.6 V |
+| Lighting | Headlight circuit diagram, fuse indexes, ground identification | Individual fuses (driver's 30/28/27, passenger's 4/1/2), MICU outputs (F21, F13, F10/D11, E10, E2, E12), grounds G302, G201, G901; 55 W H11, 60 W HB3, 5 W small lamps |
+| Sensor limits | DTC troubleshooting HDS readings | MAP 0.23/4.49 V (3/160 kPa), MAF 0.1/4.89 V (0/202 g/s), ECT/IAT 0.08/4.90 V (180/-40 degC), TP 0.3/4.8 V, APP A 0.2/4.9 V, APP B 0.2/4.0 V |
+| Sensor characteristics | Same readings | MAP linear through both points (2.90 V atmospheric, 1.0 V at 31 kPa); ECT/IAT and MAF end points documented, shapes between them still estimated |
+| ELD | P1297/P1298 troubleshooting | HDS reads amperes: 72 A or more at the low-voltage code, 0.2 A or less at the high one; confirms voltage falls with load |
+| Vehicle | Design specifications, idle speed inspection, fuel supply description | K24Z3 A/T kerb mass 1,607 kg; MM7A ratios 2.651/1.613/1.081/0.772/0.566, R 2.000, final 4.437 (now documented); idle 800 +/- 50 rpm in P/N; fuel cutoff 7,300 rpm; track 1.5925 m |
+| 3D | PGM-FI and ETCS component location indexes | Markers for ECT1, MAP, MAF/IAT, throttle body and pedal module (assembly documented, coordinates estimated from the perspective drawings) |
+
+Also recorded but not yet modelled: starter 1.6 kW (bench draw 80 A or less at 11.5 V), fuel
+pressure 330-380 kPa, deceleration fuel cut above 850 rpm (A/T) and 5,000 rpm stationary cut,
+ECT2 on A34 with VCC6/SG6, oil pressure switch B7, the A/F sensor (C29/C30, about 2.2/1.8 V at idle),
+the ETCS relay and DBW fuse 18, P1549 and P16BB/P16BC. The secondary Legion-Avtodata book remains
+cited where its page numbers were the original extraction source. The online parts catalogue
+offered as a fallback was not needed.
 
 ## Remaining work and acceptance criteria
 
@@ -362,3 +390,16 @@ Engine sensor circuits verification (0.5.0):
 - Offline browser check with the supplied GLB passed against the staged 0.5.0 package in
   build/honda-0.5-addons/honda-accord-cu2. The native Qt viewer check was not repeated: this chapter
   adds no 3D markers or viewer changes.
+
+
+ESM cross-check verification (0.5.1):
+
+- All 15 CTest suites passed. The Honda electrical suite has 79 checks, adding documented sensor
+  thresholds (including APP B's 4.0 V limit), individual lamp fuses and grounds (open G302, a short
+  that blows No.30 alone) and the ESM service specifications; lesson 05 now checks the charging
+  voltage with the high beams on.
+- Python packaging/schema suite: 14 tests, 5 platform/opt-in skips; 63 shared invalid-circuit cases.
+  Node viewer suite: 18 passed.
+- Offline browser check passed with the supplied GLB against build/honda-0.5-addons (0.5.1); it now
+  uses an unmapped crankshaft sensor for the no-generic-marker rule and checks the ECT marker's ESM
+  location evidence. Review images are in build/honda-0.5-review.

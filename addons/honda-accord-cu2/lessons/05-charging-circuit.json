@@ -36,6 +36,11 @@
       "value": "low"
     },
     {
+      "action": "input",
+      "name": "highBeam",
+      "value": true
+    },
+    {
       "action": "wait",
       "ms": 2000
     },
@@ -45,7 +50,7 @@
       "reference": "engine_ground",
       "op": ">",
       "value": 13.9,
-      "note": "Printed 243: regulated output 13.9-15.1 V, measured with the headlights on."
+      "note": "ESM charging check: 13.9-15.1 V at the alternator, 2,000 rpm with the high beams on."
     },
     {
       "action": "expect",
@@ -53,6 +58,11 @@
       "reference": "engine_ground",
       "op": "<",
       "value": 15.1
+    },
+    {
+      "action": "input",
+      "name": "highBeam",
+      "value": false
     },
     {
       "action": "headlamps",
