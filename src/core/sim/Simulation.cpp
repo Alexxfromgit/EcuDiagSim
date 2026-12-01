@@ -246,7 +246,7 @@ void Simulation::applyFault(const QString &id, const Fault &fault)
             // Repaired and inflated to the placard again.
             m_vehicle.tyreLeakBarPerS = {};
             for (int i = 0; i < 4; ++i)
-                m_vehicle.setTyrePressureCold(i, std::max(m_vehicle.tyrePressureCold(i), VehicleModel::kPlacardBar));
+                m_vehicle.setTyrePressureCold(i, std::max(m_vehicle.tyrePressureCold(i), m_vehicle.params().placardBar));
         }
     } else if (id.startsWith(QLatin1String("tpms_"))) {
         const qsizetype wheel = QStringList{QStringLiteral("tpms_fl"), QStringLiteral("tpms_fr"),

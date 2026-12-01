@@ -16,8 +16,9 @@
 #include <QtWebEngineCore/QWebEngineUrlScheme>
 #include <QtWebEngineCore/QWebEngineUrlSchemeHandler>
 #include <QtWebEngineCore/QWebEngineUrlRequestJob>
-#include <QFile>
+#include <QBuffer>
 #include <QPointer>
+#include <QThreadPool>
 
 class VehicleModelHandler final : public QWebEngineUrlSchemeHandler
 {
@@ -38,17 +39,39 @@ public:
             job->fail(QWebEngineUrlRequestJob::RequestDenied);
             return;
         }
-        const QString path = m_controller->modelAssetFile(vehicle);
-        auto *file = new QFile(path, job);
-        if (path.isEmpty() || !file->open(QIODevice::ReadOnly) || file->size() > ecusim::addonlimits::kMaxFileBytes) {
+        const auto asset = m_controller->modelAsset(vehicle);
+        if (!asset) {
             job->fail(QWebEngineUrlRequestJob::UrlNotFound);
             return;
         }
-        // The viewer's qrc origin is the only initiator answered above, so allowing any origin
-        // here exposes nothing further; the qrc origin has no portable serialization to echo.
-        job->setAdditionalResponseHeaders({{QByteArray("Access-Control-Allow-Origin"), QByteArray("*")},
-            {QByteArray("Cache-Control"), QByteArray("no-store")}, {QByteArray("X-Content-Type-Options"), QByteArray("nosniff")}});
-        job->reply(QByteArray("model/gltf-binary"), file);
+        // Never stream the path as it is now: whatever is there (a replaced file, a new link)
+        // is read once, and only bytes whose SHA-256 equals the validated inventory digest are
+        // served. Reading and hashing up to 150 MB runs on a worker thread.
+        QPointer<QWebEngineUrlRequestJob> pending(job);
+        QPointer<QObject> self(this);
+        QThreadPool::globalInstance()->start([pending, self, asset = *asset] {
+            auto bytes = ecusim::AddonRegistry::readVerified(asset.path, asset.sha256);
+            QMetaObject::invokeMethod(self ? self.data() : QCoreApplication::instance(),
+                [pending, bytes = std::move(bytes)]() mutable {
+                    if (!pending)
+                        return; // the request was cancelled meanwhile
+                    if (!bytes) {
+                        pending->fail(QWebEngineUrlRequestJob::UrlNotFound);
+                        return;
+                    }
+                    auto *buffer = new QBuffer(pending);
+                    buffer->setData(std::move(*bytes));
+                    buffer->open(QIODevice::ReadOnly);
+                    // The viewer's qrc origin is the only initiator answered above, so allowing any
+                    // origin here exposes nothing further; the qrc origin has no portable
+                    // serialization to echo.
+                    pending->setAdditionalResponseHeaders({{QByteArray("Access-Control-Allow-Origin"), QByteArray("*")},
+                        {QByteArray("Cache-Control"), QByteArray("no-store")},
+                        {QByteArray("X-Content-Type-Options"), QByteArray("nosniff")}});
+                    pending->reply(QByteArray("model/gltf-binary"), buffer);
+                },
+                Qt::QueuedConnection);
+        });
     }
 private:
     QPointer<AppController> m_controller;
@@ -133,12 +156,21 @@ int main(int argc, char *argv[])
     }
 #endif
     if (controller) {
+        // The catalog is verified in the background, and the saved add-on vehicle is restored
+        // when the first scan completes (which rebuilds the simulation). A start-up vehicle or
+        // lesson needs that done first, or the lesson would run on the wrong vehicle or be reset.
+        if (parser.isSet(vehicleOpt) || parser.isSet(scenarioOpt)) {
+            if (!controller->waitForAddons()) {
+                qWarning("Add-ons are still being checked; starting with the original sedan");
+                controller->cancelPendingVehicle();
+            }
+        }
         if (parser.isSet(vehicleOpt)) {
-            // The catalog is verified in the background; a start-up choice needs it complete.
-            controller->waitForAddons();
             controller->setVehicleId(parser.value(vehicleOpt));
-            if (controller->vehicleId() != parser.value(vehicleOpt))
+            if (controller->vehicleId() != parser.value(vehicleOpt)) {
                 qWarning("--vehicle: no installed vehicle with this ID; using the original sedan");
+                controller->cancelPendingVehicle(); // never switched later, under a running lesson
+            }
         }
         if (parser.isSet(speedOpt))
             controller->setSpeedFactor(parser.value(speedOpt).toDouble());

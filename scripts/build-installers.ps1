@@ -60,6 +60,25 @@ function Invoke-Native([string]$What, [scriptblock]$Command) {
     if ($LASTEXITCODE) { throw "$What failed (exit code $LASTEXITCODE)" }
 }
 
+# Manifest values become paths below, before scripts\package-addon.py validates the package: they
+# get the packager's rules first (ID, portable relative path, no links), so a crafted manifest
+# cannot make this script write outside its temporary copy.
+$AddOnIdPattern = '^[a-z0-9][a-z0-9-]{0,63}$'
+$ModelPathPattern = '^[A-Za-z0-9][A-Za-z0-9._-]*(/[A-Za-z0-9][A-Za-z0-9._-]*)*\.glb$'
+
+function Test-NoLinks([string]$Path) {
+    # The folder itself and everything below it: no symbolic links, junctions or other reparse points.
+    $items = @(Get-Item -LiteralPath $Path -Force) + @(Get-ChildItem -LiteralPath $Path -Recurse -Force -ErrorAction Stop)
+    -not ($items | Where-Object { $_.Attributes -band [IO.FileAttributes]::ReparsePoint })
+}
+
+function Assert-Inside([string]$Root, [string]$Path) {
+    $base = [IO.Path]::GetFullPath($Root).TrimEnd('\') + '\'
+    $full = [IO.Path]::GetFullPath($Path)
+    if (-not $full.StartsWith($base, [StringComparison]::OrdinalIgnoreCase)) { throw "Refusing a path outside $Root`: $Path" }
+    $full
+}
+
 # A real file, not a missing one or a Git LFS pointer left by a clone without 'git lfs pull'.
 function Test-RealFile([string]$Path) {
     if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) { return $false }
@@ -157,10 +176,20 @@ try {
     foreach ($package in $packages) {
         $manifest = Get-Content -LiteralPath (Join-Path $package.FullName 'addon.json') -Raw | ConvertFrom-Json
         $id = $manifest.id
+        if ($id -isnot [string] -or $id -cnotmatch $AddOnIdPattern) { throw "Invalid add-on ID in $($package.FullName)\addon.json" }
+        if ($manifest.version -isnot [string] -or $manifest.version -notmatch '^\d+\.\d+\.\d+$') {
+            throw "Invalid version in $($package.FullName)\addon.json"
+        }
         Write-Host "`n== Add-on $id $($manifest.version) ($($package.FullName)) ==" -ForegroundColor Cyan
+        if (-not (Test-NoLinks $package.FullName)) { throw "Linked content in $($package.FullName) is not permitted" }
 
-        $missing = @($manifest.vehicles | ForEach-Object { $_.model } | Where-Object { $_ } | Select-Object -Unique |
-            Where-Object { -not (Test-RealFile (Join-Path $package.FullName $_)) })
+        $models = @($manifest.vehicles | ForEach-Object { $_.model } | Where-Object { $_ } | Select-Object -Unique)
+        foreach ($relative in $models) {
+            if ($relative -isnot [string] -or $relative.Length -gt 200 -or $relative -cnotmatch $ModelPathPattern) {
+                throw "Invalid model path in $id`: $relative"
+            }
+        }
+        $missing = @($models | Where-Object { -not (Test-RealFile (Assert-Inside $package.FullName (Join-Path $package.FullName $_))) })
         $source = $package.FullName
         if ($missing) {
             $given = $Models[$id]
@@ -177,8 +206,10 @@ try {
                 if (-not $model) { throw "-Models for $id has no entry for $relative" }
                 $model = Resolve-FullPath $model
                 if (-not (Test-RealFile $model)) { throw "Model for $id not found (or an LFS pointer): $model" }
-                $target = Join-Path $source $relative
+                $target = Assert-Inside $source (Join-Path $source $relative)
                 New-Item -ItemType Directory -Path (Split-Path -Parent $target) -Force | Out-Null
+                # Every existing folder on the way must be a real one (no link out of the copy).
+                if (-not (Test-NoLinks $source)) { throw "Linked content in the copy of $id" }
                 Copy-Item -LiteralPath $model -Destination $target -Force
                 Write-Host "  $relative <- $model"
             }

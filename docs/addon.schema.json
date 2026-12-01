@@ -191,7 +191,7 @@
     "path": {
       "type": "string",
       "maxLength": 200,
-      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*(/[A-Za-z0-9][A-Za-z0-9._-]*)*\\.(glb|json|txt|md)$"
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*(/[A-Za-z0-9][A-Za-z0-9._-]*)*\\.([Gg][Ll][Bb]|[Jj][Ss][Oo][Nn]|[Tt][Xx][Tt]|[Mm][Dd])$"
     },
     "equipment": {
       "type": "array",

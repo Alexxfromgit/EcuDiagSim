@@ -1,5 +1,5 @@
 {
-  "$comment": "Shared by tests/test_addon_packaging.py (packager) and tests/tst_addons.cpp (registry). A case patches the base package (JSON merge patch; null removes a key; 'vehicle' patches vehicles[0]). File content '@glb' is a minimal valid binary glTF 2.0; '@glb-v1' declares version 1; '@glb-truncated' declares more bytes than the file has. 'skipOnWindows' cases cannot be created through the Win32 API. 'schemaRejects' marks invalid cases docs/addon.schema.json must reject on its own; the rest need file contents or cross-field checks.",
+  "$comment": "Shared by tests/test_addon_packaging.py (packager) and tests/tst_addons.cpp (registry). A case patches the base package (JSON merge patch; null removes a key, the string '@null' sets a literal JSON null; 'vehicle' patches vehicles[0]). File content '@glb' is a minimal valid binary glTF 2.0; '@glb-v1' declares version 1; '@glb-truncated' declares more bytes than the file has; '@glb-header-only' is a 12-byte header; '@glb-bin-first' starts with a BIN chunk; '@glb-chunk-overrun' has a JSON chunk longer than the file; '@glb-external-buffer' references a separate .bin file; '@glb-with-bin' is valid with an embedded BIN chunk. 'skipOnWindows' cases cannot be created through the Win32 API. 'schemaRejects' marks invalid cases docs/addon.schema.json must reject on its own; the rest need file contents or cross-field checks.",
   "base": {
     "manifest": {
       "schemaVersion": 1,
@@ -105,6 +105,33 @@
       }
     },
     {
+      "name": "multi-line descriptions",
+      "valid": true,
+      "manifest": {
+        "description": "First line.\nSecond line."
+      },
+      "vehicle": {
+        "description": "Six-speed gearbox.\nTwo-wheel ABS."
+      }
+    },
+    {
+      "name": "license file with an uppercase extension",
+      "valid": true,
+      "manifest": {
+        "licenseFile": "docs/NOTICE.TXT"
+      },
+      "files": {
+        "docs/NOTICE.TXT": "Synthetic notice.\n"
+      }
+    },
+    {
+      "name": "binary chunk in the model",
+      "valid": true,
+      "files": {
+        "models/vehicle.glb": "@glb-with-bin"
+      }
+    },
+    {
       "name": "schema version 2",
       "valid": false,
       "manifest": {
@@ -157,6 +184,55 @@
       "valid": false,
       "manifest": {
         "name": "Bad\u0007name"
+      },
+      "schemaRejects": true
+    },
+    {
+      "name": "line feed in publisher",
+      "valid": false,
+      "manifest": {
+        "publisher": "Line one\nLine two"
+      },
+      "schemaRejects": true
+    },
+    {
+      "name": "line feed in vehicle name",
+      "valid": false,
+      "vehicle": {
+        "name": "Test\nbike"
+      },
+      "schemaRejects": true
+    },
+    {
+      "name": "null description",
+      "valid": false,
+      "manifest": {
+        "description": "@null"
+      },
+      "schemaRejects": true
+    },
+    {
+      "name": "null minimum app version",
+      "valid": false,
+      "manifest": {
+        "minAppVersion": "@null"
+      },
+      "schemaRejects": true
+    },
+    {
+      "name": "null lesson list",
+      "valid": false,
+      "vehicle": {
+        "lessons": "@null"
+      },
+      "schemaRejects": true
+    },
+    {
+      "name": "null equipment options",
+      "valid": false,
+      "vehicle": {
+        "equipmentOptions": "@null",
+        "defaultEquipment": []
       },
       "schemaRejects": true
     },
@@ -294,6 +370,34 @@
       }
     },
     {
+      "name": "GLB header without chunks",
+      "valid": false,
+      "files": {
+        "models/vehicle.glb": "@glb-header-only"
+      }
+    },
+    {
+      "name": "GLB starting with a binary chunk",
+      "valid": false,
+      "files": {
+        "models/vehicle.glb": "@glb-bin-first"
+      }
+    },
+    {
+      "name": "GLB chunk beyond the file",
+      "valid": false,
+      "files": {
+        "models/vehicle.glb": "@glb-chunk-overrun"
+      }
+    },
+    {
+      "name": "GLB with an external buffer",
+      "valid": false,
+      "files": {
+        "models/vehicle.glb": "@glb-external-buffer"
+      }
+    },
+    {
       "name": "model is not a path",
       "valid": false,
       "vehicle": {
@@ -349,6 +453,13 @@
       "valid": false,
       "lesson": {
         "name": null
+      }
+    },
+    {
+      "name": "null lesson topics",
+      "valid": false,
+      "lesson": {
+        "topics": "@null"
       }
     },
     {

@@ -57,7 +57,7 @@ as *failed* if at least one expectation was not met.
 | `log` | `text`: a line for the lesson log, nothing else happens |
 | `input` | `name`: `highBeam`, `turnLeft`, `turnRight`, `hazard`, `doorLock`, `doorFL`, `doorFR`, `doorRL`, `doorRR`, `seatBelt` (driver buckled, airbag system); motorcycle: `sideStand` (down), `engineStop` (STOP), `tippedOver`; `value`: true / false. Left and right turn signals exclude each other, as on the stalk. |
 | `clutch` | manual car, motorcycle: `value`: 0…100 % pulled (100 = disengaged) |
-| `manualGear` | manual car, motorcycle: `value`: -1 reverse (manual car), 0 neutral, 1…6. Fails unless the clutch is pulled beyond 80 %, and for reverse unless stationary. |
+| `manualGear` | manual car, motorcycle: `value`: -1 reverse (manual car), 0 neutral, 1…6. Fails unless the clutch is pulled beyond 80 %, for reverse unless stationary, and on the motorcycle's sequential gearbox unless the gear is one lever stroke away (order 1-N-2-3-4-5-6). |
 | `rearBrake` | motorcycle: `value`: rear pedal 0…100 %; `brake` is then the front lever |
 
 ## Time
@@ -89,6 +89,7 @@ completed); `clearFault` instead puts the old, configured part back.
 | `intake_leak` | `failure` (a vacuum leak behind the air flow meter) — engine OBD pack only |
 | `ignition_coils` | `misfire`, `p1` = cylinder 1…4 (default 3) — engine OBD pack only |
 | `tyres` | `leak`, `p1` = tyre 1 FL, 2 FR, 3 RL, 4 RR (motorcycle: 1 front, 2 rear; default 1), 0.6 bar a minute; `clearFault` plugs and inflates |
+| `gear_position` | the sensor faults above — manual gearbox only (P0914) |
 | `side_stand` `clutch_switch` `engine_stop` `tilt` | the sensor faults above — motorcycle rider switches (P1601–P1604) |
 | `tpms_fl` `tpms_fr` `tpms_rl` `tpms_rr` | `failure` (flat battery: silent), `unconfigured` (new sensor, new ID) — TPMS only |
 | `airbag_driver` `airbag_passenger` | `open`, `short_gnd` (squib circuit) — airbag system only |

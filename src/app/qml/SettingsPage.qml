@@ -189,7 +189,8 @@ Popup {
                                 }
                                 Button {
                                     text: "License"
-                                    visible: modelData.licenseUrl !== ""
+                                    // Only a verified package offers its license (a file inside the package).
+                                    visible: modelData.active && modelData.licenseUrl !== ""
                                     onClicked: Qt.openUrlExternally(modelData.licenseUrl)
                                     ToolTip.visible: hovered
                                     ToolTip.text: "Open the package's license and attribution file"
@@ -320,6 +321,7 @@ Popup {
                                     Layout.fillWidth: true
                                     visible: card.modelData.lessons.length > 0
                                     text: "Lessons: " + card.modelData.lessons.join(" · ")
+                                    textFormat: Text.PlainText // add-on lesson names, shown as written
                                     color: Theme.textDim
                                     font.pixelSize: 11
                                     wrapMode: Text.WordWrap

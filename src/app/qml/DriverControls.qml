@@ -206,14 +206,19 @@ Panel {
                 Repeater {
                     // Gear numbers: -1 R (if fitted), 0 N, 1..6.
                     model: App.reverseGear ? [-1, 0, 1, 2, 3, 4, 5, 6] : [0, 1, 2, 3, 4, 5, 6]
+                    // Not checkable: the highlight follows the gear the controller accepted, so a
+                    // refused shift (clutch, reverse, sequential order) never shows as selected.
                     Button {
                         required property int modelData
+                        readonly property bool engaged: App.manualGear === modelData
                         text: modelData < 0 ? "R" : modelData === 0 ? "N" : modelData
                         implicitWidth: 34
-                        checkable: true
-                        checked: App.manualGear === modelData
-                        highlighted: checked
+                        highlighted: engaged
+                        // Sequential gearbox: only the positions one lever stroke away.
+                        enabled: engaged || App.gearReachable(App.manualGear, modelData)
                         onClicked: App.manualGear = modelData
+                        Accessible.name: (modelData < 0 ? "Reverse" : modelData === 0 ? "Neutral" : "Gear " + modelData)
+                            + (engaged ? ", engaged" : "")
                     }
                 }
             }

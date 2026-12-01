@@ -486,8 +486,9 @@ QVariantMap AppController::cluster() const
     QString gear = QString::fromLatin1(kSelector[std::clamp(c.selector, 0, 3)]);
     if (c.selector == 3 && c.gear >= 1 && c.gear <= 6)
         gear += QString::number(c.gear);
-    if (manualTransmission()) // the ECM reports reverse as gear 7, as the automatic does
-        gear = c.gear == 7 ? QStringLiteral("R") : c.gear == 0 ? QStringLiteral("N") : QString::number(c.gear);
+    if (manualTransmission()) // the ECM reports reverse as gear 7, as the automatic does; 15 invalid
+        gear = c.gear == 7 ? QStringLiteral("R") : c.gear == 0 ? QStringLiteral("N")
+            : c.gear >= 1 && c.gear <= 6 ? QString::number(c.gear) : QString();
     return {{QStringLiteral("powered"), c.powered},
         {QStringLiteral("speed"), c.speedKph},
         {QStringLiteral("rpm"), c.rpm},
@@ -930,8 +931,10 @@ QVariantList AppController::installedAddons() const
         list.append(QVariantMap{{QStringLiteral("id"), addon.id}, {QStringLiteral("name"), addon.name},
             {QStringLiteral("version"), addon.version}, {QStringLiteral("publisher"), addon.publisher},
             {QStringLiteral("description"), addon.description}, {QStringLiteral("license"), addon.license},
-            {QStringLiteral("licenseFile"), addon.licenseFile},
-            {QStringLiteral("licenseUrl"), addon.licenseFile.isEmpty() ? QString() : QUrl::fromLocalFile(addon.licenseFile).toString()},
+            // Only a verified package's own license file (readAddon sets it after validation).
+            {QStringLiteral("licenseFile"), addon.valid() ? addon.licenseFile : QString()},
+            {QStringLiteral("licenseUrl"), addon.valid() && !addon.licenseFile.isEmpty()
+                    ? QUrl::fromLocalFile(addon.licenseFile).toString() : QString()},
             {QStringLiteral("error"), addon.error},
             {QStringLiteral("active"), addon.valid()}, {QStringLiteral("vehicleCount"), addon.vehicles.size()}});
     return list;
@@ -1064,6 +1067,10 @@ void AppController::setManualGear(int gear)
         setMessage(QStringLiteral("Pull the clutch fully before changing gear."));
         return;
     }
+    if (!shiftReachable(m_sim->vehicle().params(), d.manualGear, gear)) {
+        setMessage(QStringLiteral("Sequential gearbox: one gear per lever stroke, in the order 1-N-2-3-4-5-6."));
+        return;
+    }
     if ((gear < 0 || d.manualGear < 0) && m_sim->vehicle().speedKph() > 1) {
         setMessage(QStringLiteral("Stop before selecting or leaving reverse."));
         return;
@@ -1071,6 +1078,12 @@ void AppController::setManualGear(int gear)
     d.manualGear = gear;
     d.selector = gear < 0 ? Selector::R : gear > 0 ? Selector::D : Selector::N;
     emit inputsChanged();
+}
+
+bool AppController::gearReachable(int from, int to) const
+{
+    return manualTransmission() && to >= (reverseGear() ? -1 : 0) && to <= 6
+        && shiftReachable(m_sim->vehicle().params(), from, to);
 }
 
 void AppController::setClutch(double percent)

@@ -299,15 +299,23 @@ void tst_App::modelFileIsBoundToTheSelectedVehicle()
     writeAddonFixture(directory.path(), QStringLiteral("other-car"), QStringLiteral("other-car"), QStringLiteral("manual-car"));
     AppController app;
     QVERIFY(app.waitForAddons());
-    QVERIFY(app.modelAssetFile(QStringLiteral("large-car")).isEmpty()); // not selected
+    QVERIFY(!app.modelAsset(QStringLiteral("large-car"))); // not selected
     app.setVehicleId(QStringLiteral("large-car"));
     QCOMPARE(app.modelAssetSize(), qint64(model.size()));
     QCOMPARE(app.modelAssetName(), QStringLiteral("model.glb"));
-    QCOMPARE(app.modelAssetFile(QStringLiteral("large-car")), QDir(installed).filePath(QStringLiteral("model.glb")));
-    QVERIFY(app.modelAssetFile(QStringLiteral("other-car")).isEmpty()); // only the selected vehicle
-    QVERIFY(app.modelAssetFile(QStringLiteral("sedan")).isEmpty());
+    const auto asset = app.modelAsset(QStringLiteral("large-car"));
+    QVERIFY(asset);
+    QCOMPARE(asset->path, QDir(installed).filePath(QStringLiteral("model.glb")));
+    // What the model handler serves: the validated bytes, and nothing once the file is replaced.
+    QCOMPARE(AddonRegistry::readVerified(asset->path, asset->sha256).value_or(QByteArray()), model);
+    QByteArray replaced = model;
+    replaced[replaced.size() - 1] = 'x';
+    writeAddonFile(installed, QStringLiteral("model.glb"), replaced);
+    QVERIFY(!AddonRegistry::readVerified(asset->path, asset->sha256));
+    QVERIFY(!app.modelAsset(QStringLiteral("other-car"))); // only the selected vehicle
+    QVERIFY(!app.modelAsset(QStringLiteral("sedan")));
     app.setVehicleId(QStringLiteral("sedan"));
-    QVERIFY(app.modelAssetFile(QStringLiteral("large-car")).isEmpty());
+    QVERIFY(!app.modelAsset(QStringLiteral("large-car")));
     QCOMPARE(app.modelAssetSize(), 0);
 }
 
@@ -330,10 +338,24 @@ void tst_App::manualControlsAreGuarded()
     QCOMPARE(app.selector(), 3); // the selector mirrors the gear for the views
     app.setManualGear(-1);
     QCOMPARE(app.manualGear(), -1);
+    QVERIFY(app.gearReachable(-1, 6)); // the car's H-pattern gearbox skips gears freely
     app.setVehicleId(QStringLiteral("test-motorcycle"));
     app.setClutch(100);
     app.setManualGear(-1); // no reverse on the motorcycle
     QCOMPARE(app.manualGear(), 0);
+    // Sequential gearbox, 1-N-2-3-4-5-6: one position per lever stroke.
+    QVERIFY(!app.gearReachable(0, 6));
+    QVERIFY(app.gearReachable(0, 1) && app.gearReachable(0, 2) && app.gearReachable(1, 2) && app.gearReachable(2, 1));
+    QVERIFY(!app.gearReachable(1, 3) && !app.gearReachable(3, 0));
+    app.setManualGear(6);
+    QCOMPARE(app.manualGear(), 0);
+    QVERIFY(app.message().contains(QStringLiteral("Sequential")));
+    for (int gear : {1, 2, 3, 4, 5, 6}) {
+        app.setManualGear(gear);
+        QCOMPARE(app.manualGear(), gear);
+    }
+    app.setManualGear(2); // no skipping down either
+    QCOMPARE(app.manualGear(), 6);
     app.setSteering(90);
     QCOMPARE(app.steering(), 35.0);
     app.setVehicleId(QStringLiteral("sedan"));

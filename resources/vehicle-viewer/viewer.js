@@ -320,6 +320,9 @@ class VehicleViewer {
             if (!target.position) continue;
             if (!this.markers.has(target.id)) this.addMarker(target);
             const marker = this.markers.get(target.id);
+            // Kept across vehicle switches by ID: names and labels differ per simulation (a car's
+            // "Wheel FL" is a motorcycle's front wheel), so they follow the current target.
+            this.describeMarker(marker, target);
             marker.mesh.position.set(...target.position); marker.proxy.position.copy(marker.mesh.position);
             const color = target.faulted ? 0xffb347 : target.state === "sleep" ? 0x6d7f92 : systemColors[target.ecu] ?? 0x61d5c7;
             marker.mesh.material.color.set(color);
@@ -390,13 +393,22 @@ class VehicleViewer {
         proxy.position.copy(mesh.position); proxy.userData.targetId = target.id; this.scene.add(proxy);
         const button = document.createElement("button");
         button.className = "marker"; button.dataset.target = target.id;
-        button.title = target.name; button.setAttribute("aria-label", target.name);
         const dot = document.createElement("span"); dot.className = "marker-dot";
-        const label = document.createElement("span"); label.className = "marker-label"; label.textContent = target.label;
+        const label = document.createElement("span"); label.className = "marker-label";
         button.append(dot, label);
         button.addEventListener("click", event => { if (event.detail === 0) this.select(target.id); });
         byId("labels").append(button);
-        this.markers.set(target.id, { mesh, proxy, button, visible: true, labelWidth: label.textContent.length * 6 + 26 });
+        const marker = { mesh, proxy, button, label, visible: true, labelWidth: 0 };
+        this.describeMarker(marker, target);
+        this.markers.set(target.id, marker);
+    }
+
+    describeMarker(marker, target) {
+        if (marker.button.title !== target.name) {
+            marker.button.title = target.name; marker.button.setAttribute("aria-label", target.name);
+        }
+        if (marker.label.textContent !== target.label) marker.label.textContent = target.label;
+        marker.labelWidth = marker.label.textContent.length * 6 + 26;
     }
 
     filter() {

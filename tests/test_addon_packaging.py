@@ -19,19 +19,39 @@ SPEC.loader.exec_module(pack)
 CONFORMANCE = json.loads((Path(__file__).resolve().parent / "addon-conformance.json").read_text(encoding="utf-8"))
 
 
-def glb(version=2, extra_length=0):
-    data = b'{"asset":{"version":"2.0"},"scenes":[{}],"scene":0}'
-    data += b" " * (-len(data) % 4)
-    return struct.pack("<4sIIII", b"glTF", version, 20 + len(data) + extra_length, len(data), 0x4E4F534A) + data
+GLB_JSON, GLB_BIN = 0x4E4F534A, 0x004E4942
+
+
+def glb(version=2, extra_length=0, document=b'{"asset":{"version":"2.0"},"scenes":[{}],"scene":0}',
+        first_type=GLB_JSON, binary=None, json_overrun=0):
+    """A binary glTF file; tests/AddonTestUtil.h builds the same bytes for the registry tests."""
+    data = document + b" " * (-len(document) % 4)
+    body = struct.pack("<II", len(data) + json_overrun, first_type) + data
+    if binary is not None:
+        binary += b"\0" * (-len(binary) % 4)
+        body += struct.pack("<II", len(binary), GLB_BIN) + binary
+    return struct.pack("<4sII", b"glTF", version, 12 + len(body) + extra_length) + body
+
+
+GLB_FILES = {
+    "@glb": glb(), "@glb-v1": glb(version=1), "@glb-truncated": glb(extra_length=64),
+    "@glb-header-only": struct.pack("<4sII", b"glTF", 2, 12),
+    "@glb-bin-first": glb(first_type=GLB_BIN),
+    "@glb-chunk-overrun": glb(json_overrun=8),
+    "@glb-external-buffer": glb(document=b'{"asset":{"version":"2.0"},"buffers":[{"uri":"model.bin","byteLength":4}]}'),
+    "@glb-with-bin": glb(document=b'{"asset":{"version":"2.0"},"buffers":[{"byteLength":4}]}', binary=b"\1\2\3\4"),
+}
 
 
 def file_bytes(content):
-    return {"@glb": glb(), "@glb-v1": glb(version=1), "@glb-truncated": glb(extra_length=64)}.get(content, None) \
-        or content.encode("utf-8")
+    return GLB_FILES.get(content) or content.encode("utf-8")
 
 
 def merge_patch(target, patch):
-    """RFC 7386: objects merge, null removes, anything else replaces."""
+    """RFC 7386: objects merge, null removes, anything else replaces. The string "@null" sets a
+    literal JSON null (merge patch alone cannot express one)."""
+    if patch == "@null":
+        return None
     if not isinstance(patch, dict):
         return copy.deepcopy(patch)
     result = dict(target) if isinstance(target, dict) else {}
@@ -101,6 +121,8 @@ class AddonPackaging(unittest.TestCase):
         jsonschema.Draft202012Validator.check_schema(schema)
         validator = jsonschema.Draft202012Validator(schema)
         for case in CONFORMANCE["cases"]:
+            if case.get("skipOnWindows") and os.name == "nt":
+                continue  # e.g. a reserved device name: the file cannot be created here
             with self.subTest(case["name"]):
                 source = Path(tempfile.mkdtemp(dir=self.root))
                 manifest = write_case(source, case)
@@ -128,6 +150,14 @@ class AddonPackaging(unittest.TestCase):
         with self.assertRaisesRegex(pack.PackageError, "Linked"):
             pack.stage(self.source, self.root / "stage")
 
+    def test_rejects_hard_links(self):
+        # A hard link is another name for a file that may live outside the package.
+        outside = self.root / "outside.txt"
+        outside.write_text("not part of the package")
+        os.link(outside, self.source / "NOTICE.txt")
+        with self.assertRaisesRegex(pack.PackageError, "Hard-linked"):
+            pack.stage(self.source, self.root / "stage")
+
     def test_windows_recipe(self):
         manifest = dict(self.manifest, name="Test {braces} package")
         (self.source / "addon.json").write_text(json.dumps(manifest))
@@ -140,6 +170,7 @@ class AddonPackaging(unittest.TestCase):
         self.assertIn("RenameFile(Stage, Target)", content)
         self.assertIn("procedure DeinitializeSetup", content)  # cancelled copies are removed
         self.assertIn("DeleteStaleStages", content)
+        self.assertIn("CheckForMutexes('EcuDiagSimAddonRemove-conformance')", content)  # app removal handshake
         self.assertIn("AppName=Test {{braces} package", content)  # Inno doubles only the opening brace
         self.assertNotRegex(content, r"@[A-Z]+@")
 
@@ -243,6 +274,20 @@ class NativeInstaller(unittest.TestCase):
                 # Staging of another add-on whose ID starts with this one's: not ours to delete.
                 other = addons / f".install-{manifest['id']}-other.20000101000000000"
                 other.mkdir()
+                # While the app removes this add-on it holds the remove mutex
+                # (AddonRegistry::removeMutexName): Setup must not touch anything meanwhile, not
+                # even the recovery of the interrupted update above.
+                import ctypes
+                kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+                kernel32.CreateMutexW.restype = ctypes.c_void_p
+                mutex = kernel32.CreateMutexW(None, False, f"EcuDiagSimAddonRemove-{manifest['id']}")
+                self.assertTrue(mutex)
+                try:
+                    self.assertNotEqual(subprocess.run(setup, env=env).returncode, 0)
+                    self.assertFalse((addons / manifest["id"]).exists())
+                    self.assertTrue(backup.is_dir())
+                finally:
+                    kernel32.CloseHandle(ctypes.c_void_p(mutex))
                 subprocess.run(setup, env=env, check=True)
                 installed = addons / manifest["id"]
                 self.assertEqual(json.loads((installed / "addon.json").read_text(encoding="utf-8"))["id"], manifest["id"])
