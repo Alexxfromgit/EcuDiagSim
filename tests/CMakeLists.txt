@@ -1,9 +1,8 @@
-# SHARDS n registers n ctest entries that each run every n-th test function, each within the
-# timeout (the test uses ECUSIM_TEST_SHARDED_MAIN). For suites too long for one sanitizer run.
-function(ecusim_add_test name)
+# Registers the test executable `name` with ctest. SHARDS n registers n entries that each run
+# every n-th test function, each within the timeout (the test uses ECUSIM_TEST_SHARDED_MAIN).
+# For suites too long for one sanitizer run.
+function(ecusim_register_test name)
     cmake_parse_arguments(PARSE_ARGV 1 arg "" "SHARDS" "")
-    qt_add_executable(${name} ${name}.cpp TestUtil.h)
-    target_link_libraries(${name} PRIVATE ecusim_core ecusim_options Qt6::Test)
     if(arg_SHARDS)
         math(EXPR last "${arg_SHARDS} - 1")
         foreach(index RANGE ${last})
@@ -15,6 +14,13 @@ function(ecusim_add_test name)
         add_test(NAME ${name} COMMAND ${name})
         set_tests_properties(${name} PROPERTIES TIMEOUT 300)
     endif()
+endfunction()
+
+function(ecusim_add_test name)
+    cmake_parse_arguments(PARSE_ARGV 1 arg "" "SHARDS" "")
+    qt_add_executable(${name} ${name}.cpp TestUtil.h)
+    target_link_libraries(${name} PRIVATE ecusim_core ecusim_options Qt6::Test)
+    ecusim_register_test(${name} SHARDS ${arg_SHARDS})
 endfunction()
 
 ecusim_add_test(tst_dbc)
@@ -46,7 +52,7 @@ target_compile_definitions(tst_addons PRIVATE ECUSIM_ADDON_CONFORMANCE="${CMAKE_
 # The UI's view models, built from the app sources and driven without QML or any GUI module.
 if(TARGET Qt6::Qml)
     set(app_dir "${CMAKE_SOURCE_DIR}/src/app")
-    qt_add_executable(tst_app tst_app.cpp
+    qt_add_executable(tst_app tst_app.cpp TestUtil.h
         ${app_dir}/AppController.h ${app_dir}/AppController.cpp
         ${app_dir}/TraceModel.h ${app_dir}/TraceModel.cpp
         ${app_dir}/ScannerViewModel.h ${app_dir}/ScannerViewModel.cpp
@@ -58,8 +64,9 @@ if(TARGET Qt6::Qml)
         target_link_libraries(tst_app PRIVATE velopack)
         ecusim_copy_velopack(tst_app)
     endif()
-    add_test(NAME tst_app COMMAND tst_app)
-    set_tests_properties(tst_app PROPERTIES TIMEOUT 300)
+    # Under the sanitizers the whole suite passes the timeout; the functions that wait for a
+    # profile's lesson check and the lesson walk-through each land in a different shard.
+    ecusim_register_test(tst_app SHARDS 3)
     if(TARGET Qt6::Quick AND TARGET Qt6::QuickControls2)
         qt_add_executable(tst_vehicle_workspace tst_vehicle_workspace.cpp
             ${app_dir}/AppController.h ${app_dir}/AppController.cpp
