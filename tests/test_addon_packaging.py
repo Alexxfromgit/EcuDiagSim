@@ -147,7 +147,13 @@ class AddonPackaging(unittest.TestCase):
         pack.validate(self.source)
         for field, value in [("tankL", -1), ("displacementL", True), ("firmware", 1),
                              ("tankL", 20), ("redlineRpm", 4000),
-                             ("ratios", [7, 6, 5, 4, 3, 2, 1]), ("ratios", [3, 3, 1]), ("ratios", [3, 0])]:
+                             ("ratios", [7, 6, 5, 4, 3, 2, 1]), ("ratios", [3, 3, 1]), ("ratios", [3, 0]),
+                             # Same limits as tests/tst_vehicle_data.cpp: transport ranges, crank
+                             # sensor overshoot, inherited idle thresholds, ABS coding, MAF range.
+                             ("redlineRpm", 16000), ("peakTorqueNm", 1600), ("ckpMaxRpm", 7300),
+                             ("idleRpm", 1100), ("idleRpm", 1500), ("wheelRadiusM", .4), ("displacementL", 10),
+                             # The wired MAF characteristic (to 200 g/s) cannot measure 6 l at 7200 rpm.
+                             ("displacementL", 6)]:
             with self.subTest(field=field, value=value):
                 invalid = copy.deepcopy(profile)
                 record = dict(invalid["parameters"]["tankL"], value=value)
@@ -216,6 +222,28 @@ class AddonPackaging(unittest.TestCase):
         del legacy["electrical"]
         legacy["profileVersion"] = 1
         pack._profile_module.validate_profile(legacy, "automatic-car")
+
+    def test_profile_text_and_identifiers_match_the_loader(self):
+        profile = json.loads((ROOT / "addons/honda-accord-cu2/profile.json").read_text(encoding="utf-8"))
+        validate = pack._profile_module.validate_profile
+        # Characters, not UTF-16 units: 1001 emoji are 2002 units in the application's QString.
+        car = "\U0001F697"
+        for note, valid in ((car * 1001, True), ("x" * 2000, True), (car * 2001, False), ("x" * 2001, False)):
+            with self.subTest(length=len(note), valid=valid):
+                changed = copy.deepcopy(profile)
+                changed["parameters"]["tankL"]["note"] = note
+                if valid:
+                    validate(changed, "automatic-car")
+                else:
+                    with self.assertRaises(ValueError):
+                        validate(changed, "automatic-car")
+        for section in ("markers", "sources"):
+            with self.subTest(section=section):
+                changed = copy.deepcopy(profile)
+                first = next(iter(changed[section]))
+                changed[section][first + "\n"] = changed[section][first]
+                with self.assertRaises(ValueError):
+                    validate(changed, "automatic-car")
 
     def test_inventory_and_data_only_policy(self):
         payload, manifest = pack.stage(self.source, self.root / "stage")

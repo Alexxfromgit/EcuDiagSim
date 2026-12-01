@@ -57,7 +57,32 @@ struct VehicleParameters
     double lengthM = 4.6;          ///< exterior length for model normalization
 
     static const VehicleParameters &of(VehicleKind kind);
+    bool operator==(const VehicleParameters &) const = default;
 };
+
+/// How far the rev limiter lets the engine overshoot the redline before it cuts the throttle.
+inline constexpr double kRevLimiterOvershootRpm = 200.0;
+
+/// Air mass flow of the four-stroke engine: one displacement every two revolutions, air at
+/// 1.2 g/l, 85 % filling; the throttle plate sets the manifold pressure (the closed plate still
+/// lets idle air through). The plant, the ECM's speed-density model and the MAF fitting share it.
+constexpr double engineAirGps(const VehicleParameters &p, double rpm, double throttle01)
+{
+    const double throttle = throttle01 < 0.0 ? 0.0 : throttle01 > 1.0 ? 1.0 : throttle01;
+    return rpm / 120.0 * p.displacementL * 1.2 * 0.85 * (0.16 + 0.84 * throttle);
+}
+
+/// The most air the engine can draw: wide open at the rev limiter.
+constexpr double maxEngineAirGps(const VehicleParameters &p)
+{
+    return engineAirGps(p, p.redlineRpm + kRevLimiterOvershootRpm, 1.0);
+}
+
+/// The MAF range is fitted this far above the engine's maximum air flow. A profile may demand at
+/// most kMaxProfileAirGps, so the fitted range stays within the 655.35 g/s that OBD PID 0x10 and
+/// CAN AirMassFlow can carry. scripts/vehicle_profile.py applies the same limit.
+inline constexpr double kMafHeadroom = 1.25;
+inline constexpr double kMaxProfileAirGps = 500.0;
 
 /// The original sedan: 1.5 t, 2.0 l, six-speed automatic. Every existing test and lesson is
 /// tuned to these values; a manual car shares them and only swaps the gearbox control.
