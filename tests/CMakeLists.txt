@@ -1,18 +1,30 @@
+# Seconds each ctest entry and each test function (QtTest's watchdog) may take. The sanitizer
+# build runs several times slower than the others, and hosted runners differ in speed by more
+# than half, so it gets twice the time.
+if(ECUSIM_SANITIZE)
+    set(ECUSIM_TEST_TIMEOUT 600)
+else()
+    set(ECUSIM_TEST_TIMEOUT 300)
+endif()
+math(EXPR ECUSIM_TEST_FUNCTION_TIMEOUT_MS "${ECUSIM_TEST_TIMEOUT} * 1000")
+
 # Registers the test executable `name` with ctest. SHARDS n registers n entries that each run
 # every n-th test function, each within the timeout (the test uses ECUSIM_TEST_SHARDED_MAIN).
 # For suites too long for one sanitizer run.
 function(ecusim_register_test name)
     cmake_parse_arguments(PARSE_ARGV 1 arg "" "SHARDS" "")
+    set(environment "QTEST_FUNCTION_TIMEOUT=${ECUSIM_TEST_FUNCTION_TIMEOUT_MS}")
     if(arg_SHARDS)
         math(EXPR last "${arg_SHARDS} - 1")
         foreach(index RANGE ${last})
             add_test(NAME ${name}_${index} COMMAND ${name})
-            set_tests_properties(${name}_${index} PROPERTIES TIMEOUT 300
-                ENVIRONMENT "ECUSIM_TEST_SHARD=${index}/${arg_SHARDS}")
+            set_tests_properties(${name}_${index} PROPERTIES TIMEOUT ${ECUSIM_TEST_TIMEOUT}
+                ENVIRONMENT "${environment};ECUSIM_TEST_SHARD=${index}/${arg_SHARDS}")
         endforeach()
     else()
         add_test(NAME ${name} COMMAND ${name})
-        set_tests_properties(${name} PROPERTIES TIMEOUT 300)
+        set_tests_properties(${name} PROPERTIES TIMEOUT ${ECUSIM_TEST_TIMEOUT}
+            ENVIRONMENT "${environment}")
     endif()
 endfunction()
 
