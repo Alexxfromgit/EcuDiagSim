@@ -156,6 +156,12 @@ std::shared_ptr<const VehicleProfile> VehicleProfile::parse(const QJsonObject &j
             return fail(QStringLiteral("Electrical circuits require profile version 2 and an automatic car."));
         if (!ElectricalCircuit::validate(json.value("electrical").toObject(),
                 [&](const QJsonObject &record) { return evidence(record, sources); }, error)) return {};
+        // A wired air flow meter replaces the generic, engine-sized one: its characteristic must
+        // reach the engine's maximum air flow, or a healthy meter saturates and reads as faulty.
+        const auto maf = json.value("electrical").toObject().value("sensors").toObject().value("maf").toObject()
+                             .value("curve").toArray();
+        if (!maf.isEmpty() && maf.last().toArray().at(0).toDouble() < maxEngineAirGps(p))
+            return fail(QStringLiteral("The wired MAF characteristic ends below the engine's maximum air flow."));
     }
     return result;
 }

@@ -98,6 +98,9 @@ def validate_profile(profile, simulation):
         require(profile["profileVersion"] == 2 and simulation == "automatic-car",
                 "Electrical circuits require profile version 2 and an automatic car")
         validate_electrical(profile["electrical"], record)
+        # A wired MAF replaces the engine-sized one; its characteristic must cover the engine.
+        maf = profile["electrical"].get("sensors", {}).get("maf", {}).get("curve")
+        require(not maf or maf[-1][0] >= max_air, "The wired MAF characteristic ends below the engine's maximum air flow")
 
 
 SENSORS = ("ect", "iat", "map", "maf", "tps", "tps_b", "app_a", "app_b")
