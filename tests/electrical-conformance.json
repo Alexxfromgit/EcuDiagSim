@@ -181,5 +181,14 @@
       "minimumV": 9,
       "minimumA": 1
     }
+  },
+  {
+    "name": "node id with a trailing newline",
+    "path": [
+      "electrical",
+      "nodes",
+      "ground\n"
+    ],
+    "value": "Ground"
   }
 ]

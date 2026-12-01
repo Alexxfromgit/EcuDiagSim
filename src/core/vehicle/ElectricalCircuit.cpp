@@ -23,7 +23,8 @@ bool keys(const QJsonObject &o, const QSet<QString> &allowed)
 }
 bool label(const QJsonValue &v)
 {
-    if (!v.isString() || v.toString().trimmed().isEmpty() || v.toString().size() > 200) return false;
+    // Characters (code points), as the packager and the schema count them, not UTF-16 units.
+    if (!v.isString() || v.toString().trimmed().isEmpty() || QStringView(v.toString()).toUcs4().size() > 200) return false;
     for (auto c : v.toString()) if (c.unicode() < 32) return false;
     return true;
 }
@@ -39,7 +40,8 @@ bool ElectricalCircuit::validate(const QJsonObject &json,
         || std::floor(json.value("primeMs").toDouble()) != json.value("primeMs").toDouble()
         || !evidence(json.value("evidence").toObject())) return fail(QStringLiteral("Invalid electrical definition."));
     const auto nodes = json.value("nodes").toObject();
-    static const QRegularExpression id(QStringLiteral("^[a-z][a-z0-9_]{0,63}$"));
+    // \A...\z, not ^...$: '$' would also match before a trailing newline.
+    static const QRegularExpression id(QRegularExpression::anchoredPattern(QStringLiteral("[a-z][a-z0-9_]{0,63}")));
     if (nodes.size() < 2 || nodes.size() > 48 || !nodes.contains("battery") || !nodes.contains("ground"))
         return fail(QStringLiteral("Circuit needs battery/ground and at most 48 nodes."));
     for (auto it = nodes.begin(); it != nodes.end(); ++it)
