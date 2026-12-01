@@ -85,7 +85,7 @@ try {
                 electrical: { branches: (profile.electrical?.branches ?? []).map(b => ({ ...b,
                     dropV: b.id === "el_g603" ? 5 : 0, currentA: 2.5, known: true, closed: true,
                     faulted: b.id === "el_g603", blown: false })) } },
-            targets: [...Object.keys(profile.markers), "ckp", "tcm"].map(id => ({ id, name: id.toUpperCase(),
+            targets: [...Object.keys(profile.markers), "tcm"].map(id => ({ id, name: id.toUpperCase(),
                 ecu: id.startsWith("wss") || id === "abs" ? "ABS" : "ECM" })),
             ecus: ["ECM", "TCM", "ABS", "BCM", "IPC", "SRS"].map(name => ({ name, state: "ok", dtcCount: 0, confirmed: 0 })),
             sensors: [], faults: [] };
@@ -113,7 +113,7 @@ try {
         assert.match(await page.locator("#selected-description").textContent(), /PCM in the left engine-bay/);
         assert.match(await page.locator("#selected-values").textContent(), /estimated/);
         assert.match(await page.locator("#selected-values").textContent(), /397/);
-        assert.equal(await page.locator('[data-target="ckp"]').count(), 0, "unmapped locations must not get generic markers");
+        assert.equal(await page.locator('[data-target="tcm"]').count(), 0, "unmapped locations must not get generic markers");
         if (profile.markers.ect) {
             await page.locator("#target-select").selectOption("ect");
             assert.match(await page.locator("#selected-description").textContent(), /thermostat end/);

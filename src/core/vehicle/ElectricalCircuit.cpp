@@ -60,7 +60,7 @@ bool nodePair(const QJsonValue &v, const QJsonObject &nodes, const QSet<QString>
 
 const QStringList &ElectricalCircuit::knownSensors()
 {
-    static const QStringList ids{"ect", "iat", "map", "maf", "tps", "tps_b", "app_a", "app_b"};
+    static const QStringList ids{"ect", "ect2", "iat", "map", "maf", "tps", "tps_b", "app_a", "app_b", "ckp"};
     return ids;
 }
 
@@ -92,7 +92,7 @@ bool ElectricalCircuit::validate(const QJsonObject &json,
         if (!json.value("signals").isObject() || inputs.isEmpty())
             return fail(QStringLiteral("Invalid circuit signals."));
         for (auto it = inputs.begin(); it != inputs.end(); ++it)
-            if (!QSet<QString>{"eld", "alt_l", "alt_f", "alt_c"}.contains(it.key()) || !nodePair(it.value(), nodes))
+            if (!QSet<QString>{"eld", "alt_l", "alt_f", "alt_c", "oil_pressure"}.contains(it.key()) || !nodePair(it.value(), nodes))
                 return fail(QStringLiteral("Invalid circuit signal: ") + it.key());
     }
     // Sensor inputs: the PCM terminal pair each sensor is read at, and an optional characteristic.
@@ -116,7 +116,7 @@ bool ElectricalCircuit::validate(const QJsonObject &json,
     if (branches.isEmpty() || branches.size() > 160) return fail(QStringLiteral("Circuit needs 1-160 branches."));
     QHash<QString, QString> kinds;
     const QSet<QString> controls{"always", "ignition", "start", "park_neutral", "pump", "alternator",
-                                 "parking", "low_beam", "high_beam"};
+                                 "parking", "low_beam", "high_beam", "oil_pressure_low"};
     for (const auto &value : branches) {
         const auto b = value.toObject();
         const QString bid = b.value("id").toString(), kind = b.value("kind").toString();
@@ -423,21 +423,28 @@ void ElectricalCircuit::step(qint64 nowMs, double batteryV, const QHash<QString,
     m_controls = controls; m_lastMs = nowMs; m_dirty = false; m_batteryEmf = batteryV;
     for (auto &b : m_branches) if (b.isSwitch) b.closed = b.control == "always" || controls.value(b.control);
     const auto commanded = [&](const Branch &b) { return b.control == "always" || controls.value(b.control); };
-    // Resolve relay pickup and fuse isolation to a fixed point. The limit bounds malformed
-    // feedback networks; a non-settling network fails de-energized rather than using stale power.
+    // Resolve relay pickup and fuse isolation to a fixed point. A relay whose own switching
+    // removes its coil current chatters; after a few reversals it is held released for this
+    // solve, as a buzzing relay passes no reliable current. The limit bounds malformed feedback
+    // networks; a network that still does not settle fails de-energized rather than using stale power.
     bool settled = false;
+    std::vector<int> reversals(static_cast<size_t>(m_branches.size()), 0);
     for (int pass = 0; pass < 32; ++pass) {
         solve(batteryV);
         bool changed = false;
-        for (auto &b : m_branches) if (b.isRelay || b.isSource) {
+        for (int index = 0; index < m_branches.size(); ++index) {
+            auto &b = m_branches[index];
+            if (!b.isRelay && !b.isSource) continue;
             bool energised = true;
-            if (b.coil >= 0) {
+            if (reversals[static_cast<size_t>(index)] >= 4) {
+                energised = false;
+            } else if (b.coil >= 0) {
                 const auto &coil = m_branches[b.coil];
                 energised = coil.isSource ? coil.active : std::abs(coil.currentA) >= b.pullInA;
             }
             if (b.isRelay) {
                 const bool closed = energised != b.normallyClosed;
-                if (closed != b.closed) { b.closed = closed; changed = true; }
+                if (closed != b.closed) { b.closed = closed; changed = true; ++reversals[static_cast<size_t>(index)]; }
                 continue;
             }
             // Source: active when energised and commanded. A rectified output (an alternator B
@@ -462,6 +469,7 @@ void ElectricalCircuit::step(qint64 nowMs, double batteryV, const QHash<QString,
                 limited = true;
             }
             if (active != b.active || conducting != b.closed || limited != b.limited) {
+                if (active != b.active) ++reversals[static_cast<size_t>(index)];
                 b.active = active; b.closed = conducting; b.limited = limited; changed = true;
             }
         }

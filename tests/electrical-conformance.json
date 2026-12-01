@@ -310,7 +310,7 @@
     "path": [
       "electrical",
       "signals",
-      "oil_pressure"
+      "fuel_pressure"
     ],
     "value": {
       "positive": "pcm_5v",

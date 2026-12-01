@@ -243,6 +243,25 @@ the ETCS relay and DBW fuse 18, P1549 and P16BB/P16BC. The secondary Legion-Avto
 cited where its page numbers were the original extraction source. The online parts catalogue
 offered as a fallback was not needed.
 
+## ESM circuits, markers and knowledge base (0.6.0)
+
+The owner's ESM was converted into a local Markdown knowledge base (`scripts/honda_esm_kb.py`, see
+docs/vehicles/honda-esm-knowledge-base.md); it is kept outside the repository. Earlier chapters were
+re-checked against Honda's own diagrams: the starting circuit (starter cut relay, P/N return to G101),
+the fuel pump circuit (fuse 9, inertia switch, relay 2, A16) and the charging circuit match.
+
+| Added from the ESM | Evidence | Behaviour |
+| --- | --- | --- |
+| CKP sensor: pin 3 YEL/BLK from PGM-FI main relay 1, pin 2 BRN/YEL logic ground, pin 1 BLU/YEL to C32 with a PCM pull-up | Wiring sheet 12 (K24Z3 PCM), P0335 troubleshooting, fuse 17 | Pulses only while the line averages 1.0-4.0 V (estimated): an open supply cranks without starting, a grounded signal stalls the engine; P0335 |
+| Oil pressure switch on B7 (YEL/RED), 12 V PCM pull-up, closed on lost pressure | Low oil pressure indicator circuit diagram and troubleshooting, switch and pressure tests | Replaces the generic oil sensor: lamp at key-on, off running; grounded wire keeps it on, open wire hides the key-on check; switching point 30 kPa estimated |
+| ECT sensor 2 at the radiator outlet, A34 YEL/RED, SG6 A10 | Terminal table, P2184/P2185 troubleshooting, cooling location index | Thermistor on the ECT1 characteristic; P2184/P2185 at 0.08 / 4.90 V; radiator outlet temperature modelled from the thermostat (estimated) |
+| 3D markers: CKP, oil pressure switch and pump, ECT2 and water pump, ATF temperature sensor, A/F sensor, ignition coils, throttle body, intake duct, alternator, left low beam, yaw-rate and steering-angle sensors, SRS unit | Component location indexes (PGM-FI, lubrication, cooling, A/T, ignition, ETCS, intake, EPS, VSA, SRS) | Assembly locations documented; coordinates estimated |
+
+The solver now treats a relay whose own switching removes its coil current (the PCM A7 driver with
+its ground open) as a chattering relay held released, instead of failing the whole network; with
+the PCM ground open, the oil switch pull-up gives the floating PCM ground a sneak return, so it reads
+about 7 V rather than near battery voltage. Lesson 10 covers the three circuits. Add-on 0.6.0.
+
 ## Remaining work and acceptance criteria
 
 1. **Extend electrical coverage.** Starting, PGM-FI, charging, battery, PCM charging inputs, the
@@ -403,3 +422,13 @@ ESM cross-check verification (0.5.1):
 - Offline browser check passed with the supplied GLB against build/honda-0.5-addons (0.5.1); it now
   uses an unmapped crankshaft sensor for the no-generic-marker rule and checks the ECT marker's ESM
   location evidence. Review images are in build/honda-0.5-review.
+
+
+ESM circuits verification (0.6.0):
+
+- All 15 CTest suites passed. The Honda electrical suite has 84 checks, adding the CKP supply and
+  signal faults, the oil pressure switch (key-on, running, pump failure, grounded and open wire),
+  ECT2 codes, the chattering-driver case and lesson 10.
+- Python suite: 17 tests including the knowledge-base converter (5 platform/opt-in skips); CI now runs
+  every tests/test_*.py. Node viewer suite: 18 passed. Offline browser check passed against
+  build/honda-0.6-addons with 67 components; review images in build/honda-0.6-review.
