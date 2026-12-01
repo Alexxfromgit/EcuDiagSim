@@ -108,11 +108,9 @@ Ecm::Ecm(SimContext &ctx)
         a.append(2, '\0');
         return a;
     });
-    // Generic vehicles keep their original 260 Nm scale; a sourced profile uses its own peak torque.
-    s.addObdPid(0x04, [this] {
-        const double peak = m_ctx.config.profile() ? m_ctx.vehicle.params().peakTorqueNm : 260.0;
-        return encU8(m_ctx.vehicle.engineTorque() / peak * 255.0);
-    });
+    // Load against this engine's peak torque: 260 Nm on the generic car (the original scale), the
+    // motorcycle's or a sourced profile's own value otherwise.
+    s.addObdPid(0x04, [this] { return encU8(m_ctx.vehicle.engineTorque() / m_ctx.vehicle.params().peakTorqueNm * 255.0); });
     s.addObdPid(0x05, [this] { return encU8(m_coolant + 40.0); });
     s.addObdPid(0x0C, [this] { return encU16(m_rpm * 4.0); });
     s.addObdPid(0x0D, [this] { return encU8(rx(msg::AbsStatus, QStringLiteral("VehicleSpeed"))); });
