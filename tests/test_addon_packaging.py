@@ -185,6 +185,7 @@ class AddonPackaging(unittest.TestCase):
         for change in ({"sources": None}, {"modelRotationDeg": {"value": [0, 0, 361]}},
                        {"sources": {"bad\n": {"title": "Manual", "reference": "p. 1"}}},
                        {"markers": {"bad\n": profile["markers"]["ecm"]}},
+                       {"electrical": {"nodes": {"ground\n": "Ground"}}},
                        {"markers": {"ecm": {"source": profile["markers"]["ecm"]["source"] + "\n"}}}):
             invalid = merge_patch(profile, change)
             with self.assertRaises(jsonschema.ValidationError):

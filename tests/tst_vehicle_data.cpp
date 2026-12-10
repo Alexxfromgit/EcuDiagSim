@@ -170,6 +170,8 @@ void tst_VehicleData::reverseFollowsTheProfile()
     QCOMPARE(automatic.scenario().state(), ScenarioRunner::State::Failed);
 
     auto bike = hondaWith({{"reverseRatio", 2}});
+    bike.remove(QStringLiteral("electrical"));
+    bike[QStringLiteral("profileVersion")] = 1;
     const auto reverse = bike.value(QStringLiteral("parameters")).toObject().value(QStringLiteral("reverseRatio"));
     bike[QStringLiteral("simulation")] = QStringLiteral("motorcycle");
     bike[QStringLiteral("parameters")] = QJsonObject{{QStringLiteral("reverseRatio"), reverse}};

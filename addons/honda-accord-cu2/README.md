@@ -19,10 +19,10 @@ This is an initial simulation profile, not a complete reproduction of Honda cont
   and the generic MAF/zirconia engine-OBD pack are excluded pending verification of the Honda
   equipment and sensor architecture. Exclusion is not a claim that the real car lacks any system.
 
-- A 29-branch DC circuit represents the battery/body/engine returns, starting interlock and
-  relay, starter solenoid/motor, main 100 A and ignition 50 A fuses, cabin ACG 7 and fuel-pump
-  9 fuses, FI MAIN 17, PGM-FI relays, PCM A16 driver, inertia cutoff and G101/G501/G603 returns.
-  Both logical ECM/TCM nodes share the physical PCM supply and ground.
+- A 30-branch DC circuit represents the starting and PGM-FI wiring. The starter interlock and
+  PCM share the G101 eyelet through separate ground leads. FI MAIN 17 feeds the coil and contact
+  of main relay 1. Cabin fuse 9 feeds PCM C10 and the fuel pump through the inertia switch and
+  relay 2. Both logical ECM/TCM nodes share the physical PCM supply and ground.
 - Open circuits, added series resistance and output-to-ground shorts affect downstream loads.
   Fuses latch open after a short; repair the root fault and replace the fuse separately. A
   virtual voltmeter in Faults can measure between any two listed nodes. Each branch shows its
