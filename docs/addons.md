@@ -162,7 +162,9 @@ must stay below the inherited idle-hold speed (and so below the overrun fuel cut
 displacement and redline may demand at most 500 g/s of air, for which the MAF range is fitted with
 25 % headroom. The tallest gear at the rev limiter, the top forward gear or a taller reverse
 gear, may reach at most 380 km/h (the wheel speed sensors measure up to 400 km/h), and full load at any engine speed may burn at most 640 l/h (CAN `FuelRate`
-carries 655.35 l/h). Text limits count Unicode characters, and IDs must match the whole pattern.
+carries 655.35 l/h). A `reverseRatio` of zero removes reverse. On a sequential gearbox with
+reverse fitted, it is selected from neutral at a standstill with the clutch disengaged.
+Text limits count Unicode characters, and IDs must match the whole pattern.
 The current plant still uses a torque parabola and generic control logic; numeric overrides do
 not establish OEM calibration or diagnostic compatibility.
 
@@ -181,7 +183,9 @@ packager also supports schema-2 packages for the existing platform installers.
 
 Profile version 2 optionally adds `electrical` for automatic cars: 2–48 named nodes including
 `battery` and `ground`, 1–96 branches (`wire`, `switch`, `fuse`, `relay`, `load`, `source`), consumer
-bindings and pump `primeMs`. Branches require source evidence and bounded resistance. Relay coils refer
+bindings and pump `primeMs`. Optional `shortReturn` names the node used for shorts to ground and
+defaults to `ground`. Use the chassis side of the battery return cable when the profile models it.
+Branches require source evidence and bounded resistance. Relay coils refer
 to load branches. A `source` is a controlled EMF (`volts`) behind its `ohms`, positive at `from`; it
 needs a `control` and may be gated by a load `coil`/`pullInA` pair, and it is open while inactive.
 A source with `rectifier: true` conducts only forward (an alternator output); any source may cap its

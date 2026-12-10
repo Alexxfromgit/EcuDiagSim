@@ -35,7 +35,8 @@ This is an initial simulation profile, not a complete reproduction of Honda cont
   at its standard set-point, ALTF (B47) falls with field duty, and the ELD (A24) falls with load.
   Their key-on and running voltages match the PCM terminal table. ELD circuit faults set P1297/P1298.
 - Lighting: AS LT MAIN 50 A and DR LT MAIN 40 A behind the ELD feed the Multiplex lamp drivers for
-  55 W low beams, 60 W high beams and 30 W of small lamps, following the driver's light switch.
+  55 W low beams, 60 W high beams and 30 W of small lamps. The BCM drives these loads, including
+  during actuator tests.
 - Open circuits, added series resistance and output-to-ground shorts affect downstream loads.
   Fuses latch open after a short; repair the root fault and replace the fuse separately. A
   virtual voltmeter in Faults can measure between any two listed nodes. Each branch shows its

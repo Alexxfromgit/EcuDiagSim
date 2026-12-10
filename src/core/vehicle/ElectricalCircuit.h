@@ -37,8 +37,6 @@ public:
     bool setFault(const QString &id, const Fault &fault);
     void repair(const QString &id);
     void repairAll();
-    /// Marks a fuse blown (restores a latched state); ignored for other branches.
-    void setBlown(const QString &id);
     bool contains(const QString &id) const { return m_branchIndex.contains(id); }
     QList<FaultType> faultTypes(const QString &id) const;
     QStringList blownFuses() const;

@@ -159,8 +159,8 @@ def validate(source):
     """Validates a source folder; returns (manifest, inventory). Raises PackageError."""
     source = Path(source).resolve()
     manifest = read_json(source / "addon.json", "addon.json")
-    # Integral floats (1.0) are accepted, as the application's JSON reader does.
-    if type(manifest.get("schemaVersion")) not in (int, float) or manifest["schemaVersion"] not in (1, 2):
+    schema = manifest.get("schemaVersion")
+    if type(schema) not in (int, float) or schema not in (1, 2):
         raise PackageError("Expected schemaVersion 1 or 2")
     if not valid_id(manifest.get("id")):
         raise PackageError("The add-on ID must be lowercase letters, digits and hyphens (at most 64)")

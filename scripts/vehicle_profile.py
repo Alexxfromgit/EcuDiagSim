@@ -17,8 +17,10 @@ MAX_PROFILE_FUEL_LPH = 640
 
 def max_geared_speed_kph(p):
     """VehicleParameters.h maxGearedSpeedKph: the tallest gear, forward or reverse (0: none), at the rev limiter."""
-    tallest = min([p["ratios"][-1]] + ([p["reverseRatio"]] if p["reverseRatio"] > 0 else []))
-    return (p["redlineRpm"] + REV_LIMITER_OVERSHOOT_RPM) / 60.0 / (tallest * p["finalDrive"]) \
+    tallest = p["ratios"][-1]
+    if p["reverseRatio"] > 0:
+        tallest = min(tallest, p["reverseRatio"])
+    return (p["redlineRpm"] + REV_LIMITER_OVERSHOOT_RPM) / 60.0 / p["finalDrive"] / tallest \
         * 2.0 * math.pi * p["wheelRadiusM"] * 3.6
 
 
@@ -43,7 +45,7 @@ def text(value):
 
 
 def number(value):
-    return type(value) in (int, float) and math.isfinite(value)
+    return type(value) is int or (type(value) is float and math.isfinite(value))
 
 
 def validate_profile(profile, simulation):
@@ -52,8 +54,8 @@ def validate_profile(profile, simulation):
         if not condition:
             raise ValueError(message)
 
-    # Integral floats (2.0) are accepted, as Qt's JSON reader and the schema do.
-    require(type(profile.get("profileVersion")) in (int, float) and profile.get("profileVersion") in (1, 2)
+    version = profile.get("profileVersion")
+    require(number(version) and version in (1, 2)
             and profile.get("simulation") == simulation and text(profile.get("summary")),
             "Invalid profile version, simulation or summary")
     require(set(profile) <= {"profileVersion", "simulation", "summary", "sources", "parameters", "markers", "modelRotationDeg", "electrical"},
@@ -130,7 +132,7 @@ def validate_profile(profile, simulation):
         require(isinstance(value, list) and len(value) == 3
                 and all(number(v) and abs(v) <= 20 for v in value), f"Invalid marker coordinates: {key}")
     if "electrical" in profile:
-        require(profile["profileVersion"] == 2 and simulation == "automatic-car",
+        require(version == 2 and simulation == "automatic-car",
                 "Electrical circuits require profile version 2 and an automatic car")
         validate_electrical(profile["electrical"], record)
 
@@ -152,14 +154,17 @@ def validate_electrical(circuit, evidence):
                 and isinstance(v["negative"], str) and v["negative"] in nodes and v["positive"] != v["negative"])
 
     identifier = re.compile(r"[a-z][a-z0-9_]{0,63}\Z")
-    require(isinstance(circuit, dict) and {"nodes", "branches", "consumers", "primeMs", "evidence"} <= set(circuit)
-            and set(circuit) <= {"nodes", "branches", "consumers", "primeMs", "evidence", "battery", "signals"},
+    required = {"nodes", "branches", "consumers", "primeMs", "evidence"}
+    require(isinstance(circuit, dict) and required <= set(circuit) <= required | {"shortReturn", "battery", "signals"},
             "Invalid circuit sections")
     require(bounded(circuit["primeMs"], 0, 10000) and int(circuit["primeMs"]) == circuit["primeMs"]
             and evidence(circuit["evidence"]), "Invalid circuit timing/evidence")
     nodes, branches, consumers = circuit["nodes"], circuit["branches"], circuit["consumers"]
     require(isinstance(nodes, dict) and 2 <= len(nodes) <= 48 and {"battery", "ground"} <= set(nodes)
             and all(identifier.fullmatch(k) and label(v) for k, v in nodes.items()), "Invalid circuit nodes")
+    short_return = circuit.get("shortReturn", "ground")
+    require(isinstance(short_return, str) and short_return in nodes and short_return != "battery",
+            "Invalid circuit short return")
     if "battery" in circuit:
         battery = circuit["battery"]
         require(isinstance(battery, dict) and set(battery) == {"ohms", "capacityAh", "initialSoc", "evidence"}

@@ -525,6 +525,7 @@
     "note": "Correct the source GLB up axis and reversed heading before scaling. Euler XYZ degrees; visually checked with the model front aligned to -Z."
   },
   "electrical": {
+    "shortReturn": "body_ground",
     "nodes": {
       "battery": "Battery positive",
       "ground": "Battery negative (reference)",
@@ -837,7 +838,7 @@
         "ratingA": 20
       },
       {
-        "id": "el_pcm_ig1",
+        "id": "el_pcm_standby",
         "name": "PCM C10 IG1 wake input",
         "from": "pump_f9",
         "to": "pcm_gnd",
@@ -896,7 +897,7 @@
           "locator": "Printed 228 / PDF 229, PCM terminal table",
           "note": "Represented as a sense switch that conducts while C10 IG1 is powered and the PCM is grounded; A7 is about 0 V with ignition ON. Connectivity follows the cited sheet; branch resistance and any relay pickup value are estimated, not measured Honda specifications."
         },
-        "coil": "el_pcm_ig1",
+        "coil": "el_pcm_standby",
         "pullInA": 0.005
       },
       {

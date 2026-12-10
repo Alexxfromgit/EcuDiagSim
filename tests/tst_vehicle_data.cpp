@@ -11,6 +11,7 @@
 
 #include <cmath>
 #include <initializer_list>
+#include <limits>
 #include <utility>
 
 using namespace ecusim;
@@ -54,6 +55,7 @@ class tst_VehicleData : public QObject
 private slots:
     void profileDrivesPlantAndSensors();
     void automaticStopsAtFifth();
+    void reverseFollowsTheProfile();
     void fullTankSurvivesBusAndObd();
     void invalidProfiles_data();
     void invalidProfiles();
@@ -150,6 +152,42 @@ void tst_VehicleData::personalBaselineLesson()
     sim.scenario().start();
     QVERIFY(sim.runUntil([&] { return sim.scenario().finished(); }, 30000));
     QCOMPARE(sim.scenario().state(), ScenarioRunner::State::Passed);
+}
+
+void tst_VehicleData::reverseFollowsTheProfile()
+{
+    VehicleConfig config;
+    config.setProfile(parsed(hondaWith({{"reverseRatio", 0}})));
+    QVERIFY(config.profile());
+    Simulation automatic(config);
+    automatic.driver().selector = Selector::R;
+    automatic.step();
+    QCOMPARE(automatic.driver().selector, Selector::N);
+    QCOMPARE(automatic.vehicle().engagedGear(), 0);
+    QVERIFY(automatic.scenario().loadJson(R"({"steps":[{"action":"selector","value":"R"}]})"));
+    automatic.scenario().start();
+    QVERIFY(automatic.runUntil([&] { return automatic.scenario().finished(); }, 100));
+    QCOMPARE(automatic.scenario().state(), ScenarioRunner::State::Failed);
+
+    auto bike = hondaWith({{"reverseRatio", 2}});
+    bike.remove(QStringLiteral("electrical"));
+    bike[QStringLiteral("profileVersion")] = 1;
+    const auto reverse = bike.value(QStringLiteral("parameters")).toObject().value(QStringLiteral("reverseRatio"));
+    bike[QStringLiteral("simulation")] = QStringLiteral("motorcycle");
+    bike[QStringLiteral("parameters")] = QJsonObject{{QStringLiteral("reverseRatio"), reverse}};
+    config.setKind(VehicleKind::Motorcycle);
+    QString error;
+    config.setProfile(VehicleProfile::parse(bike, config.kind(), &error));
+    QVERIFY2(config.profile(), qPrintable(error));
+    Simulation motorcycle(config);
+    QVERIFY(motorcycle.scenario().loadJson(R"({"simulations":["motorcycle"],"steps":[
+        {"action":"clutch","value":100},{"action":"manualGear","value":-1}]})"));
+    motorcycle.scenario().start();
+    QVERIFY(motorcycle.runUntil([&] { return motorcycle.scenario().finished(); }, 100));
+    QCOMPARE(motorcycle.scenario().state(), ScenarioRunner::State::Passed);
+    QCOMPARE(motorcycle.driver().manualGear, -1);
+    QVERIFY(shiftReachable(config.parameters(), -1, 0));
+    QVERIFY(!shiftReachable(config.parameters(), -1, 1));
 }
 
 void tst_VehicleData::invalidProfiles_data()
@@ -319,6 +357,9 @@ void tst_VehicleData::speedAndFuelStayWithinTheBus()
         VehicleKind::AutomaticCar, &error));
     QVERIFY(!VehicleProfile::parse(hondaWith({{"redlineRpm", 15800}, {"ckpMaxRpm", 16000}, {"finalDrive", 10},
         {"reverseRatio", 0.5}}), VehicleKind::AutomaticCar, &error));
+    QVERIFY(error.contains(QStringLiteral("speed")));
+    QVERIFY(!VehicleProfile::parse(withRatios(hondaWith({{"finalDrive", 0.5},
+        {"reverseRatio", std::numeric_limits<double>::denorm_min()}}), QJsonArray{15}), VehicleKind::AutomaticCar, &error));
     QVERIFY(error.contains(QStringLiteral("speed")));
     QVERIFY(VehicleProfile::parse(hondaWith({{"redlineRpm", 15800}, {"ckpMaxRpm", 16000}, {"finalDrive", 10},
         {"reverseRatio", 0}}), VehicleKind::AutomaticCar, &error)); // 0: no reverse gear

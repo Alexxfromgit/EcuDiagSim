@@ -42,6 +42,31 @@
     "value": "unknown"
   },
   {
+    "name": "unknown short return",
+    "path": [
+      "electrical",
+      "shortReturn"
+    ],
+    "value": "missing",
+    "schemaRejects": false
+  },
+  {
+    "name": "battery positive as short return",
+    "path": [
+      "electrical",
+      "shortReturn"
+    ],
+    "value": "battery"
+  },
+  {
+    "name": "non-string short return",
+    "path": [
+      "electrical",
+      "shortReturn"
+    ],
+    "value": 1
+  },
+  {
     "name": "zero resistance",
     "path": [
       "electrical",
@@ -442,8 +467,7 @@
       "nodes",
       "extra\n"
     ],
-    "value": "Extra",
-    "schemaRejects": false
+    "value": "Extra"
   },
   {
     "name": "branch id with a trailing newline",
@@ -455,8 +479,7 @@
       },
       "id"
     ],
-    "value": "el_g603\n",
-    "schemaRejects": false
+    "value": "el_g603\n"
   },
   {
     "name": "current limit on a load",
