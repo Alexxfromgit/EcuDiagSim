@@ -22,6 +22,8 @@ Output:
 - `catalog/`: DTC index with the first HDS readings of each troubleshooting page, connector
   terminal tables, fuses, grounds, specifications, component locations, circuit diagrams (with each
   wiring-book sheet's heading), system descriptions, procedures and variants by VIN.
-- `search.py`: text, title and figure search, filtered by variant.
+- `search.py`: text search across all generated pages, title search across the contents tree,
+  and optional figure text search. The variant filter includes alternate classifications and
+  applicability inherited by subpages and auxiliary views.
 
 `tests/test_honda_esm_kb.py` checks the converter on synthetic pages; no manual content is needed.

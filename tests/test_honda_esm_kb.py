@@ -1,5 +1,10 @@
 """Converter checks for scripts/honda_esm_kb.py on synthetic pages (no service manual needed)."""
+import base64
 import importlib.util
+import json
+import struct
+import subprocess
+import sys
 from tempfile import TemporaryDirectory
 import unittest
 from pathlib import Path
@@ -20,6 +25,11 @@ def render(body, **options):
     figures, lines = set(), []
     kb.Renderer({}, figures, **options).block(builder.root, lines)
     return lines, figures
+
+
+def run_script(name, *args):
+    return subprocess.run([sys.executable, "-B", str(ROOT / "scripts" / name), *map(str, args)],
+                          check=True, capture_output=True, text=True).stdout
 
 
 class HondaEsmKnowledgeBase(unittest.TestCase):
@@ -79,6 +89,26 @@ class HondaEsmKnowledgeBase(unittest.TestCase):
         self.assertIn(f'<a href="{key}.md">Relay</a>', text)
         self.assertIn('<a href="#i100">Step 3</a>', text)
 
+    def test_simple_list_keeps_step_anchor(self):
+        body = ("<ol><li id='i100' value='3'>Check the relay.</li></ol>"
+                "<a href=\"javascript:parent.Jmp('i100')\">Go to step 3</a>")
+        lines, _ = render(body, page="current", anchors={"current": kb.source_anchors(body)})
+        text = "\n".join(lines)
+        self.assertIn('3. <a id="i100"></a> Check the relay.', text)
+        self.assertIn("[Go to step 3](#i100)", text)
+
+    def test_simple_table_keeps_table_row_and_cell_anchors(self):
+        body = ("<table id='terminals'><tr id='firstrow'><th>Pin</th><th>Signal</th></tr>"
+                "<tr><td id='oilpin'>B7</td><td>Oil switch</td></tr></table>"
+                "<a href='#terminals'>Table</a><a href='#firstrow'>Row</a><a href='#oilpin'>Pin</a>")
+        lines, _ = render(body, page="current", anchors={"current": kb.source_anchors(body)})
+        text = "\n".join(lines)
+        self.assertIn('<table id="terminals">', text)
+        self.assertIn('<tr id="firstrow"><th>Pin</th>', text)
+        self.assertIn('<td id="oilpin">B7</td>', text)
+        for label, destination in (("Table", "terminals"), ("Row", "firstrow"), ("Pin", "oilpin")):
+            self.assertIn(f"[{label}](#{destination})", text)
+
     def test_mileage_links_preserve_both_units(self):
         source = (
             'kmOption[0]=prOptionStruct("20,000km/1year","000000000002549");'
@@ -101,7 +131,37 @@ class HondaEsmKnowledgeBase(unittest.TestCase):
         self.assertEqual(entries[1]["parent"], "parent")
         self.assertEqual(entries[1]["variant"], "R20A")
         del entries[1]["variant"]
-        self.assertEqual(search.effective_variants(entries)["child"], "R20A")
+        self.assertEqual(search.effective_variants(entries)["child"], ("R20A", "R20A-M/T"))
+
+    def test_search_auxiliary_pages_and_figures_by_inherited_alternate_variant(self):
+        entries = [
+            {"key": "base", "title": "Procedure", "path": ["Procedure"], "variant": "R20A",
+             "alternate_classifications": [{"variant": "K24Z"}]},
+            {"key": "child", "title": "Shared checks", "path": ["Procedure", "Shared checks"], "variant": "R20A"},
+            {"key": "only", "title": "R20A checks", "path": ["Procedure", "R20A checks"], "variant": "R20A",
+             "parent": "base", "inherits_classification": False},
+        ]
+        with TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            (root / "pages").mkdir()
+            (root / "figures").mkdir()
+            for key in ("child_3", "only_4", "unindexed"):
+                (root / "pages" / f"{key}.md").write_text("needle in the print view\n", encoding="utf-8")
+            (root / "figures" / "drawing.txt").write_text("needle in a drawing\n", encoding="utf-8")
+            (root / "index.json").write_text(json.dumps({
+                "entries": entries, "figures": {"child_3": ["drawing"], "only_4": ["drawing"]},
+            }), encoding="utf-8")
+
+            output = run_script("honda_esm_search.py", "needle", "--root", root, "--figures", "--variant", "k24z")
+            self.assertIn("== child_3  Shared checks  [R20A / K24Z]  pages/child_3.md", output)
+            self.assertIn("-- figure drawing.png  pages child_3\n", output)
+            self.assertNotIn("only_4", output)
+            self.assertNotIn("unindexed", output)
+            output = run_script("honda_esm_search.py", "needle", "--root", root)
+            self.assertIn("pages/only_4.md", output)
+            self.assertIn("pages/unindexed.md", output)
+            titles = run_script("honda_esm_search.py", "checks", "--root", root, "--titles", "--variant", "K24Z")
+            self.assertEqual(titles, "child  Procedure > Shared checks  [R20A / K24Z]\n")
 
     def test_figure_search_retains_each_page_that_uses_the_figure(self):
         pages = search.figure_pages({"first": ["drawing"], "second": ["drawing"]})
@@ -135,6 +195,35 @@ class HondaEsmKnowledgeBase(unittest.TestCase):
         size, labels = kb.figure_labels(js)
         self.assertEqual(size, (950, 554))
         self.assertEqual(labels, [(565, 471, "G101")])
+
+    def test_cli_builds_multiple_figures_and_sidecars(self):
+        # Blank 24 x 16 PNG at 96 dpi, also usable without the optional rendering backend.
+        png = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAABgAAAAQCAIAAACDRijCAAAACXBIWXMAAA7EAAAOxAGVKw4b"
+                               "AAAAGElEQVR4nGP4TyXAMGrQqEGjBo0aRBkAAFn2e72iNxYTAAAAAElFTkSuQmCC")
+        with TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            disc = root / "disc/en"
+            for folder in ("info", "html", "img", "js"):
+                (disc / folder).mkdir(parents=True)
+            for name in ("dgc_name_list", "sys_name_list", "comp_name_list", "sitq_name_list", "sct_sc_name_list",
+                         "model_list", "contents_list", "project"):
+                (disc / f"info/{name}.xml").write_text(f"<{name}/>", encoding="utf-8")
+            for figure in ("FIGURE01", "FIGURE02"):
+                (disc / f"html/{figure}.html").write_text(f'<script src="../js/{figure}_1.js"></script>',
+                                                          encoding="utf-8")
+                (disc / f"img/{figure}.PNG").write_bytes(png)
+                label = ('write("<p style=\\"position:absolute;left:1px;top:2px;'
+                         f'font-weight:normal;font-size:3.00pt;\\">");write("<nobr><b>{figure}<br></b></nobr>");')
+                (disc / f"js/{figure}_1.js").write_text(label, encoding="utf-8")
+            output = root / "output"
+            result = run_script("honda_esm_kb.py", "--disc", disc.parent, "--output", output, "--jobs", 2)
+            self.assertIn("2 figures", result)
+            rendered = importlib.util.find_spec("pymupdf") is not None
+            for figure in ("FIGURE01", "FIGURE02"):
+                self.assertEqual((output / f"figures/{figure}.txt").read_text(encoding="utf-8"), f"{figure}\n")
+                image = (output / f"figures/{figure}.png").read_bytes()
+                # PyMuPDF renders the 18 x 12 point page at twice its point dimensions.
+                self.assertEqual(struct.unpack(">II", image[16:24]), (36, 24) if rendered else (24, 16))
 
 
 if __name__ == "__main__":

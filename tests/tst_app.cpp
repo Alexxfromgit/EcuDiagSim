@@ -175,6 +175,19 @@ void tst_App::vehicleDataSurvivesRebuilds()
     QVERIFY(app.electrical().value(QStringLiteral("fitted")).toBool());
     QVERIFY(!app.electricalNodes().isEmpty());
     app.setRunning(false); app.setIgnition(1); app.step(100);
+    const auto liveNames = [&] {
+        app.scanner()->setTarget(0);
+        app.scanner()->udsLiveData();
+        app.step(500);
+        QStringList names;
+        for (const QVariant &row : app.scanner()->values())
+            names.append(row.toMap().value(QStringLiteral("name")).toString());
+        return names;
+    };
+    const auto hondaNames = liveNames();
+    QVERIFY(hondaNames.contains(QStringLiteral("Oil pressure switch input voltage (B7)")));
+    QVERIFY(hondaNames.contains(QStringLiteral("Oil pressure switch (1 = closed, low pressure)")));
+    QVERIFY(!hondaNames.contains(QStringLiteral("Oil pressure")));
     const auto reading = app.measureVoltage(QStringLiteral("pump_pin2"), QStringLiteral("g603"));
     QVERIFY(reading.value(QStringLiteral("known")).toBool());
     QVERIFY(reading.value(QStringLiteral("volts")).toDouble() > 11);
@@ -228,6 +241,11 @@ void tst_App::vehicleDataSurvivesRebuilds()
     QCOMPARE(app.sim().vehicle().tankLitres(), 55.0);
     QVERIFY(app.vehicleProfile().isEmpty());
     QVERIFY(app.vehicleProfileJson().isEmpty());
+    app.setIgnition(1);
+    app.step(100);
+    const auto sedanNames = liveNames();
+    QVERIFY(sedanNames.contains(QStringLiteral("Oil pressure")));
+    QVERIFY(!sedanNames.contains(QStringLiteral("Oil pressure switch input voltage (B7)")));
 }
 
 // Review finding: the built-in lessons assume the generic vehicles. A profile with a 30 l tank and

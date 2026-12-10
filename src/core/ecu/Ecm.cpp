@@ -149,8 +149,10 @@ Ecm::Ecm(SimContext &ctx)
     s.addDid(0x1003, [this] {
         return encU8((m_running ? 0x01 : 0x00) | (m_limp ? 0x02 : 0x00) | (m_mil ? 0x04 : 0x00));
     });
-    s.addDid(0x1005, [this] { return encU8(m_oilBar / 0.05); });
-    s.addDid(0x1006, [this] { return encU16(m_ctx.sensors.eop.voltage() * 1000.0); });
+    if (ctx.sensors.eop.config().fitted) {
+        s.addDid(0x1005, [this] { return encU8(m_oilBar / 0.05); });
+        s.addDid(0x1006, [this] { return encU16(m_ctx.sensors.eop.voltage() * 1000.0); });
+    }
     s.addDid(0x1007, [this] { return encU16(m_ctx.sensors.fls.voltage() * 1000.0); });
     {
         // Each charging input is readable only when the vehicle's circuit wires it.

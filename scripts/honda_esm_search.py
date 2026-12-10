@@ -15,15 +15,20 @@ from pathlib import Path
 
 
 def effective_variants(entries):
-    """Use the contents depth for compatibility with builds that lack parent metadata."""
+    """Resolve applicability from primary and alternate classifications in contents order."""
     variants, ancestors = {}, []
     for entry in entries:
         depth = max(len(entry["path"]) - 1, 0)
         del ancestors[depth:]
-        parent = variants.get(entry.get("parent"), ancestors[-1] if ancestors else "NA")
-        variant = entry.get("variant") or parent
-        ancestors.append(variant)
-        variants[entry["key"]] = variant
+        parent = variants.get(entry.get("parent"), ancestors[-1] if ancestors else ("NA",))
+        primary = entry.get("variant")
+        # Older indexes copied the parent's primary variant and omitted the inheritance flag.
+        inherits = entry.get("inherits_classification", primary == parent[0])
+        applicable = parent if not primary or inherits else (primary,)
+        alternates = (alt["variant"] for alt in entry.get("alternate_classifications", ()) if alt.get("variant"))
+        applicable = tuple(dict.fromkeys((*applicable, *alternates)))
+        ancestors.append(applicable)
+        variants[entry["key"]] = applicable
     return variants
 
 
@@ -55,28 +60,40 @@ def main():
     requested_variant = args.variant.casefold() if args.variant else None
     shown = 0
 
-    def allowed(key):
-        variant = variants.get(key.partition("_")[0], "")
-        return not requested_variant or variant == "NA" or requested_variant in variant.casefold()
+    def contents_key(key):
+        while key not in entries and "_" in key:
+            key = key.rsplit("_", 1)[0]
+        return key
 
-    for key, e in entries.items():
+    def allowed(key):
+        return not requested_variant or any(
+            variant == "NA" or requested_variant in variant.casefold()
+            for variant in variants.get(contents_key(key), ()))
+
+    pages = {} if args.titles else {path.stem: path for path in sorted((args.root / "pages").glob("*.md"))}
+    keys = dict.fromkeys([*entries, *pages])
+    for key in keys:
         if shown >= args.limit:
             break
         if not allowed(key):
             continue
+        base = contents_key(key)
+        applicability = " / ".join(variants.get(base, ())) or "unknown"
         if args.titles:
-            if rx.search(" > ".join(e["path"])):
-                print(f"{key}  {' > '.join(e['path'])}  [{variants[key]}]")
+            title_path = " > ".join(entries[key]["path"])
+            if rx.search(title_path):
+                print(f"{key}  {title_path}  [{applicability}]")
                 shown += 1
             continue
-        path = args.root / "pages" / f"{key}.md"
-        if not path.exists():
+        path = pages.get(key)
+        if path is None:
             continue
         lines = path.read_text(encoding="utf-8").splitlines()
         hits = [i for i, l in enumerate(lines) if rx.search(l)]
         if hits:
             shown += 1
-            print(f"== {key}  {e['title']}  [{variants[key]}]  pages/{key}.md")
+            title = entries.get(base, {}).get("title", key)
+            print(f"== {key}  {title}  [{applicability}]  pages/{key}.md")
             for i in hits[:4]:
                 line = lines[i]
                 if re.match(r"\s*<(?:tr|ul|ol)\b", line):

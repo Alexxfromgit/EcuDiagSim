@@ -444,17 +444,18 @@ void ElectricalCircuit::step(qint64 nowMs, double batteryV, const QHash<QString,
     m_batteryConducting = internalBattery() && !batteryDepleted;
     for (auto &b : m_branches) if (b.isSwitch) b.closed = b.control == "always" || controls.value(b.control);
     const auto commanded = [&](const Branch &b) { return b.control == "always" || controls.value(b.control); };
-    QList<Branch *> relays, sources;
+    QList<Branch *> pickupBranches, sources;
     for (auto &b : m_branches) {
-        if (b.isRelay) relays.append(&b);
+        if (b.isRelay) pickupBranches.append(&b);
         if (b.isSource) sources.append(&b);
     }
+    pickupBranches.append(sources); // Prefer opening a relay before disabling a source.
     const auto contactState = [&] {
         QByteArray state;
-        for (const auto *relay : relays) state.append(static_cast<char>(relay->closed));
+        for (const auto *branch : pickupBranches)
+            state.append(static_cast<char>(branch->isRelay ? branch->closed : branch->active));
         for (const auto *source : sources) {
             state.append(static_cast<char>(source->closed));
-            state.append(static_cast<char>(source->active));
             state.append(static_cast<char>(source->limited));
         }
         state.append(static_cast<char>(m_batteryConducting));
@@ -462,8 +463,8 @@ void ElectricalCircuit::step(qint64 nowMs, double batteryV, const QHash<QString,
     };
     QSet<Branch *> heldOpen;
     QList<QByteArray> history{contactState()};
-    // If contact states repeat, hold one chattering relay open for this solve. A fuse trip
-    // changes the topology, so retry all relays. Bound the work for non-settling networks.
+    // If switching states repeat, suppress a relay or source whose pickup changed in the cycle.
+    // A fuse trip changes the topology, so retry every branch. Bound the work for non-settling networks.
     bool settled = false;
     const auto maxPasses = std::max<qsizetype>(32, 2 * m_branches.size());
     for (qsizetype pass = 0; pass < maxPasses; ++pass) {
@@ -493,7 +494,7 @@ void ElectricalCircuit::step(qint64 nowMs, double batteryV, const QHash<QString,
             // Source: active when energised and commanded. A rectified output (an alternator B
             // terminal) then conducts only forward; a driven output (a sensor or PCM stage) also
             // sinks current. An optional limit caps the delivered current.
-            const bool active = energised && commanded(b);
+            const bool active = !heldOpen.contains(&b) && energised && commanded(b);
             bool conducting = b.closed, limited = b.limited;
             const auto across = m_volts[b.from] && m_volts[b.to]
                 ? std::optional<double>(*m_volts[b.from] - *m_volts[b.to]) : std::nullopt;
@@ -524,13 +525,14 @@ void ElectricalCircuit::step(qint64 nowMs, double batteryV, const QHash<QString,
                 continue;
             }
             const auto cycleBegin = history.cbegin() + cycleStart + 1;
-            qsizetype relay = 0;
-            while (relay < relays.size() && std::none_of(cycleBegin, history.cend(),
-                       [&](const QByteArray &state) { return state[relay] != next[relay]; }))
-                ++relay;
-            if (relay == relays.size()) break;
-            heldOpen.insert(relays[relay]);
-            relays[relay]->closed = false;
+            qsizetype index = 0;
+            while (index < pickupBranches.size() && std::none_of(cycleBegin, history.cend(),
+                       [&](const QByteArray &state) { return state[index] != next[index]; }))
+                ++index;
+            if (index == pickupBranches.size()) break;
+            auto *branch = pickupBranches[index];
+            heldOpen.insert(branch);
+            branch->closed = branch->active = branch->limited = false;
             history = {contactState()};
             continue;
         }

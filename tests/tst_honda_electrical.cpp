@@ -39,6 +39,8 @@ private slots:
     void pumpUsesMeasuredCrankAfterPrime();
     void chassisShortCannotBypassBatteryCable();
     void relayChatterPreservesOtherReadings();
+    void normallyClosedRelayChainSettles();
+    void sourceFeedbackPreservesOtherReadings();
     void pumpFaults_data();
     void pumpFaults();
     void starterFaults_data();
@@ -193,6 +195,51 @@ void tst_HondaElectrical::relayChatterPreservesOtherReadings()
     sim.clearFault("el_engine_ground");
     sim.run(200);
     QVERIFY(sim.vehicle().starterEngaged());
+}
+
+void tst_HondaElectrical::normallyClosedRelayChainSettles()
+{
+    QJsonObject nodes{{"battery", "B"}, {"ground", "G"}};
+    QJsonArray branches;
+    QString previousCoil;
+    for (int i = 0; i <= 7; ++i) {
+        const QString node = i == 0 ? QStringLiteral("battery") : QStringLiteral("coil_feed_%1").arg(i);
+        const QString coil = QStringLiteral("el_coil_%1").arg(i);
+        nodes.insert(node, node);
+        branches.append(QJsonObject{{"id", coil}, {"name", coil}, {"from", node}, {"to", "ground"},
+                                    {"kind", "load"}, {"ohms", 100}});
+        if (i > 0) {
+            const QString contact = QStringLiteral("el_contact_%1").arg(i);
+            branches.append(QJsonObject{{"id", contact}, {"name", contact}, {"from", "battery"}, {"to", node},
+                                        {"kind", "relay"}, {"ohms", .01}, {"coil", previousCoil},
+                                        {"normallyClosed", true}, {"pullInA", .07}});
+        }
+        previousCoil = coil;
+    }
+    ElectricalCircuit circuit({{"nodes", nodes}, {"branches", branches}, {"consumers", QJsonObject()}});
+    circuit.step(0, 12.0, {});
+    for (int i = 0; i <= 7; ++i) {
+        const QString coil = QStringLiteral("el_coil_%1").arg(i);
+        const double expected = i % 2 == 0 ? .12 : 0.0;
+        QVERIFY2(std::abs(circuit.branchCurrent(coil) - expected) < .001, qPrintable(coil));
+    }
+}
+
+void tst_HondaElectrical::sourceFeedbackPreservesOtherReadings()
+{
+    // Driving the sense node to battery voltage removes the source's own pickup current.
+    const QJsonArray branches{
+        QJsonObject{{"id", "el_coil"}, {"from", "battery"}, {"to", "sense"}, {"kind", "load"}, {"ohms", 10}},
+        QJsonObject{{"id", "el_return"}, {"from", "sense"}, {"to", "ground"}, {"kind", "load"}, {"ohms", 100}},
+        QJsonObject{{"id", "el_driver"}, {"from", "sense"}, {"to", "ground"}, {"kind", "source"}, {"ohms", .01},
+                    {"volts", 12}, {"control", "always"}, {"coil", "el_coil"}, {"pullInA", .05}},
+    };
+    ElectricalCircuit circuit({{"nodes", QJsonObject{{"battery", "B"}, {"ground", "G"}, {"sense", "Sense"}}},
+                               {"branches", branches}, {"consumers", QJsonObject()}});
+    circuit.step(0, 12.0, {});
+    const auto sense = circuit.voltage("sense");
+    QVERIFY(sense && std::abs(*sense - 12.0 * 100 / 110) < .01);
+    QCOMPARE(circuit.branchCurrent("el_driver"), 0.0);
 }
 
 void tst_HondaElectrical::pumpFaults_data()
@@ -1287,9 +1334,15 @@ void tst_HondaElectrical::oilPressureSwitch()
     sim.driver().ignition = Ignition::On; sim.run(500);
     QVERIFY(*sim.electrical().voltage("opsw_pcm", "pcm_gnd") < .5);
     QVERIFY(sim.ecm().oilWarning());
+    const auto read = [&](const char *request) { return testutil::ask(sim, DiagId::EcmRequest, request); };
+    QCOMPARE(read("22 10 05"), testutil::hex("7F 22 31"));
+    QCOMPARE(read("22 10 06"), testutil::hex("7F 22 31"));
+    QCOMPARE(read("22 10 3B"), testutil::hex("62 10 3B 01"));
     testutil::startEngine(sim); sim.run(2000);
     QVERIFY(*sim.electrical().voltage("opsw_pcm", "pcm_gnd") > 11);
     QVERIFY(!sim.ecm().oilWarning());
+    QCOMPARE(read("22 10 3A").left(3), testutil::hex("62 10 3A"));
+    QCOMPARE(read("22 10 3B"), testutil::hex("62 10 3B 00"));
     // A failing pump closes the switch: the lamp comes on while running.
     QVERIFY(sim.injectFault("oil_pump", {FaultType::Failure}));
     sim.run(3000);

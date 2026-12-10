@@ -44,7 +44,7 @@ QVariantMap dtcRow(const DtcInfo &d, const QString &ecu, bool obd, VehicleKind k
 QList<quint16> liveDids(int target)
 {
     switch (target) {
-    case 0: return {0xF40C, 0xF40D, 0xF405, 0xF411, 0xF404, 0xF442, 0xF42F, 0x1001, 0x1002, 0x1003, 0x1005,
+    case 0: return {0xF40C, 0xF40D, 0xF405, 0xF411, 0xF404, 0xF442, 0xF42F, 0x1001, 0x1002, 0x1003,
         0xF406, 0xF407, 0xF410, 0xF414, 0x1010}; // the last ones only with the engine OBD pack
     case 1: return {0x2001, 0x2002, 0x2003, 0xF40D, 0xF442};
     case 2: return {0x3001, 0x3002, 0x3003, 0x3004, 0x3005, 0xF40D, 0xF442, 0x3020, 0x3021, 0x3022}; // last: ESC only
@@ -567,6 +567,13 @@ void ScannerViewModel::udsLiveData()
 {
     QByteArray request = hex("22");
     auto dids = liveDids(m_target);
+    if (m_target == 0) {
+        auto &sim = m_app->sim();
+        if (sim.vehicle().oilSwitchWired)
+            dids << 0x103A << 0x103B;
+        else if (sim.sensors().eop.config().fitted)
+            dids << 0x1005;
+    }
     if (m_app->manualTransmission() && m_target == 0) dids << 0x1020 << 0x1021;
     if (m_app->motorcycle() && m_target == 0) dids << 0x1022 << 0x1023 << 0x1024 << 0x1025;
     if (m_target == 2) // wheel speed DIDs 0x3001..0x3004 exist only for fitted wheels

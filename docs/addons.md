@@ -193,8 +193,8 @@ delivered current with `maxA`.
 A source may switch to `lowVolts` while a sensed `lowSense` voltage is below `belowV` (a regulator
 control input) or `track` another branch's current linearly (a sensor output). A relay coil may also
 be a source, following its active state; `normallyClosed` inverts a relay contact. Switch controls are
-`always`, `ignition`, `start`, `park_neutral`, `pump`, `alternator`, `parking`, `low_beam` and
-`high_beam`. An optional `battery` section (`ohms`, `capacityAh`, `initialSoc`) replaces the ideal
+`always`, `ignition`, `start`, `park_neutral`, `pump`, `alternator`, `parking`, `low_beam`,
+`high_beam` and `oil_pressure_low`. An optional `battery` section (`ohms`, `capacityAh`, `initialSoc`) replaces the ideal
 battery with an EMF behind its internal resistance whose state of charge and polarization evolve
 with the circuit current. A depleted battery stops supplying current and can still accept charge.
 The circuit determines the vehicle's battery voltage. Optional `signals`
@@ -216,7 +216,8 @@ A digital sensor (`ckp`) is wired as an `output` whose EMF is its pulse train's 
 while turning). The ECU sees pulses only while the input lies between `lowV` and `highV`.
 The `oil_pressure` signal reads an oil pressure switch (closed by the `oil_pressure_low` control).
 The switch replaces the generic oil pressure sensor and its codes. If the circuit's switching
-state repeats during a solve, the solver holds a chattering relay open for that solve.
+state repeats during a solve, the solver holds a chattering relay open or disables a source
+whose pickup cycles.
 Consumers bind both terminals, a matching branch and minimum voltage/current. `ECM`, `TCM`,
 `starter` and `fuel_pump` bind to loads, while `alternator` binds to a source. Optional lighting
 consumers bind the low and high beams on either side and the position lamps. Profiles can bind
