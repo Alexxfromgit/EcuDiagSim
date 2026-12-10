@@ -42,13 +42,11 @@ public:
     explicit ElectricalCircuit(const QJsonObject &definition = {});
     bool fitted() const { return !m_branches.isEmpty(); }
     /// batteryV is the ideal battery voltage, or the battery EMF when the circuit models its
-    /// internal resistance.
-    void step(qint64 nowMs, double batteryV, const QHash<QString, bool> &controls);
+    /// internal resistance. A depleted internal battery accepts charge only.
+    void step(qint64 nowMs, double batteryV, const QHash<QString, bool> &controls, bool batteryDepleted = false);
     bool setFault(const QString &id, const Fault &fault);
     void repair(const QString &id);
     void repairAll();
-    /// Marks a fuse blown (restores a latched state); ignored for other branches.
-    void setBlown(const QString &id);
     bool contains(const QString &id) const { return m_branchIndex.contains(id); }
     QList<FaultType> faultTypes(const QString &id) const;
     QStringList blownFuses() const;
@@ -60,6 +58,11 @@ public:
     QVariantMap batterySnapshot() const;
     std::optional<double> voltage(const QString &positive, const QString &negative = QStringLiteral("ground")) const;
     bool supplied(const QString &consumer) const;
+    bool controlActive(const QString &control) const { return m_controls.value(control); }
+    bool hasConsumer(const QString &consumer) const { return m_definition.value("consumers").toObject().contains(consumer); }
+    /// A component failure can open a load independently of faults injected into its branch.
+    void setLoadOpen(const QString &consumer, bool open);
+    bool loadOpen(const QString &consumer) const;
     /// A named signal input (for example a PCM terminal) measured between its two nodes.
     std::optional<double> signal(const QString &name) const;
     /// Sensors wired through the circuit, and the voltage at each one's PCM input.
@@ -99,10 +102,12 @@ private:
         /// For a source: closed = conducting; active = energised and commanded (a relay whose
         /// coil is a source follows this); limited = held at maxA.
         bool closed = true, blown = false, normallyClosed = false, active = false, limited = false, rectifier = false;
+        bool loadOpen = false;
         Fault fault;
     };
+    int consumerBranch(const QString &consumer) const;
     double resistance(const Branch &branch) const;
-    bool updateEmfs();
+    bool updateEmfs(bool force);
     QVariantMap branchState(int index) const;
     void solve(double batteryV);
     QJsonObject m_definition;
@@ -124,6 +129,7 @@ private:
     qint64 m_lastMs = -100;
     int m_primeMs = 2000;
     double m_batteryOhms = 0, m_capacityAh = 0, m_initialSoc = 1, m_batteryEmf = 0;
+    bool m_batteryDepleted = false, m_batteryConducting = false;
     bool m_dirty = true;
     mutable QVariantMap m_snapshot;
     mutable bool m_snapshotValid = false;

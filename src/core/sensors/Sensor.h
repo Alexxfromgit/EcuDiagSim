@@ -90,10 +90,11 @@ public:
         /// Read through a vehicle circuit: the ECU pin voltage comes from the wiring, and
         /// wiring faults are injected on the circuit branches instead of the sensor.
         bool wired = false;
-        /// Circuit-range limits of a wired sensor: below lowVolts or above highVolts the input
-        /// is out of range (a circuit fault).
-        double lowVolts = 0.08;
-        double highVolts = 4.92;
+        static constexpr double kDefaultLowVolts = 0.08;
+        static constexpr double kDefaultHighVolts = 4.92;
+        /// A wired sensor input is out of range at or below lowVolts or at or above highVolts.
+        double lowVolts = kDefaultLowVolts;
+        double highVolts = kDefaultHighVolts;
     };
 
     Sensor() = default;
@@ -104,6 +105,8 @@ public:
 
     double trueValue() const { return m_true; }
     double value() const { return m_value; }     ///< as measured by the ECU
+    /// Extrapolates at either end of an analog characteristic for track correlation checks.
+    double unclampedValue() const { return toPhysical(m_voltage, false); }
     double voltage() const { return m_voltage; } ///< at the ECU pin (analog sensors)
     CircuitState circuit() const { return m_circuit; }
 
@@ -119,7 +122,7 @@ public:
     const Fault &fault() const { return m_fault; }
 
     double toVoltage(double phys) const;
-    double toPhysical(double volts) const;
+    double toPhysical(double volts, bool clamp = true) const;
 
 private:
     Config m_config;

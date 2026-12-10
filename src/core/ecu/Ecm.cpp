@@ -162,8 +162,10 @@ Ecm::Ecm(SimContext &ctx)
     s.addDid(0x1003, [this] {
         return encU8((m_running ? 0x01 : 0x00) | (m_limp ? 0x02 : 0x00) | (m_mil ? 0x04 : 0x00));
     });
-    s.addDid(0x1005, [this] { return encU8(m_oilBar / 0.05); });
-    s.addDid(0x1006, [this] { return encU16(m_ctx.sensors.eop.voltage() * 1000.0); });
+    if (ctx.sensors.eop.config().fitted) {
+        s.addDid(0x1005, [this] { return encU8(m_oilBar / 0.05); });
+        s.addDid(0x1006, [this] { return encU16(m_ctx.sensors.eop.voltage() * 1000.0); });
+    }
     s.addDid(0x1007, [this] { return encU16(m_ctx.sensors.fls.voltage() * 1000.0); });
     {
         // Each charging input is readable only when the vehicle's circuit wires it.
@@ -236,7 +238,8 @@ Ecm::Ecm(SimContext &ctx)
             return Nrc::RequestSequenceError;
         // Ignition on, engine stopped, foot off the pedal, vehicle at rest.
         const bool moving = !rxTimedOut(msg::AbsStatus) && rx(msg::AbsStatus, QStringLiteral("VehicleSpeed")) > 1.0;
-        if (m_running || m_rpm > 50.0 || m_ctx.driver.throttlePedal > 0.02 || moving)
+        if (m_running || m_rpm > 50.0 || m_ctx.driver.throttlePedal > 0.02 || moving
+            || m_throttleOff || !m_pedalFeedbackUsable)
             return Nrc::ConditionsNotCorrect;
         m_learn = Learn::Running;
         m_learnStartMs = now();
@@ -691,15 +694,19 @@ void Ecm::task10ms()
         const bool low = rangeLow(tpsB), high = rangeHigh(tpsB);
         dtcs().report(P0222, low);
         dtcs().report(P0223, high);
-        if (!tpsLow && !tpsHigh && !low && !high)
-            dtcs().report(P2135, std::abs(sensors.tps.value() - tpsB.value()) > 10.0);
+        // Agreement at the forced closed position cannot prove the fault has cleared.
+        if (m_throttleCorrelationLatched || (!tpsLow && !tpsHigh && !low && !high))
+            dtcs().report(P2135, m_throttleCorrelationLatched
+                || std::abs(sensors.tps.unclampedValue() - tpsB.unclampedValue()) > 10.0);
+        m_throttleCorrelationLatched = m_throttleCorrelationLatched || dtcs().testFailed(P2135);
         tpsBFault = low || high || dtcs().testFailed(P0222) || dtcs().testFailed(P0223);
-        m_throttleOff = (tpsFault && tpsBFault) || dtcs().testFailed(P2135);
+        m_throttleOff = (tpsFault && tpsBFault) || m_throttleCorrelationLatched;
     }
 
     // --- accelerator pedal: the driver's request, from its sensors where they are wired --------
     double pedal = std::clamp(driver.throttlePedal, 0.0, 1.0);
     bool pedalLimp = false;
+    m_pedalFeedbackUsable = true;
     const Sensor &appA = sensors.appA, &appB = sensors.appB;
     if (appA.config().wired || appB.config().wired) {
         const auto track = [this](const Sensor &s, quint32 lowCode, quint32 highCode) {
@@ -711,7 +718,7 @@ void Ecm::task10ms()
         };
         const bool aOk = track(appA, P2122, P2123), bOk = track(appB, P2127, P2128);
         if (aOk && bOk)
-            dtcs().report(P2138, std::abs(appA.value() - appB.value()) > 10.0);
+            dtcs().report(P2138, std::abs(appA.unclampedValue() - appB.unclampedValue()) > 10.0);
         const bool disagree = appA.config().wired && appB.config().wired && dtcs().testFailed(P2138);
         // One good track, or two that disagree (take the lower), drive in limp mode; with no
         // usable track the request is ignored (idle). Simulator estimates, as above.
@@ -720,7 +727,8 @@ void Ecm::task10ms()
         else if (aOk || bOk) pedal = (aOk ? appA : appB).value() / 100.0;
         else pedal = 0.0;
         pedal = std::clamp(pedal, 0.0, 1.0);
-        pedalLimp = !(aOk && bOk && !disagree);
+        pedalLimp = (appA.config().wired && !aOk) || (appB.config().wired && !bOk) || disagree;
+        m_pedalFeedbackUsable = (aOk || bOk) && !disagree;
     }
     m_pedal = pedal;
 
@@ -729,11 +737,15 @@ void Ecm::task10ms()
     // With the ETCS shut down the actuator is unpowered: the plate rests at its default position.
     dtcs().report(P2176, !m_throttleAdapted);
     etcs10ms();
-    m_limp = tpsFault || tpsBFault || pedalLimp || !m_throttleAdapted || m_etcsOff;
-    if (m_learn == Learn::Running)
-        runAdaptation(pedal);
-    else
+    m_limp = m_throttleOff || m_etcsOff || tpsFault || tpsBFault || pedalLimp || !m_throttleAdapted;
+    if (m_learn == Learn::Running) {
+        if (m_throttleOff || m_etcsOff || !m_pedalFeedbackUsable)
+            abortAdaptation();
+        else
+            runAdaptation(std::max(pedal, driver.throttlePedal));
+    } else {
         v.throttleCmd = m_throttleOff || m_etcsOff ? 0.0 : m_limp ? std::min(pedal, 0.25) : pedal;
+    }
     // Stability control asks for less torque while it fights an understeering car.
     if (!rxTimedOut(msg::AbsChassis) && rx(msg::AbsChassis, QStringLiteral("EscActive")) > 0.5)
         v.throttleCmd = std::min(v.throttleCmd, 0.1);

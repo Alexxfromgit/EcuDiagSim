@@ -1,6 +1,6 @@
 {
   "name": "Accord CU2: pump short and fuse replacement",
-  "description": "Diagnose a short on the inertia-switch output and replace cabin fuse 9 after repairing the root cause. Fuse 9 also feeds PCM C10 IG1, so the PCM goes offline with the pump. Fuse clearing is an estimated instantaneous model, not a Honda time/current curve.",
+  "description": "After the pump prime ends, diagnose a short on the inertia-switch output, upstream of relay 2. Fuse 9 also feeds PCM C10, so the pump and PCM both lose power. Repair the wiring before replacing the fuse. The solver uses an estimated instantaneous fuse-clearing threshold.",
   "simulations": [
     "automatic-car"
   ],
@@ -35,6 +35,25 @@
       "value": 11
     },
     {
+      "action": "wait",
+      "ms": 2200
+    },
+    {
+      "action": "expect",
+      "voltage": "pump_pin2",
+      "reference": "g603",
+      "op": "<",
+      "value": 0.1
+    },
+    {
+      "action": "expect",
+      "voltage": "inertia_out",
+      "reference": "ground",
+      "op": ">",
+      "value": 11,
+      "note": "The inertia switch is still fed by fuse 9 after relay 2 releases."
+    },
+    {
       "action": "inject",
       "target": "el_inertia_switch",
       "fault": "short_gnd"
@@ -61,7 +80,7 @@
       "action": "expect",
       "ecuOnline": "ECM",
       "value": false,
-      "note": "Fuse 9 also supplies PCM C10 IG1: a pump-circuit short removes PCM wake."
+      "note": "The same blown fuse also removes ignition power from PCM C10."
     },
     {
       "action": "clearFault",
@@ -85,12 +104,28 @@
     },
     {
       "action": "wait",
-      "ms": 500
+      "ms": 20
     },
     {
       "action": "expect",
       "ecuOnline": "ECM",
       "value": true
+    },
+    {
+      "action": "ignition",
+      "value": "off"
+    },
+    {
+      "action": "wait",
+      "ms": 50
+    },
+    {
+      "action": "ignition",
+      "value": "on"
+    },
+    {
+      "action": "wait",
+      "ms": 100
     },
     {
       "action": "expect",

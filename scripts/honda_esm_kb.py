@@ -116,14 +116,19 @@ class Renderer:
             return f'<a href="{html.escape(href, quote=True)}">{label}</a>'
         return f"[{label}]({href})"
 
+    def claim_anchor(self, value):
+        if not value or not ANCHOR.fullmatch(value) or value in self.emitted_anchors:
+            return False
+        self.emitted_anchors.add(value)
+        return True
+
     def anchor(self, node):
         values = [node.attrs.get("id"), node.attrs.get("name") if node.tag == "a" else None]
-        tags = []
-        for value in values:
-            if value and ANCHOR.fullmatch(value) and value not in self.emitted_anchors:
-                self.emitted_anchors.add(value)
-                tags.append(f'<a id="{value}"></a>')
-        return "".join(tags)
+        return "".join(f'<a id="{value}"></a>' for value in values if self.claim_anchor(value))
+
+    def id_attr(self, node):
+        value = node.attrs.get("id")
+        return f' id="{value}"' if self.claim_anchor(value) else ""
 
     def destination(self, node):
         href = node.attrs.get("href", "")
@@ -269,7 +274,7 @@ class Renderer:
                 explicit = li.attrs.get("value", "")
                 if explicit.isdecimal():
                     number = int(explicit)
-                body = []
+                body = [self.anchor(li)]
                 for c in li.children:
                     self.block(c, body, depth + 1)
                 text = " ".join(b.strip() for b in body if b.strip())
@@ -318,8 +323,9 @@ class Renderer:
         rows = self.rows(node)
         nested = any(True for _ in node.find_all("table"))
         has_header = any(True for _ in node.find_all("th"))
-        if any(cell.attrs.get(span, "1") != "1"
-               for row in rows for cell in self.cells(row) for span in ("rowspan", "colspan")):
+        cells = [cell for row in rows for cell in self.cells(row)]
+        if (any(ANCHOR.fullmatch(element.attrs.get("id") or "") for element in [node, *rows, *cells])
+                or any(cell.attrs.get(span, "1") != "1" for cell in cells for span in ("rowspan", "colspan"))):
             self.spanning_table(node, rows, out)
             return
         if nested or not rows or (not has_header and len(rows) == 1 and len(self.cells(rows[0])) == 1):
@@ -338,13 +344,14 @@ class Renderer:
 
     def spanning_table(self, node, rows, out):
         def cell_html(cell):
+            anchor = self.id_attr(cell)
             attrs = "".join(f' {span}="{cell.attrs[span]}"' for span in ("rowspan", "colspan")
                             if cell.attrs.get(span, "").isdecimal() and int(cell.attrs[span]) > 1)
             content = clean("".join(self.inline(child, as_html=True) for child in cell.children))
-            return f"<{cell.tag}{attrs}>{self.anchor(cell)}{content}</{cell.tag}>"
+            return f"<{cell.tag}{anchor}{attrs}>{content}</{cell.tag}>"
 
-        lines = [f"<table>{self.anchor(node)}"]
-        lines.extend(f"<tr>{self.anchor(row)}" + "".join(cell_html(cell) for cell in self.cells(row)) + "</tr>"
+        lines = [f"<table{self.id_attr(node)}>"]
+        lines.extend(f"<tr{self.id_attr(row)}>" + "".join(cell_html(cell) for cell in self.cells(row)) + "</tr>"
                      for row in rows)
         lines.append("</table>")
         out.append("\n".join(lines))
@@ -366,7 +373,7 @@ class Renderer:
         parts = []
         for c in cell.children:
             if isinstance(c, Node) and c.tag in ("div", "p", "li"):
-                parts.append(clean("".join(self.inline(x) for x in c.children)))
+                parts.append(self.anchor(c) + clean("".join(self.inline(x) for x in c.children)))
             else:
                 parts.append(self.inline(c))
         return " <br> ".join(p for p in (clean(x) for x in parts) if p)
@@ -413,14 +420,17 @@ def build_figure(job):
     except ImportError:
         shutil.copyfile(png, target)
         return fid, "copied"
-    doc = pymupdf.open()
-    w, h = size or pymupdf.open(png)[0].rect[2:]
-    page = doc.new_page(width=w, height=h)
-    page.insert_image(pymupdf.Rect(0, 0, w, h), filename=str(png))
-    for x, y, t in labels:
-        for i, line in enumerate(t.split("\n")):
-            page.insert_text((x, y + 4 + i * 4.2), line, fontsize=4.0, color=(0.8, 0, 0))
-    page.get_pixmap(matrix=pymupdf.Matrix(scale, scale)).save(str(target))
+    if size is None:
+        with pymupdf.open(png) as image:
+            size = image[0].rect[2:]
+    w, h = size
+    with pymupdf.open() as doc:
+        page = doc.new_page(width=w, height=h)
+        page.insert_image(pymupdf.Rect(0, 0, w, h), filename=str(png))
+        for x, y, t in labels:
+            for i, line in enumerate(t.split("\n")):
+                page.insert_text((x, y + 4 + i * 4.2), line, fontsize=4.0, color=(0.8, 0, 0))
+        page.get_pixmap(matrix=pymupdf.Matrix(scale, scale)).save(str(target))
     return fid, "composed"
 
 
@@ -460,6 +470,7 @@ def walk(node, path, names, entries, inherited=None, parent_key=None):
         entry = {"key": key, "title": title, "path": path + [title], **meta}
         if parent_key is not None:
             entry["parent"] = parent_key
+            entry["inherits_classification"] = sie is None
         if alternates:
             entry["alternate_classifications"] = alternates
         entries.append(entry)
@@ -568,12 +579,15 @@ def main():
     # figures and raw images
     if not args.skip_figures:
         jobs = [(disc, out, fid, args.scale, args.reuse_figures) for kind, fid in sorted(figures) if kind == "fig"]
-        done = 0
-        with concurrent.futures.ThreadPoolExecutor(args.jobs) as pool:
-            for _ in pool.map(build_figure, jobs):
-                done += 1
-                if done % 500 == 0:
-                    print(f"figures {done}/{len(jobs)}", flush=True)
+        if jobs:
+            workers = min(args.jobs, len(jobs))
+            if sys.platform == "win32":
+                workers = min(workers, 61)  # ProcessPoolExecutor's Windows limit.
+            # PyMuPDF requires process isolation for concurrent rendering.
+            with concurrent.futures.ProcessPoolExecutor(max_workers=workers) as pool:
+                for done, _ in enumerate(pool.map(build_figure, jobs), 1):
+                    if done % 500 == 0:
+                        print(f"figures {done}/{len(jobs)}", flush=True)
         for kind, src in sorted(figures):
             if kind == "raw":
                 target = out / "figures/raw" / raw_image_path(src)

@@ -1,6 +1,6 @@
 {
   "name": "Accord CU2: charging circuit",
-  "description": "Check the alternator against the documented 13.9-15.1 V regulated output, then separate a missing IG (ACG fuse 7) supply from a broken B output cable by measuring at the alternator and at the battery. The alternator is a 14.5 V source derived from the documented output test; speed dependence, current limiting and PCM ALTC control are not modelled.",
+  "description": "Check the alternator against the documented 13.9-15.1 V regulated output, then separate a missing IG (ACG fuse 7) supply from a broken B output cable by measuring at the alternator and at the battery. The alternator is a 14.5 V source limited to its rated 105 A. The PCM's automatic ALTC strategy and alternator speed dependence are outside this model.",
   "simulations": [
     "automatic-car"
   ],

@@ -105,14 +105,15 @@ void tst_VehicleWorkspace::diagramAndLifecycle()
     QTRY_COMPARE(ecus.count(), 1); QCOMPARE(ecus.last().at(0).toInt(), 2);
     app.setIgnition(1); app.setHeadlamps(2); app.setHighBeam(true); app.setBrake(60); app.setSelector(1); app.step(1500);
     QTRY_VERIFY(diagram->property("lowLeft").toBool());
-    QVERIFY(diagram->property("lowRight").toBool() && diagram->property("highBeam").toBool());
+    QVERIFY(diagram->property("lowRight").toBool() && diagram->property("highLeft").toBool()
+        && diagram->property("highRight").toBool());
     QVERIFY(diagram->property("braking").toBool() && diagram->property("reversing").toBool());
     QVERIFY(app.injectFault(QStringLiteral("bulb_low_left"), QStringLiteral("failure"), {}, {})); app.step(40);
     QTRY_VERIFY(!diagram->property("lowLeft").toBool());
     QVERIFY(diagram->property("lowRight").toBool());
     QVERIFY(app.injectFault(QStringLiteral("bcm"), QStringLiteral("power_loss"), {}, {})); app.step(100);
     QTRY_VERIFY(!diagram->property("lowRight").toBool());
-    QVERIFY(!diagram->property("highBeam").toBool());
+    QVERIFY(!diagram->property("highLeft").toBool() && !diagram->property("highRight").toBool());
     QVERIFY(diagram->property("braking").toBool() && diagram->property("reversing").toBool());
     app.clearAllFaults(); app.step(100);
     const QStringList packs{QStringLiteral("engine_obd"), QStringLiteral("tpms"), QStringLiteral("srs"), QStringLiteral("esc")};
@@ -167,6 +168,15 @@ void tst_VehicleWorkspace::diagramAndLifecycle()
     app.setVehicleId(QStringLiteral("sedan"));
 
     app.setVehicleId(QStringLiteral("honda-test-car"));
+    app.setHeadlamps(2); app.step(40);
+    QTRY_VERIFY(view()->property("lowLeft").toBool());
+    QVERIFY(app.injectFault(QStringLiteral("el_hl_lo_l"), QStringLiteral("open"), {}, {}));
+    app.step(40);
+    QTRY_VERIFY(!view()->property("lowLeft").toBool());
+    QVERIFY(view()->property("lowRight").toBool());
+    app.clearFault(QStringLiteral("el_hl_lo_l")); app.step(40);
+    QTRY_VERIFY(view()->property("lowLeft").toBool());
+    app.setHeadlamps(0); app.step(40);
     QQmlComponent faultsComponent(&engine, QUrl::fromLocalFile(qml.filePath(QStringLiteral("FaultsPanel.qml"))));
     std::unique_ptr<QObject> faults(faultsComponent.create());
     QVERIFY2(faults, qPrintable(faultsComponent.errorString()));

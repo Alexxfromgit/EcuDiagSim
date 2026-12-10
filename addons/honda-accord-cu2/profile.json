@@ -870,6 +870,7 @@
     "note": "Correct the source GLB up axis and reversed heading before scaling. Euler XYZ degrees; visually checked with the model front aligned to -Z."
   },
   "electrical": {
+    "shortReturn": "body_ground",
     "nodes": {
       "battery": "Battery positive",
       "ground": "Battery negative (reference)",
@@ -1262,7 +1263,7 @@
         "ratingA": 20
       },
       {
-        "id": "el_pcm_ig1",
+        "id": "el_pcm_standby",
         "name": "PCM C10 IG1 wake input",
         "from": "pump_f9",
         "to": "pcm_gnd",
@@ -1321,7 +1322,7 @@
           "locator": "Printed 228 / PDF 229, PCM terminal table",
           "note": "Represented as a sense switch that conducts while C10 IG1 is powered and the PCM is grounded; A7 is about 0 V with ignition ON. Connectivity follows the cited sheet; branch resistance and any relay pickup value are estimated, not measured Honda specifications."
         },
-        "coil": "el_pcm_ig1",
+        "coil": "el_pcm_standby",
         "pullInA": 0.005
       },
       {
@@ -3931,6 +3932,55 @@
         "minimumV": 0.1,
         "load": "el_etcs_drive",
         "minimumA": 0.03
+      },
+      "low_beam_left": {
+        "positive": "hl_lo_l",
+        "negative": "g302",
+        "minimumV": 1,
+        "load": "el_hl_lo_l",
+        "minimumA": 0.1
+      },
+      "low_beam_right": {
+        "positive": "hl_lo_r",
+        "negative": "g201",
+        "minimumV": 1,
+        "load": "el_hl_lo_r",
+        "minimumA": 0.1
+      },
+      "high_beam_left": {
+        "positive": "hl_hi_l",
+        "negative": "g302",
+        "minimumV": 1,
+        "load": "el_hl_hi_l",
+        "minimumA": 0.1
+      },
+      "high_beam_right": {
+        "positive": "hl_hi_r",
+        "negative": "g201",
+        "minimumV": 1,
+        "load": "el_hl_hi_r",
+        "minimumA": 0.1
+      },
+      "parking": {
+        "positive": "park",
+        "negative": "g302",
+        "minimumV": 1,
+        "load": "el_park_lamps",
+        "minimumA": 0.1
+      },
+      "parking_right": {
+        "positive": "park_r",
+        "negative": "g201",
+        "minimumV": 1,
+        "load": "el_park_r",
+        "minimumA": 0.1
+      },
+      "parking_rear": {
+        "positive": "rear_lamps",
+        "negative": "g901",
+        "minimumV": 1,
+        "load": "el_rear_lamps",
+        "minimumA": 0.1
       }
     },
     "primeMs": 2000,
@@ -3939,7 +3989,7 @@
       "status": "derived",
       "source": "repair",
       "locator": "Printed 228 / PDF 229, A7/A9/A16 terminal table; K24Z sheets 4, 8-3, 8-11, 8-12; ground locations printed 400 / PDF 401; charging sheet printed 463 / PDF 465 and check printed 243-244 / PDF 244-245; PCM B45-B47 printed 231 / PDF 232; DTCs printed 225 / PDF 226; lighting sheets PDF 513-514; PCM terminal table printed 228-232 / PDF 229-233; sensor sheets 8-4 (PDF 487) and 8-8 (PDF 491); DTC table printed 222-226 / PDF 223-227; Honda ESM (Europe 2009): ECM/PCM inputs and outputs, DTC troubleshooting, fuse indexes, ground identification, headlight and charging circuit diagrams, component location indexes",
-      "note": "Wiring connectivity, the two-second prime, PCM terminal voltages (A7, A9, A16, A24, B45-B47, VCC), the alternator regulated voltage and output, lamp wattages and the ELD/charging DTCs are documented. Battery capacity and internal resistance, consumer thresholds, branch resistances, relay pickup currents, the ELD characteristic and the instantaneous fuse clearing (twice rating) are estimates. Sensor circuits other than the 5 V supply are not included."
+      "note": "Wiring connectivity, the two-second prime, PCM terminal voltages (A7, A9, A16, A24, B45-B47, VCC), the alternator regulated voltage and output, lamp wattages and the ELD/charging DTCs are documented. Battery internal resistance, consumer thresholds, branch resistances, relay pickup currents, the ELD characteristic and the instantaneous fuse clearing (twice rating) are estimates. The ESM documents battery capacity, engine sensor troubleshooting limits and individual lamp fuses and grounds."
     },
     "battery": {
       "ohms": 0.01,
