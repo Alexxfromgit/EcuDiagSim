@@ -1,0 +1,285 @@
+{
+  "profileVersion": 1,
+  "simulation": "automatic-car",
+  "summary": "Partial Honda profile: sourced dimensions and capacity; provisional powertrain. Generic diagnostics and schematic wiring; exact locations remain estimated.",
+  "sources": {
+    "owners": {
+      "title": "Honda Accord owner manual, Russian edition (2008 PDF)",
+      "reference": "D:/HONDA/AccordVIIIguide.pdf"
+    },
+    "repair": {
+      "title": "Legion-Avtodata Accord 2008 onward, 2012 edition",
+      "reference": "D:/HONDA/Honda Accord s2008_LA.pdf"
+    },
+    "japan": {
+      "title": "Honda Japan Accord factbook, December 2008; cross-market reference",
+      "reference": "https://www.honda.co.jp/factbook/auto/ACCORD/200812/21.html"
+    },
+    "engineering": {
+      "title": "EcuDiagSim provisional engineering assumptions",
+      "reference": "README.md in this package"
+    }
+  },
+  "parameters": {
+    "lengthM": {
+      "value": 4.725,
+      "status": "documented",
+      "source": "owners",
+      "locator": "Printed 418 / PDF 424",
+      "note": "Saloon overall length; the supplied facelift exterior is accepted for this 2009 simulation."
+    },
+    "wheelbaseM": {
+      "value": 2.705,
+      "status": "documented",
+      "source": "owners",
+      "locator": "Printed 418 / PDF 424",
+      "note": "Saloon wheelbase."
+    },
+    "trackM": {
+      "value": 1.5875,
+      "status": "derived",
+      "source": "owners",
+      "locator": "Printed 418 / PDF 424",
+      "note": "Average of the 2.4-litre front 1.585 m and rear 1.590 m tracks; plant currently uses one track."
+    },
+    "displacementL": {
+      "value": 2.354,
+      "status": "documented",
+      "source": "owners",
+      "locator": "Printed 420 / PDF 426",
+      "note": "K24Z3 swept volume 2354 cubic centimetres."
+    },
+    "tankL": {
+      "value": 65,
+      "status": "documented",
+      "source": "owners",
+      "locator": "Printed 421 / PDF 427",
+      "note": "Approximate fuel tank capacity. Starting fuel remains a simulation setup choice."
+    },
+    "massKg": {
+      "value": 1560,
+      "status": "estimated",
+      "source": "owners",
+      "locator": "Printed 419 / PDF 425",
+      "note": "Provisional kerb mass within documented 1518-1607 kg range for 2.4 automatic; exact equipment mass unknown. No occupants included."
+    },
+    "wheelRadiusM": {
+      "value": 0.33435,
+      "status": "estimated",
+      "source": "owners",
+      "locator": "Printed 422 / PDF 428",
+      "note": "Nominal unloaded radius assuming 235/45R18: 18*0.0254/2 + 0.235*0.45. Tyre label and loaded rolling radius unavailable."
+    },
+    "peakTorqueNm": {
+      "value": 234,
+      "status": "estimated",
+      "source": "repair",
+      "locator": "Printed 4 / PDF 5",
+      "note": "General K24Z3 table. Exact 2009 European automatic torque curve remains unverified; this is a provisional engine baseline."
+    },
+    "peakTorqueRpm": {
+      "value": 4500,
+      "status": "estimated",
+      "source": "repair",
+      "locator": "Printed 4 / PDF 5",
+      "note": "General engine table, pending automatic-specific confirmation."
+    },
+    "redlineRpm": {
+      "value": 7200,
+      "status": "estimated",
+      "source": "engineering",
+      "locator": "Engine baseline",
+      "note": "Provisional cutoff, not a documented ECU limit. Torque remains the generic parabolic plant model."
+    },
+    "idleRpm": {
+      "value": 750,
+      "status": "estimated",
+      "source": "engineering",
+      "locator": "Engine baseline",
+      "note": "Provisional warm idle target. Cold-start and load compensation remain generic."
+    },
+    "ratios": {
+      "value": [
+        2.651,
+        1.613,
+        1.081,
+        0.772,
+        0.566
+      ],
+      "status": "estimated",
+      "source": "japan",
+      "locator": "December 2008 Accord specifications, transmission row",
+      "note": "Honda Japan CU2 reference; European MM7A applicability needs confirmation. Establishes a five-speed baseline."
+    },
+    "finalDrive": {
+      "value": 4.437,
+      "status": "estimated",
+      "source": "japan",
+      "locator": "December 2008 Accord specifications, final reduction row",
+      "note": "Cross-market reference pending European MM7A confirmation."
+    },
+    "reverseRatio": {
+      "value": 2.0,
+      "status": "estimated",
+      "source": "japan",
+      "locator": "December 2008 Accord specifications, reverse row",
+      "note": "Cross-market reference pending European MM7A confirmation."
+    }
+  },
+  "markers": {
+    "wss_fl": {
+      "value": [
+        -0.7925,
+        0.33435,
+        -1.35
+      ],
+      "status": "estimated",
+      "source": "owners",
+      "locator": "Printed 418 / PDF 424",
+      "note": "Wheel-hub area from track and wheelbase; longitudinal axle origin and sensor offset are estimated."
+    },
+    "wss_fr": {
+      "value": [
+        0.7925,
+        0.33435,
+        -1.35
+      ],
+      "status": "estimated",
+      "source": "owners",
+      "locator": "Printed 418 / PDF 424",
+      "note": "Wheel-hub area from track and wheelbase; longitudinal axle origin and sensor offset are estimated."
+    },
+    "wss_rl": {
+      "value": [
+        -0.795,
+        0.33435,
+        1.355
+      ],
+      "status": "estimated",
+      "source": "owners",
+      "locator": "Printed 418 / PDF 424",
+      "note": "Wheel-hub area from track and wheelbase; longitudinal axle origin and sensor offset are estimated."
+    },
+    "wss_rr": {
+      "value": [
+        0.795,
+        0.33435,
+        1.355
+      ],
+      "status": "estimated",
+      "source": "owners",
+      "locator": "Printed 418 / PDF 424",
+      "note": "Wheel-hub area from track and wheelbase; longitudinal axle origin and sensor offset are estimated."
+    },
+    "ecm": {
+      "value": [
+        -0.6,
+        0.75,
+        -1.62
+      ],
+      "status": "estimated",
+      "source": "repair",
+      "locator": "Printed 397 / PDF 398, item 12",
+      "note": "PCM in the left engine-bay area. Assembly location is documented; 3D coordinates are estimated. Engine and transmission still use separate generic logical controllers."
+    },
+    "abs": {
+      "value": [
+        0.6,
+        0.72,
+        -1.3
+      ],
+      "status": "estimated",
+      "source": "repair",
+      "locator": "Printed 397 / PDF 398, item 13",
+      "note": "VSA modulator/control unit in the right engine-bay area; estimated coordinates from the assembly drawing."
+    },
+    "bcm": {
+      "value": [
+        -0.65,
+        0.48,
+        -0.69
+      ],
+      "status": "estimated",
+      "source": "repair",
+      "locator": "Printed 398 / PDF 399, items 7-8",
+      "note": "Driver-side Multiplex unit and cabin fuse-box area. The simulation currently represents these through a generic BCM."
+    },
+    "ipc": {
+      "value": [
+        -0.42,
+        1.0,
+        -0.62
+      ],
+      "status": "estimated",
+      "source": "repair",
+      "locator": "Printed 398 / PDF 399, item 3",
+      "note": "Instrument cluster behind the steering wheel; position within the dashboard is estimated."
+    },
+    "fls": {
+      "value": [
+        0.0,
+        0.34,
+        0.97
+      ],
+      "status": "estimated",
+      "source": "repair",
+      "locator": "Printed 221 / PDF 222",
+      "note": "Fuel pump/sender accessed beneath the rear seat. Coordinates are estimated; sender transfer curve is still generic."
+    },
+    "airbag_driver": {
+      "value": [
+        -0.42,
+        0.95,
+        -0.4
+      ],
+      "status": "estimated",
+      "source": "owners",
+      "locator": "Driver controls and occupant restraint illustrations",
+      "note": "Driver steering-wheel airbag area. Exact 3D mounting position is estimated."
+    },
+    "airbag_passenger": {
+      "value": [
+        0.4,
+        1.0,
+        -0.63
+      ],
+      "status": "estimated",
+      "source": "owners",
+      "locator": "Driver controls and occupant restraint illustrations",
+      "note": "Front-passenger dashboard airbag area. Exact 3D mounting position is estimated."
+    },
+    "belt_switch": {
+      "value": [
+        -0.18,
+        0.55,
+        0.14
+      ],
+      "status": "estimated",
+      "source": "owners",
+      "locator": "Driver controls and occupant restraint illustrations",
+      "note": "Driver seat buckle beside the centre console. Exact 3D mounting position is estimated."
+    },
+    "park_brake_switch": {
+      "value": [
+        0,
+        0.53,
+        -0.08
+      ],
+      "status": "estimated",
+      "source": "owners",
+      "locator": "Driver controls and occupant restraint illustrations",
+      "note": "Mechanical parking-brake lever area. Exact 3D mounting position is estimated."
+    }
+  },
+  "modelRotationDeg": {
+    "value": [
+      90,
+      180,
+      0
+    ],
+    "status": "derived",
+    "source": "engineering",
+    "locator": "Supplied GLB root transform and local visual review",
+    "note": "Correct the source GLB up axis and reversed heading before scaling. Euler XYZ degrees; visually checked with the model front aligned to -Z."
+  }
+}

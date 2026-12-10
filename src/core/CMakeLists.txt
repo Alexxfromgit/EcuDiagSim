@@ -4,6 +4,7 @@ qt_add_library(ecusim_core STATIC
     dbc/DbcDatabase.h dbc/DbcDatabase.cpp
     vehicle/VehicleConfig.h vehicle/VehicleConfig.cpp vehicle/VehicleParameters.h
     vehicle/VehicleModel.h vehicle/VehicleModel.cpp
+    vehicle/VehicleProfile.h vehicle/VehicleProfile.cpp
     sensors/Sensor.h sensors/Sensor.cpp
     diag/DtcManager.h diag/DtcManager.cpp
     diag/DtcCatalog.h diag/DtcCatalog.cpp
@@ -30,4 +31,5 @@ qt_add_resources(ecusim_core "ecusim_data"
     FILES
         "${CMAKE_SOURCE_DIR}/resources/dbc/vehicle.dbc"
         ${ECUSIM_SCENARIOS}
+        "${CMAKE_SOURCE_DIR}/resources/vehicle-profiles/parameter-rules.json"
 )

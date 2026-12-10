@@ -178,7 +178,10 @@ export function targetsFromSnapshot(snapshot) {
         const componentCircuit = snapshot.vehicle?.componentCircuits?.[target.id];
         const circuitFault = componentCircuit && componentCircuit !== "ok";
         return {
-            ...target, controller, sensor, componentCircuit, position: locationsFor(snapshot.vehicle?.simulation)[target.id],
+            ...target, controller, sensor, componentCircuit,
+            position: snapshot.vehicle?.profile?.profileVersion
+                ? snapshot.vehicle.profile.markers?.[target.id]?.value : locationsFor(snapshot.vehicle?.simulation)[target.id],
+            locationInfo: snapshot.vehicle?.profile?.markers?.[target.id],
             label: controller?.name ?? sensor?.shortName ??
                 (labelCount.get(target.label) > 1 ? target.name : target.label) ?? target.id.toUpperCase(),
             faulted: faults.has(target.id) || sensor?.faulted === true || Boolean(circuitFault) ||

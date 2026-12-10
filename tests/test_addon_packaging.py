@@ -133,6 +133,106 @@ class AddonPackaging(unittest.TestCase):
                 elif case.get("schemaRejects"):
                     self.assertTrue(list(validator.iter_errors(manifest)), "the schema accepts this mistake")
 
+    def test_vehicle_profiles(self):
+        profile = json.loads((ROOT / "addons/honda-accord-cu2/profile.json").read_text(encoding="utf-8"))
+        manifest = copy.deepcopy(self.manifest)
+        manifest["schemaVersion"] = 2.0  # matches the runtime's JSON numeric comparison
+        manifest["vehicles"][0]["profile"] = "profile.json"
+        # The base fixture is a motorcycle; use a matching Honda automatic vehicle.
+        manifest["vehicles"][0]["simulation"] = "automatic-car"
+        manifest["vehicles"][0]["lessons"] = []
+        (self.source / "addon.json").write_text(json.dumps(manifest), encoding="utf-8")
+        profile_path = self.source / "profile.json"
+        profile["profileVersion"] = 1.0
+        profile_path.write_text(json.dumps(profile), encoding="utf-8")
+        pack.validate(self.source)
+        for field, value in [("tankL", -1), ("displacementL", True), ("massKg", 10**400), ("firmware", 1),
+                             ("tankL", 20), ("redlineRpm", 4000),
+                             ("ratios", [7, 6, 5, 4, 3, 2, 1]), ("ratios", [3, 3, 1]), ("ratios", [3, 0]),
+                             # Same limits as tests/tst_vehicle_data.cpp: transport ranges, crank
+                             # sensor overshoot, inherited idle thresholds, ABS coding, MAF range.
+                             ("redlineRpm", 16000), ("peakTorqueNm", 1600), ("ckpMaxRpm", 7300),
+                             ("idleRpm", 1100), ("idleRpm", 1500), ("wheelRadiusM", .4), ("displacementL", 10)]:
+            with self.subTest(field=field, value=value):
+                invalid = copy.deepcopy(profile)
+                record = dict(invalid["parameters"]["tankL"], value=value)
+                invalid["parameters"][field] = record
+                profile_path.write_text(json.dumps(invalid), encoding="utf-8")
+                with self.assertRaises(pack.PackageError):
+                    pack.validate(self.source)
+        profile_path.write_text(json.dumps(profile), encoding="utf-8")
+        manifest["schemaVersion"] = 1
+        (self.source / "addon.json").write_text(json.dumps(manifest), encoding="utf-8")
+        with self.assertRaises(pack.PackageError):
+            pack.validate(self.source)
+
+    def test_profile_schema_matches_shared_bounds(self):
+        try:
+            import jsonschema
+        except ImportError:
+            self.skipTest("jsonschema is not installed")
+        schema = json.loads((ROOT / "docs/vehicle-profile.schema.json").read_text(encoding="utf-8"))
+        jsonschema.Draft202012Validator.check_schema(schema)
+        profile = json.loads((ROOT / "addons/honda-accord-cu2/profile.json").read_text(encoding="utf-8"))
+        jsonschema.validate(profile, schema)
+        for name, (minimum, maximum) in pack._profile_module.RULES.items():
+            value_schema = schema["properties"]["parameters"]["properties"][name]["properties"]["value"]
+            self.assertEqual((value_schema["minimum"], value_schema["maximum"]), (minimum, maximum))
+        for change in ({"sources": None}, {"modelRotationDeg": {"value": [0, 0, 361]}},
+                       {"sources": {"bad\n": {"title": "Manual", "reference": "p. 1"}}},
+                       {"markers": {"bad\n": profile["markers"]["ecm"]}},
+                       {"markers": {"ecm": {"source": profile["markers"]["ecm"]["source"] + "\n"}}}):
+            invalid = merge_patch(profile, change)
+            with self.assertRaises(jsonschema.ValidationError):
+                jsonschema.validate(invalid, schema)
+            with self.assertRaises(ValueError):
+                pack._profile_module.validate_profile(invalid, "automatic-car")
+
+    def test_speed_and_fuel_limits_match_the_loader(self):
+        """The same examples as tst_VehicleData::speedAndFuelStayWithinTheBus."""
+        profile = json.loads((ROOT / "addons/honda-accord-cu2/profile.json").read_text(encoding="utf-8"))
+        validate = pack._profile_module.validate_profile
+
+        def changed(ratios=None, **values):
+            result = copy.deepcopy(profile)
+            for key, value in values.items():
+                result["parameters"][key] = dict(result["parameters"]["tankL"], value=value)
+            if ratios:
+                result["parameters"]["ratios"]["value"] = ratios
+            return result
+        fast = {"redlineRpm": 15800, "ckpMaxRpm": 16000}
+        validate(changed(finalDrive=10, **fast), "automatic-car")
+        validate(changed(finalDrive=10, reverseRatio=0, **fast), "automatic-car")  # 0: no reverse gear
+        validate(changed(redlineRpm=6000, peakTorqueNm=1500, peakTorqueRpm=4000, torqueSpanRpm=25000), "automatic-car")
+        for name, invalid in (("speed", changed([1.0], finalDrive=3.2, **fast)),
+                              ("speed", changed(finalDrive=10, reverseRatio=0.5, **fast)),
+                              ("speed", changed([15], finalDrive=0.5, reverseRatio=5e-324)),
+                              ("fuel", changed(finalDrive=10, peakTorqueNm=1500, peakTorqueRpm=9000, torqueSpanRpm=25000, **fast))):
+            with self.subTest(name), self.assertRaisesRegex(ValueError, name):
+                validate(invalid, "automatic-car")
+
+    def test_profile_text_and_identifiers_match_the_loader(self):
+        profile = json.loads((ROOT / "addons/honda-accord-cu2/profile.json").read_text(encoding="utf-8"))
+        validate = pack._profile_module.validate_profile
+        # Characters, not UTF-16 units: 1001 emoji are 2002 units in the application's QString.
+        car = "\U0001F697"
+        for note, valid in ((car * 1001, True), ("x" * 2000, True), (car * 2001, False), ("x" * 2001, False)):
+            with self.subTest(length=len(note), valid=valid):
+                changed = copy.deepcopy(profile)
+                changed["parameters"]["tankL"]["note"] = note
+                if valid:
+                    validate(changed, "automatic-car")
+                else:
+                    with self.assertRaises(ValueError):
+                        validate(changed, "automatic-car")
+        for section in ("markers", "sources"):
+            with self.subTest(section=section):
+                changed = copy.deepcopy(profile)
+                first = next(iter(changed[section]))
+                changed[section][first + "\n"] = changed[section][first]
+                with self.assertRaises(ValueError):
+                    validate(changed, "automatic-car")
+
     def test_inventory_and_data_only_policy(self):
         payload, manifest = pack.stage(self.source, self.root / "stage")
         for file in manifest["files"]:

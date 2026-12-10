@@ -88,6 +88,7 @@ void tst_Dbc::roundTrip_data()
     QTest::newRow("trans-temp") << msg::TcmStatus << "TransTemp" << 135.0;
     QTest::newRow("battery") << msg::BcmStatus << "BatteryVoltage" << 14.2;
     QTest::newRow("ignition") << msg::BcmStatus << "IgnitionState" << 2.0;
+    QTest::newRow("large tank") << msg::EcmFuel << "FuelLevelExtended" << 65.0;
 }
 
 void tst_Dbc::roundTrip()

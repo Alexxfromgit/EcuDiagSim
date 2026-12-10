@@ -141,7 +141,7 @@ export function createVehicleNetwork() {
     function applyState(next) {
         snapshot = next;
         const edges = connectionsFromSnapshot(snapshot);
-        const key = (snapshot.vehicle?.simulation ?? "automatic-car") + ":" + edges.map(edge => edge.id).join("|");
+        const key = (snapshot.vehicle?.simulation ?? "automatic-car") + ":" + edges.map(edge => [edge.id, edge.from, edge.to].join(":")).join("|");
         if (key !== topologyKey) {
             for (const record of records.values()) {
                 root.remove(record.group);

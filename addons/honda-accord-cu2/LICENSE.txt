@@ -1,0 +1,10 @@
+Vehicle model attribution (model supplied separately by the owner):
+Honda Accord Sedan Type S by Nieve5677
+https://sketchfab.com/iori308408
+https://sketchfab.com/3d-models/honda-accord-sedan-type-s-39bf36a5b88b4767973ce417cfdcf301
+License identified in the supplied GLB metadata: Creative Commons Attribution 4.0 International.
+https://creativecommons.org/licenses/by/4.0/
+The original GLB is copied without geometry changes. The viewer changes orientation, scale and placement.
+
+Original profile data, documentation, and tooling are covered by the EcuDiagSim MIT license.
+Reference manuals and Honda publications retain their respective copyrights and are not bundled.
