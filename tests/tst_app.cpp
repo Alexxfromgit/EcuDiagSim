@@ -269,7 +269,7 @@ void tst_App::builtinLessonsFollowTheProfile()
         parameters[QLatin1String(name)] = record;
     }
     smallTank[QStringLiteral("parameters")] = parameters;
-    // Keep the parameter-only check independent of the separately tested wiring constraints.
+    // This case changes only the plant parameters. The wiring-only case below checks circuit compatibility.
     smallTank.remove(QStringLiteral("electrical"));
     writeProfileAddon(root.path(), QStringLiteral("small-tank"), QStringLiteral("small-tank-car"), smallTank);
     auto wiringOnly = hondaProfile();
@@ -313,8 +313,8 @@ void tst_App::builtinLessonsFollowTheProfile()
     app.runScenario(wheelLesson);
     QVERIFY(app.message().contains(QStringLiteral("Still checking")));
     QCOMPARE(app.scenarioState(), QStringLiteral("idle"));
-    // Review finding: --scenario 1 picked from the list while the check was pending. A number is
-    // resolved once the list is final, against the list the Lessons tab shows.
+
+    // A numbered startup lesson waits for the checked list used by the Lessons tab.
     listChanged.clear();
     QVERIFY(app.runStartupScenario(QStringLiteral("1")));
     QVERIFY(!app.lessonCheckPending());
@@ -332,22 +332,23 @@ void tst_App::builtinLessonsFollowTheProfile()
     app.runScenario(wheelLesson);
     QCOMPARE(app.scenarioState(), QStringLiteral("running"));
 
-    app.setVehicleId(QStringLiteral("markers-only-car"));
-    app.setVehicleId(QStringLiteral("small-tank-car"));
-    QVERIFY(app.lessonCheckPending());
-    QVERIFY(app.runStartupScenario(wheelLesson));
-    QCOMPARE(app.scenarioState(), QStringLiteral("running"));
-
     // Even with stock parameters, the wired ECT and TPS need branch faults these lessons do not use.
+    // An explicit built-in startup path waits for the same check before starting.
     app.setVehicleId(QStringLiteral("wiring-only-car"));
     QVERIFY(app.lessonCheckPending());
-    QVERIFY(app.waitForLessonCheck());
+    QVERIFY(app.runStartupScenario(wheelLesson));
+    QVERIFY(!app.lessonCheckPending());
+    QCOMPARE(app.scenarioState(), QStringLiteral("running"));
+    app.stopScenario();
     QVERIFY(lessonPaths(app).contains(wheelLesson));
     QVERIFY(!lessonPaths(app).contains(coolantLesson));
     QVERIFY(!lessonPaths(app).contains(throttleLesson));
     QVERIFY(!lessonPaths(app).contains(twoTripLesson)); // wired ETCS has no P0121 monitor
-    app.runScenario(twoTripLesson);
-    QVERIFY(app.message().contains(QStringLiteral("written for the generic vehicle")));
+    for (const auto &lesson : {throttleLesson, twoTripLesson}) {
+        app.runScenario(lesson);
+        QVERIFY(app.message().contains(QStringLiteral("written for the generic vehicle")));
+        QCOMPARE(app.scenarioState(), QStringLiteral("idle"));
+    }
 
     app.setVehicleId(QStringLiteral("sedan"));
     QVERIFY(!app.lessonCheckPending());
