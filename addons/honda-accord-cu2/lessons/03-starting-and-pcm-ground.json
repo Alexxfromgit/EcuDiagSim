@@ -1,0 +1,240 @@
+{
+  "name": "Accord CU2: no crank and the shared G101 ground",
+  "description": "The P/N switch starter return and the PCM LG1/LG2 grounds both end at engine-harness ground G101. Separate an open P/N ground lead, an open PCM ground lead and an open G101 eyelet. ECM and TCM are training nodes representing one physical PCM.",
+  "simulations": [
+    "automatic-car"
+  ],
+  "level": "Intermediate",
+  "topics": [
+    "Honda CU2",
+    "Electrical",
+    "Diagnosis"
+  ],
+  "steps": [
+    {
+      "action": "ignition",
+      "value": "off"
+    },
+    {
+      "action": "wait",
+      "ms": 50
+    },
+    {
+      "action": "inject",
+      "target": "el_pn_ground",
+      "fault": "open"
+    },
+    {
+      "action": "ignition",
+      "value": "on"
+    },
+    {
+      "action": "startEngine"
+    },
+    {
+      "action": "wait",
+      "ms": 200
+    },
+    {
+      "action": "expect",
+      "voltage": "st_coil_return",
+      "reference": "ground",
+      "op": ">",
+      "value": 11,
+      "note": "No current through the relay coil: its return sits at battery voltage."
+    },
+    {
+      "action": "expect",
+      "voltage": "starter_motor",
+      "reference": "engine_ground",
+      "op": "<",
+      "value": 0.1
+    },
+    {
+      "action": "wait",
+      "ms": 3300
+    },
+    {
+      "action": "expect",
+      "signal": "EngineRunning",
+      "value": 0
+    },
+    {
+      "action": "expect",
+      "ecuOnline": "ECM",
+      "value": true
+    },
+    {
+      "action": "clearFault",
+      "target": "el_pn_ground"
+    },
+    {
+      "action": "startEngine"
+    },
+    {
+      "action": "wait",
+      "ms": 4000
+    },
+    {
+      "action": "expect",
+      "signal": "EngineRunning",
+      "value": 1
+    },
+    {
+      "action": "inject",
+      "target": "el_pcm_ground",
+      "fault": "open"
+    },
+    {
+      "action": "wait",
+      "ms": 1500
+    },
+    {
+      "action": "expect",
+      "ecuOnline": "ECM",
+      "value": false
+    },
+    {
+      "action": "expect",
+      "ecuOnline": "TCM",
+      "value": false
+    },
+    {
+      "action": "expect",
+      "ecuOnline": "BCM",
+      "value": true
+    },
+    {
+      "action": "expect",
+      "voltage": "pcm_gnd",
+      "reference": "ground",
+      "op": ">",
+      "value": 9,
+      "note": "An open PCM ground terminal floats up toward battery voltage through the PCM inputs."
+    },
+    {
+      "action": "clearFault",
+      "target": "el_pcm_ground"
+    },
+    {
+      "action": "ignition",
+      "value": "off"
+    },
+    {
+      "action": "wait",
+      "ms": 50
+    },
+    {
+      "action": "ignition",
+      "value": "on"
+    },
+    {
+      "action": "startEngine"
+    },
+    {
+      "action": "wait",
+      "ms": 4000
+    },
+    {
+      "action": "expect",
+      "ecuOnline": "ECM",
+      "value": true
+    },
+    {
+      "action": "expect",
+      "ecuOnline": "TCM",
+      "value": true
+    },
+    {
+      "action": "expect",
+      "signal": "EngineRunning",
+      "value": 1
+    },
+    {
+      "action": "ignition",
+      "value": "off"
+    },
+    {
+      "action": "wait",
+      "ms": 50
+    },
+    {
+      "action": "inject",
+      "target": "el_g101",
+      "fault": "open"
+    },
+    {
+      "action": "ignition",
+      "value": "on"
+    },
+    {
+      "action": "startEngine"
+    },
+    {
+      "action": "wait",
+      "ms": 200
+    },
+    {
+      "action": "expect",
+      "voltage": "starter_motor",
+      "reference": "engine_ground",
+      "op": "<",
+      "value": 0.1,
+      "note": "One open eyelet removes both the starter-relay return and PCM ground."
+    },
+    {
+      "action": "expect",
+      "ecuOnline": "ECM",
+      "value": false
+    },
+    {
+      "action": "wait",
+      "ms": 3300
+    },
+    {
+      "action": "expect",
+      "voltage": "starter_motor",
+      "reference": "engine_ground",
+      "op": "<",
+      "value": 0.1,
+      "note": "With the PCM offline, its CAN signals go stale; measure the starter instead."
+    },
+    {
+      "action": "clearFault",
+      "target": "el_g101"
+    },
+    {
+      "action": "ignition",
+      "value": "off"
+    },
+    {
+      "action": "wait",
+      "ms": 50
+    },
+    {
+      "action": "ignition",
+      "value": "on"
+    },
+    {
+      "action": "startEngine"
+    },
+    {
+      "action": "wait",
+      "ms": 4000
+    },
+    {
+      "action": "expect",
+      "ecuOnline": "ECM",
+      "value": true
+    },
+    {
+      "action": "expect",
+      "signal": "EngineRunning",
+      "value": 1
+    },
+    {
+      "action": "ignition",
+      "value": "off"
+    }
+  ]
+}

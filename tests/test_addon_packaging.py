@@ -143,7 +143,11 @@ class AddonPackaging(unittest.TestCase):
         manifest["vehicles"][0]["lessons"] = []
         (self.source / "addon.json").write_text(json.dumps(manifest), encoding="utf-8")
         profile_path = self.source / "profile.json"
-        profile["profileVersion"] = 1.0
+        legacy = dict(profile, profileVersion=1.0)
+        del legacy["electrical"]
+        profile_path.write_text(json.dumps(legacy), encoding="utf-8")
+        pack.validate(self.source)
+        profile["profileVersion"] = 2.0
         profile_path.write_text(json.dumps(profile), encoding="utf-8")
         pack.validate(self.source)
         for field, value in [("tankL", -1), ("displacementL", True), ("massKg", 10**400), ("firmware", 1),
@@ -181,12 +185,30 @@ class AddonPackaging(unittest.TestCase):
         for change in ({"sources": None}, {"modelRotationDeg": {"value": [0, 0, 361]}},
                        {"sources": {"bad\n": {"title": "Manual", "reference": "p. 1"}}},
                        {"markers": {"bad\n": profile["markers"]["ecm"]}},
+                       {"electrical": {"nodes": {"ground\n": "Ground"}}},
                        {"markers": {"ecm": {"source": profile["markers"]["ecm"]["source"] + "\n"}}}):
             invalid = merge_patch(profile, change)
             with self.assertRaises(jsonschema.ValidationError):
                 jsonschema.validate(invalid, schema)
             with self.assertRaises(ValueError):
                 pack._profile_module.validate_profile(invalid, "automatic-car")
+
+    def test_electrical_validation_matches_application(self):
+        profile = json.loads((ROOT / "addons/honda-accord-cu2/profile.json").read_text(encoding="utf-8"))
+        cases = json.loads((ROOT / "tests/electrical-conformance.json").read_text(encoding="utf-8"))
+        for case in cases:
+            with self.subTest(case["name"]):
+                invalid = copy.deepcopy(profile)
+                parent = invalid
+                for key in case["path"][:-1]:
+                    parent = parent[key]
+                parent[case["path"][-1]] = case["value"]
+                with self.assertRaises(ValueError):
+                    pack._profile_module.validate_profile(invalid, "automatic-car")
+        legacy = copy.deepcopy(profile)
+        del legacy["electrical"]
+        legacy["profileVersion"] = 1
+        pack._profile_module.validate_profile(legacy, "automatic-car")
 
     def test_speed_and_fuel_limits_match_the_loader(self):
         """The same examples as tst_VehicleData::speedAndFuelStayWithinTheBus."""

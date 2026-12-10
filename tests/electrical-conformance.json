@@ -1,0 +1,218 @@
+[
+  {
+    "name": "legacy version cannot silently ignore circuit",
+    "path": [
+      "profileVersion"
+    ],
+    "value": 1
+  },
+  {
+    "name": "fractional timing",
+    "path": [
+      "electrical",
+      "primeMs"
+    ],
+    "value": 1.5
+  },
+  {
+    "name": "boolean timing",
+    "path": [
+      "electrical",
+      "primeMs"
+    ],
+    "value": true
+  },
+  {
+    "name": "missing battery",
+    "path": [
+      "electrical",
+      "nodes"
+    ],
+    "value": {
+      "ground": "Ground",
+      "other": "Other"
+    }
+  },
+  {
+    "name": "unknown circuit section",
+    "path": [
+      "electrical",
+      "firmware"
+    ],
+    "value": "unknown"
+  },
+  {
+    "name": "unknown short return",
+    "path": [
+      "electrical",
+      "shortReturn"
+    ],
+    "value": "missing"
+  },
+  {
+    "name": "battery positive as short return",
+    "path": [
+      "electrical",
+      "shortReturn"
+    ],
+    "value": "battery"
+  },
+  {
+    "name": "non-string short return",
+    "path": [
+      "electrical",
+      "shortReturn"
+    ],
+    "value": 1
+  },
+  {
+    "name": "zero resistance",
+    "path": [
+      "electrical",
+      "branches",
+      0,
+      "ohms"
+    ],
+    "value": 0
+  },
+  {
+    "name": "boolean resistance",
+    "path": [
+      "electrical",
+      "branches",
+      0,
+      "ohms"
+    ],
+    "value": true
+  },
+  {
+    "name": "unknown node",
+    "path": [
+      "electrical",
+      "branches",
+      0,
+      "from"
+    ],
+    "value": "nonexistent"
+  },
+  {
+    "name": "duplicate branch",
+    "path": [
+      "electrical",
+      "branches",
+      1,
+      "id"
+    ],
+    "value": "el_battery_ground"
+  },
+  {
+    "name": "wrong relay coil kind",
+    "path": [
+      "electrical",
+      "branches",
+      9,
+      "coil"
+    ],
+    "value": "el_main_100"
+  },
+  {
+    "name": "unknown control",
+    "path": [
+      "electrical",
+      "branches",
+      4,
+      "control"
+    ],
+    "value": "undocumented"
+  },
+  {
+    "name": "invalid fuse rating",
+    "path": [
+      "electrical",
+      "branches",
+      2,
+      "ratingA"
+    ],
+    "value": -1
+  },
+  {
+    "name": "missing evidence value",
+    "path": [
+      "electrical",
+      "branches",
+      0,
+      "evidence"
+    ],
+    "value": {
+      "status": "derived",
+      "source": "repair",
+      "locator": "1",
+      "note": "missing value"
+    }
+  },
+  {
+    "name": "unknown evidence source",
+    "path": [
+      "electrical",
+      "branches",
+      0,
+      "evidence",
+      "source"
+    ],
+    "value": "missing"
+  },
+  {
+    "name": "consumer load mismatch",
+    "path": [
+      "electrical",
+      "consumers",
+      "starter",
+      "positive"
+    ],
+    "value": "battery"
+  },
+  {
+    "name": "consumer unknown load",
+    "path": [
+      "electrical",
+      "consumers",
+      "starter",
+      "load"
+    ],
+    "value": "missing"
+  },
+  {
+    "name": "invalid consumer threshold",
+    "path": [
+      "electrical",
+      "consumers",
+      "fuel_pump",
+      "minimumA"
+    ],
+    "value": 0
+  },
+  {
+    "name": "unknown circuit consumer",
+    "path": [
+      "electrical",
+      "consumers",
+      "ABS"
+    ],
+    "value": {
+      "positive": "battery",
+      "negative": "ground",
+      "load": "el_pcm_load",
+      "minimumV": 9,
+      "minimumA": 1
+    }
+  },
+  {
+    "name": "node id with a trailing newline",
+    "path": [
+      "electrical",
+      "nodes",
+      "ground\n"
+    ],
+    "value": "Ground"
+  }
+]

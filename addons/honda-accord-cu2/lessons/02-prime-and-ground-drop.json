@@ -1,0 +1,139 @@
+{
+  "name": "Accord CU2: pump prime and loaded ground test",
+  "description": "Read PCM A16 during the documented two-second prime, then diagnose a high-resistance G603 return. Load resistances and operating thresholds are estimates.",
+  "simulations": [
+    "automatic-car"
+  ],
+  "level": "Intermediate",
+  "topics": [
+    "Honda CU2",
+    "Electrical",
+    "Diagnosis"
+  ],
+  "steps": [
+    {
+      "action": "ignition",
+      "value": "off"
+    },
+    {
+      "action": "wait",
+      "ms": 50
+    },
+    {
+      "action": "ignition",
+      "value": "on"
+    },
+    {
+      "action": "wait",
+      "ms": 100
+    },
+    {
+      "action": "expect",
+      "voltage": "a16",
+      "reference": "ground",
+      "op": "<",
+      "value": 0.5
+    },
+    {
+      "action": "expect",
+      "voltage": "pump_pin2",
+      "reference": "g603",
+      "op": ">",
+      "value": 11
+    },
+    {
+      "action": "wait",
+      "ms": 2200
+    },
+    {
+      "action": "expect",
+      "voltage": "a16",
+      "reference": "ground",
+      "op": ">",
+      "value": 11
+    },
+    {
+      "action": "expect",
+      "voltage": "pump_pin2",
+      "reference": "g603",
+      "op": "<",
+      "value": 0.1
+    },
+    {
+      "action": "ignition",
+      "value": "off"
+    },
+    {
+      "action": "wait",
+      "ms": 50
+    },
+    {
+      "action": "inject",
+      "target": "el_g603",
+      "fault": "resistance",
+      "p1": 2
+    },
+    {
+      "action": "ignition",
+      "value": "on"
+    },
+    {
+      "action": "wait",
+      "ms": 100
+    },
+    {
+      "action": "expect",
+      "voltage": "pump_pin2",
+      "reference": "ground",
+      "op": ">",
+      "value": 11,
+      "note": "A good battery-referenced feed alone does not prove a healthy pump circuit."
+    },
+    {
+      "action": "expect",
+      "voltage": "g603",
+      "reference": "ground",
+      "op": ">",
+      "value": 4
+    },
+    {
+      "action": "expect",
+      "voltage": "pump_pin2",
+      "reference": "g603",
+      "op": "<",
+      "value": 9
+    },
+    {
+      "action": "startEngine"
+    },
+    {
+      "action": "wait",
+      "ms": 3500
+    },
+    {
+      "action": "expect",
+      "signal": "EngineRunning",
+      "value": 0
+    },
+    {
+      "action": "clearFault",
+      "target": "el_g603"
+    },
+    {
+      "action": "startEngine"
+    },
+    {
+      "action": "wait",
+      "ms": 4000
+    },
+    {
+      "action": "expect",
+      "signal": "EngineRunning",
+      "value": 1
+    },
+    {
+      "action": "ignition",
+      "value": "off"
+    }
+  ]
+}
