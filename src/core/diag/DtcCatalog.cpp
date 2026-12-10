@@ -17,52 +17,52 @@ const QList<DtcCatalogEntry> &dtcCatalog()
         {P0116, "ECM", "Engine coolant temperature sensor range/performance",
             "Signal jumps more than 10 degC within 100 ms, or does not move during warm-up. Two trips."},
         {P0117, "ECM", "Engine coolant temperature sensor circuit low",
-            "Sensor voltage below 0.2 V (short to ground, reads very hot) for 0.5 s."},
+            "For generic sensors, voltage below 0.2 V (short to ground, reads very hot) for 0.5 s. The Honda CU2 triggers at 0.08 V or less."},
         {P0118, "ECM", "Engine coolant temperature sensor circuit high",
-            "Sensor voltage above 4.8 V (open circuit or short to battery, reads -40 degC) for 0.5 s."},
+            "For generic sensors, voltage above 4.8 V (open circuit or short to battery, reads -40 degC) for 0.5 s. The Honda CU2 triggers at 4.90 V or more."},
         {P0121, "ECM", "Throttle position sensor range/performance",
             "Measured throttle angle deviates more than 20 % from the commanded angle for 0.5 s. Two trips."},
         {P0122, "ECM", "Throttle position sensor circuit low",
-            "Sensor voltage below 0.2 V (open circuit or short to ground) for 0.2 s."},
+            "For generic sensors, voltage below 0.2 V (open circuit or short to ground) for 0.2 s. The Honda CU2 triggers at 0.3 V or less."},
         {P0123, "ECM", "Throttle position sensor circuit high",
-            "Sensor voltage above 4.8 V (short to battery) for 0.2 s."},
+            "For generic sensors, voltage above 4.8 V (short to battery) for 0.2 s. The Honda CU2 triggers at 4.8 V or more."},
         {P0217, "ECM", "Engine over temperature", "Coolant temperature above 118 degC for 3 s."},
         {P0335, "ECM", "Crankshaft position sensor circuit",
             "No engine speed signal while cranking or while the engine was running."},
         {P0562, "ECM", "System voltage low", "Supply voltage below 11.0 V with the engine running for 3 s."},
         {P0107, "ECM", "Manifold absolute pressure sensor circuit low",
-            "Honda PCM input C11 below 0.08 V for 2 s (VCC1 supply lost, signal open or shorted to ground). "
-            "Code and causes per the repair manual; the threshold and debounce are simulator estimates."},
+            "Honda PCM input C11 at 0.23 V or less (about 3 kPa) for 2 s: VCC1 supply lost, signal open or shorted to ground. Thresholds are the readings the Honda service manual troubleshoots from; "
+            "the debounce is a simulator estimate."},
         {P0108, "ECM", "Manifold absolute pressure sensor circuit high",
-            "Honda PCM input C11 above 4.92 V for 2 s (SG1 return open). "
-            "Code and causes per the repair manual; the threshold and debounce are simulator estimates."},
+            "Honda PCM input C11 at 4.49 V or more (about 160 kPa) for 2 s: SG1 return open. Thresholds are the readings the Honda service manual troubleshoots from; "
+            "the debounce is a simulator estimate."},
         {P0112, "ECM", "Intake air temperature sensor circuit low",
-            "Honda PCM input B32 below 0.08 V for 2 s (signal shorted to ground). "
-            "Code and causes per the repair manual; the threshold and debounce are simulator estimates."},
+            "Honda PCM input B32 at 0.08 V or less (about 180 degC) for 2 s: signal shorted to ground. Thresholds are the readings the Honda service manual troubleshoots from; "
+            "the debounce is a simulator estimate."},
         {P0113, "ECM", "Intake air temperature sensor circuit high",
-            "Honda PCM input B32 above 4.92 V for 2 s (sensor, signal or SG2 return open). "
-            "Code and causes per the repair manual; the threshold and debounce are simulator estimates."},
+            "Honda PCM input B32 at 4.90 V or more (about -40 degC) for 2 s: sensor, signal or SG2 return open. Thresholds are the readings the Honda service manual troubleshoots from; "
+            "the debounce is a simulator estimate."},
         {P0222, "ECM", "Throttle position sensor B circuit low",
-            "Honda PCM input C21 below 0.08 V for 0.2 s (VCC3 supply lost, signal open or shorted to ground). "
-            "Code and causes per the repair manual; the threshold and debounce are simulator estimates."},
+            "Honda PCM input C21 at 0.3 V or less for 0.2 s: VCC3 supply lost, signal open or shorted to ground. Thresholds are the readings the Honda service manual troubleshoots from; "
+            "the debounce is a simulator estimate."},
         {P0223, "ECM", "Throttle position sensor B circuit high",
-            "Honda PCM input C21 above 4.92 V for 0.2 s (SG3 return open). "
-            "Code and causes per the repair manual; the threshold and debounce are simulator estimates."},
+            "Honda PCM input C21 at 4.8 V or more for 0.2 s: SG3 return open. Thresholds are the readings the Honda service manual troubleshoots from; "
+            "the debounce is a simulator estimate."},
         {P2135, "ECM", "Throttle position sensor A/B voltage correlation",
             "Both tracks in range but more than 10 % apart for 0.5 s. Code per the repair manual; "
             "the tolerance and debounce are simulator estimates."},
         {P2122, "ECM", "Accelerator pedal position sensor A circuit low",
-            "Honda PCM input A18 below 0.08 V for 0.2 s (VCC4 supply lost, signal open or shorted to ground). "
-            "Code and causes per the repair manual; the threshold and debounce are simulator estimates."},
+            "Honda PCM input A18 at 0.2 V or less for 0.2 s: VCC4 supply lost, signal open or shorted to ground. Thresholds are the readings the Honda service manual troubleshoots from; "
+            "the debounce is a simulator estimate."},
         {P2123, "ECM", "Accelerator pedal position sensor A circuit high",
-            "Honda PCM input A18 above 4.92 V for 0.2 s (SG4 return open). "
-            "Code and causes per the repair manual; the threshold and debounce are simulator estimates."},
+            "Honda PCM input A18 at 4.9 V or more for 0.2 s: SG4 return open. Thresholds are the readings the Honda service manual troubleshoots from; "
+            "the debounce is a simulator estimate."},
         {P2127, "ECM", "Accelerator pedal position sensor B circuit low",
-            "Honda PCM input A19 below 0.08 V for 0.2 s (VCC5 supply lost, signal open or shorted to ground). "
-            "Code and causes per the repair manual; the threshold and debounce are simulator estimates."},
+            "Honda PCM input A19 at 0.2 V or less for 0.2 s: VCC5 supply lost, signal open or shorted to ground. Thresholds are the readings the Honda service manual troubleshoots from; "
+            "the debounce is a simulator estimate."},
         {P2128, "ECM", "Accelerator pedal position sensor B circuit high",
-            "Honda PCM input A19 above 4.92 V for 0.2 s (SG5 return open). "
-            "Code and causes per the repair manual; the threshold and debounce are simulator estimates."},
+            "Honda PCM input A19 at 4.0 V or more for 0.2 s: SG5 return open. Thresholds are the readings the Honda service manual troubleshoots from; "
+            "the debounce is a simulator estimate."},
         {P2138, "ECM", "Accelerator pedal position sensor A/B voltage correlation",
             "Both tracks in range but more than 10 % apart for 0.5 s. Code per the repair manual; "
             "the tolerance and debounce are simulator estimates."},
@@ -76,8 +76,8 @@ const QList<DtcCatalogEntry> &dtcCatalog()
             "The TCM requests the malfunction indicator lamp over CAN."},
         {P0101, "ECM", "Mass air flow sensor range/performance",
             "Measured air flow deviates more than 30 % from the speed-density model for 5 s, engine warm. Two trips."},
-        {P0102, "ECM", "Mass air flow sensor circuit low", "Sensor voltage below 0.2 V for 1 s."},
-        {P0103, "ECM", "Mass air flow sensor circuit high", "Sensor voltage above 4.8 V for 1 s."},
+        {P0102, "ECM", "Mass air flow sensor circuit low", "For generic sensors, voltage below 0.2 V for 1 s. The Honda CU2 triggers at 0.1 V or less."},
+        {P0103, "ECM", "Mass air flow sensor circuit high", "For generic sensors, voltage above 4.8 V for 1 s. The Honda CU2 triggers at 4.89 V or more."},
         {P0131, "ECM", "O2 sensor circuit low voltage (bank 1 sensor 1)",
             "Below 0.04 V for 5 s with the engine warm and running (a working cell stays above 0.08 V)."},
         {P0132, "ECM", "O2 sensor circuit high voltage (bank 1 sensor 1)", "Above 1.2 V for 2 s."},

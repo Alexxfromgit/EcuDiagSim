@@ -1,4 +1,5 @@
 #include "vehicle/ElectricalCircuit.h"
+#include "sensors/Sensor.h"
 
 #include <QByteArray>
 #include <QJsonArray>
@@ -108,7 +109,11 @@ bool ElectricalCircuit::validate(const QJsonObject &json,
         for (auto it = sensors.begin(); it != sensors.end(); ++it) {
             const auto s = it.value().toObject();
             if (!knownSensors().contains(it.key()) || !it.value().isObject()
-                || !keys(s, {"positive", "negative", "curve", "evidence"})
+                || !keys(s, {"positive", "negative", "curve", "lowV", "highV", "evidence"})
+                || (s.contains("lowV") && !number(s.value("lowV"), 0, 5))
+                || (s.contains("highV") && !number(s.value("highV"), 0, 5))
+                || s.value("lowV").toDouble(Sensor::Config::kDefaultLowVolts)
+                    >= s.value("highV").toDouble(Sensor::Config::kDefaultHighVolts)
                 || !nodes.contains(s.value("positive").toString()) || !nodes.contains(s.value("negative").toString())
                 || s.value("positive") == s.value("negative") || !evidence(s.value("evidence").toObject())
                 || (s.contains("curve") && !curve(s.value("curve"))))
@@ -202,7 +207,7 @@ bool ElectricalCircuit::validate(const QJsonObject &json,
         // The alternator binding is the only one that observes a source: its output current.
         const QString loadKind = it.key() == QLatin1String("alternator") ? QStringLiteral("source") : QStringLiteral("load");
         if (!QSet<QString>{"ECM", "TCM", "starter", "fuel_pump", "alternator", "low_beam_left",
-                "low_beam_right", "high_beam_left", "high_beam_right", "parking"}.contains(it.key())
+                "low_beam_right", "high_beam_left", "high_beam_right", "parking", "parking_right", "parking_rear"}.contains(it.key())
             || !keys(c, {"positive", "negative", "minimumV", "load", "minimumA"}) || c.size() != 5
             || !nodes.contains(c.value("positive").toString())
             || !nodes.contains(c.value("negative").toString()) || c.value("positive") == c.value("negative")

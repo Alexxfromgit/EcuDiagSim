@@ -331,8 +331,11 @@ void SensorSet::fitCircuit(const QJsonObject &sensors)
         if (!s) continue;
         Sensor::Config c = s->config();
         c.fitted = c.wired = true;
+        const auto input = it.value().toObject();
+        c.lowVolts = input.value(QLatin1String("lowV")).toDouble(Sensor::Config::kDefaultLowVolts);
+        c.highVolts = input.value(QLatin1String("highV")).toDouble(Sensor::Config::kDefaultHighVolts);
         c.curve.clear();
-        for (const auto &point : it.value().toObject().value(QLatin1String("curve")).toArray())
+        for (const auto &point : input.value(QLatin1String("curve")).toArray())
             c.curve.append({point.toArray().at(0).toDouble(), point.toArray().at(1).toDouble()});
         if (c.curve.size() >= 2) {
             c.physMin = c.curve.first().x();

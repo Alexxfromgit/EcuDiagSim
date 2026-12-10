@@ -90,6 +90,11 @@ public:
         /// Read through a vehicle circuit: the ECU pin voltage comes from the wiring, and
         /// wiring faults are injected on the circuit branches instead of the sensor.
         bool wired = false;
+        static constexpr double kDefaultLowVolts = 0.08;
+        static constexpr double kDefaultHighVolts = 4.92;
+        /// A wired sensor input is out of range at or below lowVolts or at or above highVolts.
+        double lowVolts = kDefaultLowVolts;
+        double highVolts = kDefaultHighVolts;
     };
 
     Sensor() = default;

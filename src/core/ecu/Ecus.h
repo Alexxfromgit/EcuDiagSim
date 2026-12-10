@@ -261,6 +261,9 @@ public:
     bool lowRightLampOn() const;
     bool highLeftLampOn() const;
     bool highRightLampOn() const;
+    bool parkingLeftLampOn() const;
+    bool parkingRightLampOn() const;
+    bool tailLampsOn() const;
     bool parkingLampsLit() const;
     bool lowLeftBulbOpen() const;
     bool turnLeftLampOn() const { return m_turnLeftOut; }

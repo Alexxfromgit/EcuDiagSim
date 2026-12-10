@@ -341,7 +341,9 @@
               "low_beam_right",
               "high_beam_left",
               "high_beam_right",
-              "parking"
+              "parking",
+              "parking_right",
+              "parking_rear"
             ]
           },
           "additionalProperties": {
@@ -480,6 +482,16 @@
               },
               "evidence": {
                 "$ref": "#/$defs/evidence"
+              },
+              "lowV": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 5
+              },
+              "highV": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 5
               }
             }
           }

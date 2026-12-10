@@ -202,8 +202,10 @@ The circuit determines the vehicle's battery voltage. Optional `signals`
 inputs, which enables its charge-lamp request and ELD codes P1297/P1298.
 Optional `sensors` (`ect`, `iat`, `map`, `maf`, `tps`, `tps_b`, `app_a`, `app_b`) name the node pair
 each sensor is read at, with evidence and an optional monotonic `curve` of 2–16 `[physical, volts]`
-points that replaces the generic characteristic. A branch `sensor` (`id`, `role`) makes it follow
-the plant value: `thermistor` (a load sized against its `pullup` load), `upper` / `lower` (the two
+points that replaces the generic characteristic. An input at or below `lowV` or at or above `highV`
+counts as a circuit fault. The limits default independently to 0.08 V and 4.92 V, and the effective
+low limit must be less than the high limit. A branch `sensor` (`id`, `role`) makes it follow the
+plant value: `thermistor` (a load sized against its `pullup` load), `upper` / `lower` (the two
 halves of a potentiometer track, joined at the wiper and using the same whole-track `ohms`) or
 `output` (a source whose EMF is the nominal voltage). A sensor element cannot also use branch
 current tracking or a regulator sense input. Every listed sensor needs a complete element. The
@@ -212,10 +214,11 @@ and shared references act through the wiring. It defines the matching circuit co
 element faults (stuck, offset, gain, noise, erratic); their wiring faults are branch faults.
 Consumers bind both terminals, a matching branch and minimum voltage/current. `ECM`, `TCM`,
 `starter` and `fuel_pump` bind to loads, while `alternator` binds to a source. Optional lighting
-consumers (`low_beam_left`, `low_beam_right`, `high_beam_left`, `high_beam_right`, `parking`)
-bind lamp loads. The BCM drives the lighting controls and the circuit determines which lamps
-light and whether a commanded left low beam draws current. Unbound consumers retain the
-original training behavior. See the published schema and Honda
+consumers bind the low and high beams on either side and the position lamps. Profiles can bind
+`parking_right` and `parking_rear` to separate loads. `parking` reports the left position lamp
+and supplies the fallback state for either group without its own binding. The BCM drives the
+lighting controls and the circuit determines which lamps light and whether a commanded left
+low beam draws current. See the published schema and Honda
 profile for the contract. Application/package validation additionally checks node references,
 unique branch IDs, relay/load references and consumer terminal consistency. These are local DC
 training circuits; profiles contain no executable control code or original ECU calibration.
