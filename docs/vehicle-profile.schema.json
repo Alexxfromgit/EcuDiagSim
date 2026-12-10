@@ -942,6 +942,20 @@
         },
         {
           "if": {
+            "required": [
+              "sensor"
+            ]
+          },
+          "then": {
+            "properties": {
+              "track": false,
+              "lowVolts": false,
+              "lowSense": false
+            }
+          }
+        },
+        {
+          "if": {
             "properties": {
               "kind": {
                 "const": "load"

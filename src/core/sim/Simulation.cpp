@@ -119,6 +119,8 @@ void Simulation::step()
         }
     }
 
+    if (m_driver.ignition == Ignition::Off)
+        m_ecm->ignitionOff();
     updateElectrical();
     m_vehicle.step(static_cast<double>(kStepUs) / 1e6, m_driver);
     m_sensors.update(m_vehicle, m_driver, ms);

@@ -204,10 +204,11 @@ Optional `sensors` (`ect`, `iat`, `map`, `maf`, `tps`, `tps_b`, `app_a`, `app_b`
 each sensor is read at, with evidence and an optional monotonic `curve` of 2–16 `[physical, volts]`
 points that replaces the generic characteristic. A branch `sensor` (`id`, `role`) makes it follow
 the plant value: `thermistor` (a load sized against its `pullup` load), `upper` / `lower` (the two
-halves of a potentiometer track, `ohms` being the whole track) or `output` (a source whose EMF is the
-nominal voltage). Every listed sensor needs such an element. The engine controller then reads the
-solved pin voltage, so open supplies, returns and signals, shorts and shared references act through
-the wiring; it defines the matching circuit codes only for wired sensors. Wired sensors offer only
+halves of a potentiometer track, joined at the wiper and using the same whole-track `ohms`) or
+`output` (a source whose EMF is the nominal voltage). A sensor element cannot also use branch
+current tracking or a regulator sense input. Every listed sensor needs a complete element. The
+engine controller then reads the solved pin voltage, so open supplies, returns and signals, shorts
+and shared references act through the wiring. It defines the matching circuit codes only for wired sensors. Wired sensors offer only
 element faults (stuck, offset, gain, noise, erratic); their wiring faults are branch faults.
 Consumers bind both terminals, a matching branch and minimum voltage/current. `ECM`, `TCM`,
 `starter` and `fuel_pump` bind to loads, while `alternator` binds to a source. Optional lighting

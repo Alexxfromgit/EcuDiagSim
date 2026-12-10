@@ -118,6 +118,7 @@ bool ElectricalCircuit::validate(const QJsonObject &json,
     const auto branches = json.value("branches").toArray();
     if (branches.isEmpty() || branches.size() > 160) return fail(QStringLiteral("Circuit needs 1-160 branches."));
     QHash<QString, QString> kinds;
+    QHash<QString, QHash<QString, QJsonObject>> sensorElements;
     const QSet<QString> controls{"always", "ignition", "start", "park_neutral", "pump", "alternator",
                                  "parking", "low_beam", "high_beam"};
     for (const auto &value : branches) {
@@ -164,6 +165,11 @@ bool ElectricalCircuit::validate(const QJsonObject &json,
                 || (thermistor ? !s.value("pullup").isString() : s.contains("pullup"))
                 || (kind == "source" && (b.contains("track") || b.contains("lowVolts"))))
                 return fail(QStringLiteral("Invalid circuit sensor element: ") + bid);
+            const QString sensorId = s.value("id").toString();
+            auto &elements = sensorElements[sensorId];
+            if ((role == "upper" || role == "lower") && elements.contains(role))
+                return fail(QStringLiteral("Duplicate potentiometer half: ") + sensorId);
+            elements.insert(role, b);
         }
         kinds.insert(bid, kind);
     }
@@ -179,12 +185,16 @@ bool ElectricalCircuit::validate(const QJsonObject &json,
         if (sensor.contains("pullup") && kinds.value(sensor.value("pullup").toString()) != "load")
             return fail(QStringLiteral("Thermistor pull-up must reference a load branch."));
     }
-    // Every wired sensor needs at least one element that follows it.
-    for (auto it = sensors.begin(); it != sensors.end(); ++it)
-        if (std::none_of(branches.begin(), branches.end(), [&](const QJsonValue &v) {
-                return v.toObject().value("sensor").toObject().value("id").toString() == it.key();
-            }))
+    for (auto it = sensors.begin(); it != sensors.end(); ++it) {
+        const auto elements = sensorElements.value(it.key());
+        if (elements.isEmpty())
             return fail(QStringLiteral("Circuit sensor has no element: ") + it.key());
+        const auto upper = elements.value("upper"), lower = elements.value("lower");
+        if ((!upper.isEmpty() || !lower.isEmpty())
+            && (upper.isEmpty() || lower.isEmpty() || upper.value("ohms") != lower.value("ohms")
+                || upper.value("to") != lower.value("from")))
+            return fail(QStringLiteral("Potentiometer needs matched upper and lower halves sharing a wiper: ") + it.key());
+    }
     const auto consumers = json.value("consumers").toObject();
     if (consumers.isEmpty()) return fail(QStringLiteral("Circuit needs consumers."));
     for (auto it = consumers.begin(); it != consumers.end(); ++it) {
@@ -279,16 +289,18 @@ double ElectricalCircuit::resistance(const Branch &b) const
     return base + (b.fault.type == FaultType::Resistance ? (b.fault.hasP1 ? b.fault.p1 : 1.0) : 0.0);
 }
 
-bool ElectricalCircuit::updateEmfs()
+bool ElectricalCircuit::updateEmfs(bool force)
 {
     // Regulator set-point inputs and sensor outputs react to the previous solution. Like the
     // battery EMF they drift continuously and are picked up at the 10 ms solve cadence; switch,
     // control and fault changes still re-solve immediately. Returns whether anything moved by more
-    // than 0.1 mV (EMF) or 0.01 % (sensor element), i.e. whether a new solve is worth doing.
+    // than 0.1 mV (EMF) or 0.01 % (sensor element) since the last solve.
     bool moved = false;
     const auto track = [&](double &field, double value, double tolerance) {
-        moved = moved || std::abs(field - value) > tolerance;
-        field = value;
+        if (force || std::abs(field - value) > tolerance) {
+            field = value;
+            moved = true;
+        }
     };
     for (auto &b : m_branches) {
         if (!b.sensor.isEmpty()) {
@@ -300,7 +312,7 @@ bool ElectricalCircuit::updateEmfs()
                 track(b.emf, std::clamp(v, 0.0, 5.0), 1e-4);
             } else if (b.roleThermistor) {
                 const double clamped = std::clamp(v, .01, 4.99);
-                const double ohms = std::clamp(m_branches[b.pullup].ohms * clamped / (5.0 - clamped), .001, 1e6);
+                const double ohms = std::max(.001, m_branches[b.pullup].ohms * clamped / (5.0 - clamped));
                 track(b.sensorOhms, ohms, 1e-4 * ohms);
             } else {
                 const double x = std::clamp(v / 5.0, .001, .999);
@@ -416,17 +428,13 @@ void ElectricalCircuit::step(qint64 nowMs, double batteryV, const QHash<QString,
 {
     if (!fitted()) return;
     batteryDepleted = internalBattery() && batteryDepleted;
+    const bool topologyChanged = m_dirty || controls != m_controls || batteryDepleted != m_batteryDepleted;
+    if (!topologyChanged && nowMs - m_lastMs < 10) return;
+    m_lastMs = nowMs;
+    const bool force = topologyChanged || std::abs(batteryV - m_batteryEmf) >= 1e-3;
+    if (!updateEmfs(force) && !force) return;
     m_snapshotValid = false;
-    if (!m_dirty && controls == m_controls && batteryDepleted == m_batteryDepleted) {
-        if (nowMs - m_lastMs < 10) return;
-        // Drift check: with the battery EMF within 1 mV of the last solve and no source or sensor
-        // element moving, the previous solution still stands.
-        m_lastMs = nowMs;
-        if (!updateEmfs() && std::abs(batteryV - m_batteryEmf) < 1e-3) return;
-    } else {
-        updateEmfs();
-    }
-    m_controls = controls; m_lastMs = nowMs; m_dirty = false; m_batteryEmf = batteryV;
+    m_controls = controls; m_dirty = false; m_batteryEmf = batteryV;
     m_batteryDepleted = batteryDepleted;
     m_batteryConducting = internalBattery() && !batteryDepleted;
     for (auto &b : m_branches) if (b.isSwitch) b.closed = b.control == "always" || controls.value(b.control);

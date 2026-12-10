@@ -40,6 +40,8 @@ public:
     double pedalUsed() const { return m_pedal; }
     /// No usable throttle feedback (both tracks lost, or they disagree): the ETCS is off.
     bool throttleControlOff() const { return m_throttleOff; }
+    /// A key-off releases correlation shutdown even if the PCM is already asleep.
+    void ignitionOff() { m_throttleCorrelationLatched = false; }
     bool oilWarning() const { return m_oilWarn; }
     // --- engine OBD pack ---
     bool hasObdPack() const { return m_obdPack; }
@@ -116,7 +118,9 @@ private:
     double m_iat = 20.0;
     double m_mapKpa = 101.3;
     double m_pedal = 0.0;
+    bool m_pedalFeedbackUsable = true;
     bool m_throttleOff = false;
+    bool m_throttleCorrelationLatched = false;
     int m_crankMs = 0;
     int m_noSignalMs = 1000;
     qint64 m_runMs = 0;

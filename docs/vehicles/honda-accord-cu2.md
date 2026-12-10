@@ -212,9 +212,11 @@ Diagnostic behaviour now available: key-on and idle terminal voltages match the 
 SG2 reads ECT1 and IAT cold together (P0118 + P0113) with substitute values; a short on VCC3 loses
 both throttle tracks (P0122 + P0222), switches the throttle control off and leaves VCC1 working;
 an open SG1 floats the MAP high (P0108) and an open VCC1 reads low (P0107); one lost pedal or
-throttle track gives limp mode; a resistive pedal B connection stays in range but disagrees (P2138);
-the MAF loses its output with an open supply or VG- return (P0102, engine-OBD pack). Lessons 08 and
-09 cover these.
+throttle track gives limp mode; a resistive pedal B connection can stay in range and still disagree
+(P2138). A TP A/B correlation fault (P2135) closes the throttle and holds it closed until the
+ignition is switched off. The physical MAF loses its output with an open supply or VG- return.
+The optional engine-OBD pack monitors that input for P0102. Lessons 08 and 09 cover sensor supplies,
+returns, and track redundancy.
 
 Known limits: the engine-OBD pack's oxygen sensor is a generic narrowband cell (the K24Z3 uses an
 A/F sensor), so the pack stays optional. ECT2 (A34), knock, cam and crank sensor wiring, the A/F

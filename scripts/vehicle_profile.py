@@ -211,6 +211,7 @@ def validate_electrical(circuit, evidence):
                     "Invalid circuit sensor")
     require(isinstance(branches, list) and 1 <= len(branches) <= 160, "Invalid circuit branches")
     kinds = {}
+    sensor_elements = {}
     for b in branches:
         require(isinstance(b, dict) and {"id", "name", "from", "to", "kind", "ohms", "evidence"} <= set(b)
                 and set(b) <= {"id", "name", "from", "to", "kind", "ohms", "volts", "evidence", "control", "coil", "pullInA",
@@ -254,6 +255,10 @@ def validate_electrical(circuit, evidence):
                     and (isinstance(s.get("pullup"), str) if role == "thermistor" else "pullup" not in s)
                     and not (b["kind"] == "source" and ("track" in b or "lowVolts" in b)),
                     "Invalid circuit sensor element")
+            elements = sensor_elements.setdefault(s["id"], {})
+            require(role not in ("upper", "lower") or role not in elements,
+                    "Duplicate potentiometer half")
+            elements[role] = b
         kinds[b["id"]] = b["kind"]
     for b in branches:
         # A relay coil may be a load (pickup current) or a source (follows its active state).
@@ -263,7 +268,12 @@ def validate_electrical(circuit, evidence):
         require("pullup" not in b.get("sensor", {}) or kinds.get(b["sensor"]["pullup"]) == "load",
                 "Thermistor pull-up must be a load")
     for name in sensors:
-        require(any(b.get("sensor", {}).get("id") == name for b in branches), "Circuit sensor has no element")
+        elements = sensor_elements.get(name, {})
+        require(elements, "Circuit sensor has no element")
+        upper, lower = elements.get("upper"), elements.get("lower")
+        if upper or lower:
+            require(upper and lower and upper["ohms"] == lower["ohms"] and upper["to"] == lower["from"],
+                    "Potentiometer needs matched upper and lower halves sharing a wiper")
     require(isinstance(consumers, dict) and bool(consumers)
             and set(consumers) <= {"ECM", "TCM", "starter", "fuel_pump", "alternator", "low_beam_left",
                                    "low_beam_right", "high_beam_left", "high_beam_right", "parking"},

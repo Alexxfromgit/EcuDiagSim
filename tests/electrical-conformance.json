@@ -788,6 +788,116 @@
     "schemaRejects": false
   },
   {
+    "name": "sensor output with branch current tracking",
+    "path": [
+      "electrical",
+      "branches",
+      {
+        "id": "el_maf_output"
+      },
+      "track"
+    ],
+    "value": {
+      "branch": "el_maf_heater",
+      "fullScaleA": 1,
+      "atZeroV": 1.3,
+      "atFullV": 4
+    }
+  },
+  {
+    "name": "sensor output with a regulator sense input",
+    "path": [
+      "electrical",
+      "branches",
+      {
+        "id": "el_maf_output"
+      }
+    ],
+    "value": {
+      "id": "el_maf_output",
+      "name": "MAF output with regulator sense",
+      "from": "maf_vg",
+      "to": "maf_gnd",
+      "kind": "source",
+      "ohms": 100,
+      "volts": 1.3,
+      "control": "always",
+      "sensor": {
+        "id": "maf",
+        "role": "output"
+      },
+      "lowVolts": 1,
+      "lowSense": {
+        "positive": "maf_vg",
+        "negative": "maf_gnd",
+        "belowV": 2
+      },
+      "evidence": {
+        "value": "MAF output with regulator sense",
+        "status": "estimated",
+        "source": "repair",
+        "locator": "K24Z sheet 8-4"
+      }
+    }
+  },
+  {
+    "name": "potentiometer missing its lower half",
+    "path": [
+      "electrical",
+      "branches",
+      {
+        "id": "el_tpsa_lower"
+      },
+      "sensor"
+    ],
+    "value": {
+      "id": "ect",
+      "role": "thermistor",
+      "pullup": "el_ect_pullup"
+    },
+    "schemaRejects": false
+  },
+  {
+    "name": "potentiometer with two upper halves",
+    "path": [
+      "electrical",
+      "branches",
+      {
+        "id": "el_tpsa_lower"
+      },
+      "sensor",
+      "role"
+    ],
+    "value": "upper",
+    "schemaRejects": false
+  },
+  {
+    "name": "potentiometer halves with unequal track resistance",
+    "path": [
+      "electrical",
+      "branches",
+      {
+        "id": "el_tpsa_lower"
+      },
+      "ohms"
+    ],
+    "value": 2100,
+    "schemaRejects": false
+  },
+  {
+    "name": "potentiometer halves with different wiper nodes",
+    "path": [
+      "electrical",
+      "branches",
+      {
+        "id": "el_tpsa_lower"
+      },
+      "from"
+    ],
+    "value": "tpsb_s",
+    "schemaRejects": false
+  },
+  {
     "name": "current limit below 1 mA",
     "path": [
       "electrical",

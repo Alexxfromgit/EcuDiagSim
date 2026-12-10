@@ -100,6 +100,8 @@ public:
 
     double trueValue() const { return m_true; }
     double value() const { return m_value; }     ///< as measured by the ECU
+    /// Extrapolates at either end of an analog characteristic for track correlation checks.
+    double unclampedValue() const { return toPhysical(m_voltage, false); }
     double voltage() const { return m_voltage; } ///< at the ECU pin (analog sensors)
     CircuitState circuit() const { return m_circuit; }
 
@@ -113,7 +115,7 @@ public:
     const Fault &fault() const { return m_fault; }
 
     double toVoltage(double phys) const;
-    double toPhysical(double volts) const;
+    double toPhysical(double volts, bool clamp = true) const;
 
 private:
     Config m_config;

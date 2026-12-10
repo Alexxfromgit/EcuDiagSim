@@ -97,7 +97,7 @@ private:
     };
     int consumerBranch(const QString &consumer) const;
     double resistance(const Branch &branch) const;
-    bool updateEmfs();
+    bool updateEmfs(bool force);
     QVariantMap branchState(int index) const;
     void solve(double batteryV);
     QJsonObject m_definition;

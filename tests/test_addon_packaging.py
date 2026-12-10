@@ -197,13 +197,17 @@ class AddonPackaging(unittest.TestCase):
 
     @staticmethod
     def _apply_case(profile, case):
+        def index(container, key):
+            # {"id": ...} selects an array element by its id.
+            if isinstance(key, dict):
+                return next(i for i, item in enumerate(container) if item.get("id") == key["id"])
+            return key
+
         invalid = copy.deepcopy(profile)
         parent = invalid
         for key in case["path"][:-1]:
-            if isinstance(key, dict):  # {"id": ...} selects an array element by its id
-                key = next(i for i, item in enumerate(parent) if item.get("id") == key["id"])
-            parent = parent[key]
-        parent[case["path"][-1]] = case["value"]
+            parent = parent[index(parent, key)]
+        parent[index(parent, case["path"][-1])] = case["value"]
         return invalid
 
     def test_electrical_cases_and_schema_agree(self):
