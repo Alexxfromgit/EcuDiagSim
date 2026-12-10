@@ -1,15 +1,15 @@
 {
   "profileVersion": 2,
   "simulation": "automatic-car",
-  "summary": "Honda starting/PGM-FI circuits with a 2-second fuel prime. Connectivity is sourced; resistances, relay pickup and fuse clearing are estimates. Other diagnostics remain generic.",
+  "summary": "Honda starting, PGM-FI, charging and headlamp circuits with a battery model, a 2-second fuel prime, a shared G101 ground and PCM charging inputs (ALTL, ALTC, ALTF, ELD). Connectivity and terminal voltages are sourced; resistances, battery data, relay pickup and fuse clearing are estimates. Other diagnostics remain generic.",
   "sources": {
     "owners": {
       "title": "Honda Accord owner manual, Russian edition (2008 PDF)",
-      "reference": "D:/HONDA/AccordVIIIguide.pdf"
+      "reference": "AccordVIIIguide.pdf (owner's local copy; not distributed)"
     },
     "repair": {
       "title": "Legion-Avtodata Accord 2008 onward, 2012 edition",
-      "reference": "D:/HONDA/Honda Accord s2008_LA.pdf"
+      "reference": "Honda Accord s2008_LA.pdf (owner's local copy; not distributed)"
     },
     "japan": {
       "title": "Honda Japan Accord factbook, December 2008; cross-market reference",
@@ -358,17 +358,6 @@
       "locator": "Printed 464 / PDF 467, K24Z sheet 4 (AT path)",
       "note": "Starter assembly / engine area; mounting coordinates are estimated."
     },
-    "el_acg_f7": {
-      "value": [
-        -0.65,
-        0.48,
-        -0.69
-      ],
-      "status": "estimated",
-      "source": "repair",
-      "locator": "Printed 398 / PDF 399",
-      "note": "Driver-side under-dash fuse/relay-box area; coordinates are estimated."
-    },
     "el_main_coil": {
       "value": [
         -0.68,
@@ -445,6 +434,83 @@
       "source": "repair",
       "locator": "Printed 479 / PDF 495, K24Z sheet 8-12",
       "note": "Fuel pump / rear-seat harness area; coordinates are estimated."
+    },
+    "el_g101": {
+      "value": [
+        0.05,
+        0.86,
+        -1.48
+      ],
+      "status": "estimated",
+      "source": "repair",
+      "locator": "Printed 400 / PDF 401, K24Z3 item 3",
+      "note": "G101 on the engine-harness side of the cylinder head; coordinates are estimated from the drawing."
+    },
+    "el_alternator": {
+      "value": [
+        -0.42,
+        0.5,
+        -1.78
+      ],
+      "status": "estimated",
+      "source": "repair",
+      "locator": "Printed 243 / PDF 244, item 4",
+      "note": "Belt-end of the engine at the front left of the engine bay in the component drawing; coordinates are estimated."
+    },
+    "el_eld_sense": {
+      "value": [
+        -0.68,
+        0.78,
+        -1.24
+      ],
+      "status": "estimated",
+      "source": "repair",
+      "locator": "Printed 243 / PDF 244, item 2",
+      "note": "ELD in the under-bonnet fuse/relay box; coordinates are estimated."
+    },
+    "el_hl_lo_l": {
+      "value": [
+        -0.62,
+        0.74,
+        -2.17
+      ],
+      "status": "estimated",
+      "source": "engineering",
+      "locator": "Headlamp positions on the supplied exterior model",
+      "note": "Headlamp unit; coordinates are estimated from the exterior model."
+    },
+    "el_hl_hi_l": {
+      "value": [
+        -0.62,
+        0.74,
+        -2.17
+      ],
+      "status": "estimated",
+      "source": "engineering",
+      "locator": "Headlamp positions on the supplied exterior model",
+      "note": "Headlamp unit; coordinates are estimated from the exterior model."
+    },
+    "el_hl_lo_r": {
+      "value": [
+        0.62,
+        0.74,
+        -2.17
+      ],
+      "status": "estimated",
+      "source": "engineering",
+      "locator": "Headlamp positions on the supplied exterior model",
+      "note": "Headlamp unit; coordinates are estimated from the exterior model."
+    },
+    "el_hl_hi_r": {
+      "value": [
+        0.62,
+        0.74,
+        -2.17
+      ],
+      "status": "estimated",
+      "source": "engineering",
+      "locator": "Headlamp positions on the supplied exterior model",
+      "note": "Headlamp unit; coordinates are estimated from the exterior model."
     }
   },
   "modelRotationDeg": {
@@ -476,15 +542,34 @@
       "starter_s": "Starter terminal S (BLK/WHT, F33)",
       "starter_b": "Starter terminal B",
       "starter_motor": "Starter motor after solenoid contact",
-      "acg": "Cabin No.7 ACG 15 A output (alternator feed)",
-      "main_coil_return": "PGM-FI main relay 1 coil / PCM A7 MRLY (RED/BLK)",
-      "fi17": "Under-bonnet No.17 FI MAIN 15 A output (WHT/RED)",
-      "pgm_main": "PGM-FI main relay 1 output / PCM A9 IGP (YEL/BLK)",
       "pump_f9": "Cabin No.9 FUEL PUMP 20 A output (YEL, F2) / PCM C10 IG1",
+      "fi17": "Under-bonnet No.17 FI MAIN 15 A output (WHT/RED)",
+      "main_coil_return": "PGM-FI main relay 1 coil / PCM A7 MRLY (RED/BLK)",
+      "pgm_main": "PGM-FI main relay 1 output / PCM A9 IGP (YEL/BLK)",
       "a16": "PGM-FI main relay 2 coil / PCM A16 IMOFPR (GRY/BLK)",
       "inertia_out": "Inertia switch pin 3 / relay 2 input (RED, N16)",
       "pump_pin2": "Relay 2 output / fuel pump pin 2 (PNK, D10)",
-      "g603": "Fuel pump pin 4 / ground G603"
+      "g603": "Fuel pump pin 4 / ground G603",
+      "acg": "Cabin No.7 ACG 15 A output (BLK/RED, F14) / alternator IG pin 1 (BLK/YEL)",
+      "alt_b": "Alternator B terminal (BLK)",
+      "eld_bus": "Feed through the ELD sensing loop to the No.3 fuse group",
+      "as_lt": "No.3-3 AS LT MAIN 50 A output (passenger-side Multiplex unit)",
+      "dr_lt": "No.3-5 DR LT MAIN 40 A output (driver-side Multiplex unit)",
+      "hl_lo_l": "Left low-beam filament",
+      "hl_hi_l": "Left high-beam filament",
+      "hl_lo_r": "Right low-beam filament",
+      "hl_hi_r": "Right high-beam filament",
+      "park": "Parking, tail and licence-plate lamps",
+      "pcm_5v": "PCM 5 V sensor supply (VCC)",
+      "altl_pcm": "PCM B46 ALTL input (WHT/BLU)",
+      "alt_l": "Alternator L terminal, pin 3",
+      "altc_pcm": "PCM B45 ALTC output (WHT/GRN)",
+      "alt_c": "Alternator C terminal, pin 2",
+      "altf_pcm": "PCM B47 ALTF input (WHT/RED)",
+      "alt_fr": "Alternator FR terminal, pin 4",
+      "eld_out": "ELD A3 output (BLU/BLK)",
+      "eld_pcm": "PCM A24 ELD input",
+      "g301": "Ground G301 (ELD)"
     },
     "branches": [
       {
@@ -493,12 +578,12 @@
         "from": "body_ground",
         "to": "ground",
         "kind": "wire",
-        "ohms": 0.005,
+        "ohms": 0.002,
         "evidence": {
           "value": "functional circuit extraction",
           "status": "derived",
           "source": "repair",
-          "locator": "Printed 399 / PDF 400",
+          "locator": "Printed 400 / PDF 401, K24Z3 engine bay; printed 399 / PDF 400",
           "note": "Shared body return; battery post is the voltmeter reference. Connectivity follows the cited sheet; branch resistance and any relay pickup value are estimated, not measured Honda specifications."
         }
       },
@@ -508,13 +593,13 @@
         "from": "engine_ground",
         "to": "body_ground",
         "kind": "wire",
-        "ohms": 0.005,
+        "ohms": 0.002,
         "evidence": {
           "value": "functional circuit extraction",
           "status": "derived",
           "source": "repair",
-          "locator": "Printed 399 / PDF 400",
-          "note": "Starter case return through the engine ground cable. Connectivity follows the cited sheet; branch resistance and any relay pickup value are estimated, not measured Honda specifications."
+          "locator": "Printed 400 / PDF 401, K24Z3 engine bay; printed 399 / PDF 400",
+          "note": "Starter case and G101 return through the engine ground cable. Connectivity follows the cited sheet; branch resistance and any relay pickup value are estimated, not measured Honda specifications."
         }
       },
       {
@@ -536,7 +621,7 @@
       {
         "id": "el_ig_main_50",
         "name": "No.3-1 IG MAIN fuse (50 A)",
-        "from": "main100",
+        "from": "eld_bus",
         "to": "ig50",
         "kind": "fuse",
         "ohms": 0.005,
@@ -545,13 +630,13 @@
           "status": "derived",
           "source": "repair",
           "locator": "Printed 464 / PDF 467, K24Z sheet 4 (AT path)",
-          "note": "Connectivity follows the cited sheet; branch resistance and any relay pickup value are estimated, not measured Honda specifications."
+          "note": "Downstream of the ELD sensing loop, as drawn on charging sheet 2. Connectivity follows the cited sheet; branch resistance and any relay pickup value are estimated, not measured Honda specifications."
         },
         "ratingA": 50
       },
       {
         "id": "el_ig1_switch",
-        "name": "Ignition switch IG1 contact",
+        "name": "Ignition switch IG1 contact (pin 5)",
         "from": "ig50",
         "to": "ig1",
         "kind": "switch",
@@ -561,13 +646,13 @@
           "status": "derived",
           "source": "repair",
           "locator": "Printed 479 / PDF 495, K24Z sheet 8-12",
-          "note": "Connectivity follows the cited sheet; branch resistance and any relay pickup value are estimated, not measured Honda specifications."
+          "note": "Closed in ON and START. Connectivity follows the cited sheet; branch resistance and any relay pickup value are estimated, not measured Honda specifications."
         },
         "control": "ignition"
       },
       {
         "id": "el_st_switch",
-        "name": "Ignition switch ST contact",
+        "name": "Ignition switch ST contact (pin 1)",
         "from": "ig50",
         "to": "st",
         "kind": "switch",
@@ -583,7 +668,7 @@
       },
       {
         "id": "el_starter_coil",
-        "name": "Starter relay coil",
+        "name": "Starter relay coil (pins 4-3)",
         "from": "st",
         "to": "st_coil_return",
         "kind": "load",
@@ -629,7 +714,7 @@
       },
       {
         "id": "el_starter_relay",
-        "name": "Starter relay contact",
+        "name": "Starter relay contact (pins 2-1)",
         "from": "st",
         "to": "starter_s",
         "kind": "relay",
@@ -665,7 +750,7 @@
         "from": "battery",
         "to": "starter_b",
         "kind": "wire",
-        "ohms": 0.008,
+        "ohms": 0.003,
         "evidence": {
           "value": "functional circuit extraction",
           "status": "derived",
@@ -697,44 +782,13 @@
         "from": "starter_motor",
         "to": "engine_ground",
         "kind": "load",
-        "ohms": 0.07,
+        "ohms": 0.045,
         "evidence": {
           "value": "functional circuit extraction",
           "status": "derived",
           "source": "repair",
           "locator": "Printed 464 / PDF 467, K24Z sheet 4 (AT path)",
-          "note": "Constant-resistance DC approximation; no inrush/back-EMF model. Connectivity follows the cited sheet; branch resistance and any relay pickup value are estimated, not measured Honda specifications."
-        }
-      },
-      {
-        "id": "el_acg_f7",
-        "name": "Cabin No.7 ACG fuse (15 A)",
-        "from": "ig1",
-        "to": "acg",
-        "kind": "fuse",
-        "ohms": 0.01,
-        "ratingA": 15,
-        "evidence": {
-          "value": "functional circuit extraction",
-          "status": "derived",
-          "source": "repair",
-          "locator": "Printed 463 / PDF 465, K24Z charging sheet 2; Printed 479 / PDF 495, sheet 8-12 legend",
-          "note": "IG1-fed alternator (ACG) supply. Rated 15 A on the fuse legends and charging sheet; the two DTC-table rows (PDF 224, 226) print 10 A, a conflict noted here; the same BLK/RED circuit also feeds other IG1 loads that are not modelled. Connectivity follows the cited sheet; branch resistance and any pickup value are estimated, not measured Honda specifications."
-        }
-      },
-      {
-        "id": "el_pcm_standby",
-        "name": "PCM C10 IG1 wake input",
-        "from": "pump_f9",
-        "to": "pcm_gnd",
-        "kind": "load",
-        "ohms": 1000,
-        "evidence": {
-          "value": "functional circuit extraction",
-          "status": "derived",
-          "source": "repair",
-          "locator": "Printed 479 / PDF 495, K24Z sheet 8-12",
-          "note": "High-impedance input represented as a 1 kOhm sense load. Connectivity follows the cited sheet; branch resistance and any relay pickup value are estimated, not measured Honda specifications."
+          "note": "Lumped cranking resistance (about 190 A from a 12.6 V battery with the cables and internal resistance, about 10.5 V at the battery while cranking). Constant-resistance DC approximation; no inrush/back-EMF model. Connectivity follows the cited sheet; the resistance is estimated."
         }
       },
       {
@@ -766,6 +820,53 @@
           "locator": "Printed 474 / PDF 486, K24Z sheet 8-3",
           "note": "LG1/LG2 and the sensor returns are spliced before G101; internal PCM ground paths are lumped. Connectivity follows the cited sheet; branch resistance and any relay pickup value are estimated, not measured Honda specifications."
         }
+      },
+      {
+        "id": "el_pump_f9",
+        "name": "Cabin No.9 FUEL PUMP fuse (20 A)",
+        "from": "ig1",
+        "to": "pump_f9",
+        "kind": "fuse",
+        "ohms": 0.01,
+        "evidence": {
+          "value": "functional circuit extraction",
+          "status": "derived",
+          "source": "repair",
+          "locator": "Printed 479 / PDF 495, K24Z sheet 8-12",
+          "note": "Also feeds PCM C10 IG1 through 23-pin connector 9/15, so a blown fuse removes PCM wake as well as pump power. Connectivity follows the cited sheet; branch resistance and any relay pickup value are estimated, not measured Honda specifications."
+        },
+        "ratingA": 20
+      },
+      {
+        "id": "el_pcm_standby",
+        "name": "PCM C10 IG1 wake input",
+        "from": "pump_f9",
+        "to": "pcm_gnd",
+        "kind": "load",
+        "ohms": 1000,
+        "evidence": {
+          "value": "functional circuit extraction",
+          "status": "derived",
+          "source": "repair",
+          "locator": "Printed 479 / PDF 495, K24Z sheet 8-12",
+          "note": "High-impedance input represented as a 1 kOhm sense load. Connectivity follows the cited sheet; branch resistance and any relay pickup value are estimated, not measured Honda specifications."
+        }
+      },
+      {
+        "id": "el_fi_main_f17",
+        "name": "Under-bonnet No.17 FI MAIN fuse (15 A)",
+        "from": "main100",
+        "to": "fi17",
+        "kind": "fuse",
+        "ohms": 0.01,
+        "evidence": {
+          "value": "functional circuit extraction",
+          "status": "derived",
+          "source": "repair",
+          "locator": "Printed 478 / PDF 494, K24Z sheet 8-11",
+          "note": "Connectivity follows the cited sheet; branch resistance and any relay pickup value are estimated, not measured Honda specifications."
+        },
+        "ratingA": 15
       },
       {
         "id": "el_main_coil",
@@ -800,22 +901,6 @@
         "pullInA": 0.005
       },
       {
-        "id": "el_fi_main_f17",
-        "name": "Under-bonnet No.17 FI MAIN fuse (15 A)",
-        "from": "main100",
-        "to": "fi17",
-        "kind": "fuse",
-        "ohms": 0.01,
-        "evidence": {
-          "value": "functional circuit extraction",
-          "status": "derived",
-          "source": "repair",
-          "locator": "Printed 478 / PDF 494, K24Z sheet 8-11",
-          "note": "Connectivity follows the cited sheet; branch resistance and any relay pickup value are estimated, not measured Honda specifications."
-        },
-        "ratingA": 15
-      },
-      {
         "id": "el_main_relay",
         "name": "PGM-FI main relay 1 contact",
         "from": "fi17",
@@ -846,22 +931,6 @@
           "locator": "Printed 228 / PDF 229, PCM terminal table",
           "note": "Both training ECM and TCM share this circuit supply; PCM load current is estimated. Connectivity follows the cited sheet; branch resistance and any relay pickup value are estimated, not measured Honda specifications."
         }
-      },
-      {
-        "id": "el_pump_f9",
-        "name": "Cabin No.9 FUEL PUMP fuse (20 A)",
-        "from": "ig1",
-        "to": "pump_f9",
-        "kind": "fuse",
-        "ohms": 0.01,
-        "evidence": {
-          "value": "functional circuit extraction",
-          "status": "derived",
-          "source": "repair",
-          "locator": "Printed 479 / PDF 495, K24Z sheet 8-12",
-          "note": "Connectivity follows the cited sheet; branch resistance and any relay pickup value are estimated, not measured Honda specifications."
-        },
-        "ratingA": 20
       },
       {
         "id": "el_pump_coil",
@@ -895,6 +964,21 @@
         "control": "pump"
       },
       {
+        "id": "el_inertia_switch",
+        "name": "Fuel inertia cutoff switch (pins 1-3)",
+        "from": "pump_f9",
+        "to": "inertia_out",
+        "kind": "wire",
+        "ohms": 0.02,
+        "evidence": {
+          "value": "functional circuit extraction",
+          "status": "derived",
+          "source": "repair",
+          "locator": "Printed 479 / PDF 495, K24Z sheet 8-12",
+          "note": "Normally closed, upstream of relay 2: an open switch removes pump feed but not PCM C10 IG1. Connectivity follows the cited sheet; branch resistance and any relay pickup value are estimated, not measured Honda specifications."
+        }
+      },
+      {
         "id": "el_pump_relay",
         "name": "PGM-FI main relay 2 contact (N16-D10)",
         "from": "inertia_out",
@@ -910,21 +994,6 @@
         },
         "coil": "el_pump_coil",
         "pullInA": 0.07
-      },
-      {
-        "id": "el_inertia_switch",
-        "name": "Fuel inertia cutoff switch (pins 1-3)",
-        "from": "pump_f9",
-        "to": "inertia_out",
-        "kind": "wire",
-        "ohms": 0.02,
-        "evidence": {
-          "value": "functional circuit extraction",
-          "status": "derived",
-          "source": "repair",
-          "locator": "Printed 479 / PDF 495, K24Z sheet 8-12",
-          "note": "Normally closed, upstream of relay 2: an open switch removes pump feed but not PCM C10 IG1. Connectivity follows the cited sheet; branch resistance and any relay pickup value are estimated, not measured Honda specifications."
-        }
       },
       {
         "id": "el_fuel_pump",
@@ -955,20 +1024,572 @@
           "locator": "Printed 479 / PDF 495, K24Z sheet 8-12",
           "note": "Connectivity follows the cited sheet; branch resistance and any relay pickup value are estimated, not measured Honda specifications."
         }
+      },
+      {
+        "id": "el_acg_f7",
+        "name": "Cabin No.7 ACG fuse (15 A)",
+        "from": "ig1",
+        "to": "acg",
+        "kind": "fuse",
+        "ohms": 0.01,
+        "ratingA": 15,
+        "evidence": {
+          "value": "functional circuit extraction",
+          "status": "derived",
+          "source": "repair",
+          "locator": "Printed 463 / PDF 465, K24Z charging sheet 2; Printed 479 / PDF 495, sheet 8-12 legend",
+          "note": "IG1-fed alternator (ACG) supply. Rated 15 A on the fuse legends and charging sheet; the two DTC-table rows (PDF 224, 226) print 10 A, a conflict noted here; the same BLK/RED circuit also feeds other IG1 loads that are not modelled. Connectivity follows the cited sheet; branch resistance and any pickup value are estimated, not measured Honda specifications."
+        }
+      },
+      {
+        "id": "el_alt_ig",
+        "name": "Alternator IG terminal / regulator wake input",
+        "from": "acg",
+        "to": "engine_ground",
+        "kind": "load",
+        "ohms": 100,
+        "evidence": {
+          "value": "functional circuit extraction",
+          "status": "derived",
+          "source": "repair",
+          "locator": "Printed 463 / PDF 465, K24Z charging sheet 2",
+          "note": "Regulator wake and field excitation are lumped into one estimated 100 Ohm load returning through the alternator case. Connectivity follows the cited sheet; branch resistance and any pickup value are estimated, not measured Honda specifications."
+        }
+      },
+      {
+        "id": "el_alternator",
+        "name": "Alternator output (B terminal)",
+        "from": "alt_b",
+        "to": "engine_ground",
+        "kind": "source",
+        "ohms": 0.0114,
+        "volts": 14.5,
+        "control": "alternator",
+        "coil": "el_alt_ig",
+        "pullInA": 0.05,
+        "evidence": {
+          "value": {
+            "regulatedV": [
+              13.9,
+              15.1
+            ],
+            "minimumOutputA": 87.5,
+            "atV": 13.5
+          },
+          "status": "derived",
+          "source": "repair",
+          "locator": "Printed 243-244 / PDF 244-245, K24Z charging system check",
+          "note": "Regulated output 13.9-15.1 V at 2000 rpm with headlights on; at least 87.5 A at 13.5 V. Modelled as a 14.5 V Thevenin source, (14.5 - 13.5) / 87.5 = 0.0114 Ohm, active only while the engine runs with the IG terminal supplied. No speed dependence, current limit, temperature compensation or PCM ALTC duty control. A C terminal held low by the PCM or by a short selects an estimated 12.7 V low set-point; an open C line leaves the regulator at its standard set-point. The rectifier conducts only forward; output is capped at an estimated 100 A, just above the documented 87.5 A minimum, where the source becomes constant-current."
+        },
+        "lowVolts": 12.7,
+        "lowSense": {
+          "positive": "alt_c",
+          "negative": "engine_ground",
+          "belowV": 2.0
+        },
+        "maxA": 100,
+        "rectifier": true
+      },
+      {
+        "id": "el_alt_b_cable",
+        "name": "Alternator B output cable (BLK) to the No.1 100 A junction",
+        "from": "alt_b",
+        "to": "main100",
+        "kind": "wire",
+        "ohms": 0.008,
+        "evidence": {
+          "value": "functional circuit extraction",
+          "status": "derived",
+          "source": "repair",
+          "locator": "Printed 463 / PDF 465, K24Z charging sheet 2",
+          "note": "Charging current returns to the battery through the No.1 100 A main fuse, as drawn. Connectivity follows the cited sheet; branch resistance and any pickup value are estimated, not measured Honda specifications."
+        }
+      },
+      {
+        "id": "el_eld_sense",
+        "name": "ELD current-sensing loop",
+        "from": "main100",
+        "to": "eld_bus",
+        "kind": "wire",
+        "ohms": 0.001,
+        "evidence": {
+          "value": "functional circuit extraction",
+          "status": "derived",
+          "source": "repair",
+          "locator": "Printed 463 / PDF 465, K24Z charging sheet 2",
+          "note": "The ELD surrounds the feed from the No.1 100 A junction to the No.3 fuse group. Grouping the light mains (No.3-3, No.3-5) with No.3-1 behind the sensor follows the shared fuse-group numbering and is an assumption."
+        }
+      },
+      {
+        "id": "el_as_lt_main",
+        "name": "No.3-3 AS LT MAIN fuse (50 A)",
+        "from": "eld_bus",
+        "to": "as_lt",
+        "kind": "fuse",
+        "ohms": 0.005,
+        "evidence": {
+          "value": "functional circuit extraction",
+          "status": "derived",
+          "source": "repair",
+          "locator": "Printed 494-495 / PDF 513-514, sheets 19-1 and 19-2 (models without daytime lights)",
+          "note": "Feeds the passenger-side Multiplex unit lamp drivers. Branch resistance and any pickup value are estimated, not measured Honda specifications."
+        },
+        "ratingA": 50
+      },
+      {
+        "id": "el_dr_lt_main",
+        "name": "No.3-5 DR LT MAIN fuse (40 A)",
+        "from": "eld_bus",
+        "to": "dr_lt",
+        "kind": "fuse",
+        "ohms": 0.005,
+        "evidence": {
+          "value": "functional circuit extraction",
+          "status": "derived",
+          "source": "repair",
+          "locator": "Printed 494-495 / PDF 513-514, sheets 19-1 and 19-2 (models without daytime lights)",
+          "note": "Feeds the driver-side Multiplex unit lamp drivers. Branch resistance and any pickup value are estimated, not measured Honda specifications."
+        },
+        "ratingA": 40
+      },
+      {
+        "id": "el_hl_lo_l_drv",
+        "name": "Left low-beam driver (driver Multiplex)",
+        "from": "dr_lt",
+        "to": "hl_lo_l",
+        "kind": "switch",
+        "ohms": 0.05,
+        "evidence": {
+          "value": "functional circuit extraction",
+          "status": "derived",
+          "source": "repair",
+          "locator": "Printed 494-495 / PDF 513-514, sheets 19-1 and 19-2 (models without daytime lights)",
+          "note": "Multiplex unit power driver with its individual lamp fuse lumped. The individual fuse numbers and lamp grounds are not legible in the low-resolution scan of sheet 19-2. Branch resistance and any pickup value are estimated, not measured Honda specifications."
+        },
+        "control": "low_beam"
+      },
+      {
+        "id": "el_hl_lo_l",
+        "name": "Left low-beam bulb (55 W)",
+        "from": "hl_lo_l",
+        "to": "body_ground",
+        "kind": "load",
+        "ohms": 3.3,
+        "evidence": {
+          "value": "functional circuit extraction",
+          "status": "derived",
+          "source": "repair",
+          "locator": "Printed 494-495 / PDF 513-514, sheets 19-1 and 19-2 (models without daytime lights)",
+          "note": "55 W halogen low beam; 3.3 Ohm is the hot resistance at 13.5 V. Lamp ground lumped to body."
+        }
+      },
+      {
+        "id": "el_hl_hi_l_drv",
+        "name": "Left high-beam driver (driver Multiplex)",
+        "from": "dr_lt",
+        "to": "hl_hi_l",
+        "kind": "switch",
+        "ohms": 0.05,
+        "evidence": {
+          "value": "functional circuit extraction",
+          "status": "derived",
+          "source": "repair",
+          "locator": "Printed 494-495 / PDF 513-514, sheets 19-1 and 19-2 (models without daytime lights)",
+          "note": "Multiplex unit power driver with its individual lamp fuse lumped. The individual fuse numbers and lamp grounds are not legible in the low-resolution scan of sheet 19-2. Branch resistance and any pickup value are estimated, not measured Honda specifications."
+        },
+        "control": "high_beam"
+      },
+      {
+        "id": "el_hl_hi_l",
+        "name": "Left high-beam bulb (60 W)",
+        "from": "hl_hi_l",
+        "to": "body_ground",
+        "kind": "load",
+        "ohms": 3.04,
+        "evidence": {
+          "value": "functional circuit extraction",
+          "status": "derived",
+          "source": "repair",
+          "locator": "Printed 494-495 / PDF 513-514, sheets 19-1 and 19-2 (models without daytime lights)",
+          "note": "60 W halogen high beam; 3.04 Ohm hot resistance at 13.5 V. Lamp ground lumped to body."
+        }
+      },
+      {
+        "id": "el_hl_lo_r_drv",
+        "name": "Right low-beam driver (passenger Multiplex)",
+        "from": "as_lt",
+        "to": "hl_lo_r",
+        "kind": "switch",
+        "ohms": 0.05,
+        "evidence": {
+          "value": "functional circuit extraction",
+          "status": "derived",
+          "source": "repair",
+          "locator": "Printed 494-495 / PDF 513-514, sheets 19-1 and 19-2 (models without daytime lights)",
+          "note": "Multiplex unit power driver with its individual lamp fuse lumped. The individual fuse numbers and lamp grounds are not legible in the low-resolution scan of sheet 19-2. Branch resistance and any pickup value are estimated, not measured Honda specifications."
+        },
+        "control": "low_beam"
+      },
+      {
+        "id": "el_hl_lo_r",
+        "name": "Right low-beam bulb (55 W)",
+        "from": "hl_lo_r",
+        "to": "body_ground",
+        "kind": "load",
+        "ohms": 3.3,
+        "evidence": {
+          "value": "functional circuit extraction",
+          "status": "derived",
+          "source": "repair",
+          "locator": "Printed 494-495 / PDF 513-514, sheets 19-1 and 19-2 (models without daytime lights)",
+          "note": "55 W halogen low beam; 3.3 Ohm hot resistance at 13.5 V. Lamp ground lumped to body."
+        }
+      },
+      {
+        "id": "el_hl_hi_r_drv",
+        "name": "Right high-beam driver (passenger Multiplex)",
+        "from": "as_lt",
+        "to": "hl_hi_r",
+        "kind": "switch",
+        "ohms": 0.05,
+        "evidence": {
+          "value": "functional circuit extraction",
+          "status": "derived",
+          "source": "repair",
+          "locator": "Printed 494-495 / PDF 513-514, sheets 19-1 and 19-2 (models without daytime lights)",
+          "note": "Multiplex unit power driver with its individual lamp fuse lumped. The individual fuse numbers and lamp grounds are not legible in the low-resolution scan of sheet 19-2. Branch resistance and any pickup value are estimated, not measured Honda specifications."
+        },
+        "control": "high_beam"
+      },
+      {
+        "id": "el_hl_hi_r",
+        "name": "Right high-beam bulb (60 W)",
+        "from": "hl_hi_r",
+        "to": "body_ground",
+        "kind": "load",
+        "ohms": 3.04,
+        "evidence": {
+          "value": "functional circuit extraction",
+          "status": "derived",
+          "source": "repair",
+          "locator": "Printed 494-495 / PDF 513-514, sheets 19-1 and 19-2 (models without daytime lights)",
+          "note": "60 W halogen high beam; 3.04 Ohm hot resistance at 13.5 V. Lamp ground lumped to body."
+        }
+      },
+      {
+        "id": "el_park_drv",
+        "name": "Parking and tail lamp driver (driver Multiplex)",
+        "from": "dr_lt",
+        "to": "park",
+        "kind": "switch",
+        "ohms": 0.05,
+        "evidence": {
+          "value": "functional circuit extraction",
+          "status": "derived",
+          "source": "repair",
+          "locator": "Printed 494-495 / PDF 513-514, sheets 19-1 and 19-2 (models without daytime lights)",
+          "note": "Front, rear and licence-plate lamps are lumped on one driver. Branch resistance and any pickup value are estimated, not measured Honda specifications."
+        },
+        "control": "parking"
+      },
+      {
+        "id": "el_park_lamps",
+        "name": "Parking, tail and licence lamps (6 x 5 W)",
+        "from": "park",
+        "to": "body_ground",
+        "kind": "load",
+        "ohms": 6.08,
+        "evidence": {
+          "value": "functional circuit extraction",
+          "status": "derived",
+          "source": "repair",
+          "locator": "Printed 494-495 / PDF 513-514, sheets 19-1 and 19-2 (models without daytime lights)",
+          "note": "Two front and two rear 5 W lamps plus two 5 W licence lamps, lumped; hot resistance at 13.5 V."
+        }
+      },
+      {
+        "id": "el_pcm_5v",
+        "name": "PCM 5 V sensor supply regulator",
+        "from": "pcm_5v",
+        "to": "pcm_gnd",
+        "kind": "source",
+        "ohms": 0.5,
+        "evidence": {
+          "value": {
+            "volts": 5.0
+          },
+          "status": "derived",
+          "source": "repair",
+          "locator": "Printed 228 / PDF 229, PCM terminal table; printed 230-231",
+          "note": "VCC terminals read about 5.0 V with the ignition ON. Active while the PCM main supply is present. Internal resistance is estimated."
+        },
+        "volts": 5.0,
+        "control": "always",
+        "coil": "el_pcm_load",
+        "pullInA": 0.1
+      },
+      {
+        "id": "el_altl_pullup",
+        "name": "PCM B46 ALTL input pull-up",
+        "from": "pgm_main",
+        "to": "altl_pcm",
+        "kind": "load",
+        "ohms": 2200,
+        "evidence": {
+          "value": "functional circuit extraction",
+          "status": "derived",
+          "source": "repair",
+          "locator": "Printed 463 / PDF 465, K24Z charging sheet 2; Printed 231 / PDF 232, PCM terminal table (B45-B47)",
+          "note": "The PCM pulls ALTL toward battery voltage through a diode and resistor; B46 reads about 0 V with ignition ON and Vb with the engine running. Branch resistance and any pickup value are estimated, not measured Honda specifications."
+        }
+      },
+      {
+        "id": "el_altl_wire",
+        "name": "ALTL wire (WHT/BLU) to alternator L",
+        "from": "altl_pcm",
+        "to": "alt_l",
+        "kind": "wire",
+        "ohms": 0.02,
+        "evidence": {
+          "value": "functional circuit extraction",
+          "status": "derived",
+          "source": "repair",
+          "locator": "Printed 463 / PDF 465, K24Z charging sheet 2",
+          "note": "Signal wire. Branch resistance and any pickup value are estimated, not measured Honda specifications."
+        }
+      },
+      {
+        "id": "el_alt_l_output",
+        "name": "Regulator L output (low while not generating)",
+        "from": "alt_l",
+        "to": "engine_ground",
+        "kind": "relay",
+        "ohms": 50,
+        "evidence": {
+          "value": "functional circuit extraction",
+          "status": "derived",
+          "source": "repair",
+          "locator": "Printed 463 / PDF 465, K24Z charging sheet 2; Printed 231 / PDF 232, PCM terminal table (B45-B47)",
+          "note": "Conducts to the alternator case whenever the output stage is inactive, so the PCM requests the charge lamp. The 50 Ohm on-resistance is estimated."
+        },
+        "coil": "el_alternator",
+        "pullInA": 0.05,
+        "normallyClosed": true
+      },
+      {
+        "id": "el_altc_drive",
+        "name": "PCM B45 ALTC drive (averaged)",
+        "from": "altc_pcm",
+        "to": "pcm_gnd",
+        "kind": "source",
+        "ohms": 1000,
+        "evidence": {
+          "value": {
+            "volts": 7.5
+          },
+          "status": "derived",
+          "source": "repair",
+          "locator": "Printed 231 / PDF 232, PCM terminal table (B45-B47)",
+          "note": "B45 reads about 7.5 V with the engine warm and running; represented as its average, held whenever the PCM is powered. The PCM load-dependent set-point strategy is not documented and is not modelled."
+        },
+        "volts": 7.5,
+        "control": "always",
+        "coil": "el_pcm_load",
+        "pullInA": 0.1
+      },
+      {
+        "id": "el_altc_wire",
+        "name": "ALTC wire (WHT/GRN) to alternator C",
+        "from": "altc_pcm",
+        "to": "alt_c",
+        "kind": "wire",
+        "ohms": 0.02,
+        "evidence": {
+          "value": "functional circuit extraction",
+          "status": "derived",
+          "source": "repair",
+          "locator": "Printed 463 / PDF 465, K24Z charging sheet 2",
+          "note": "Signal wire. Branch resistance and any pickup value are estimated, not measured Honda specifications."
+        }
+      },
+      {
+        "id": "el_alt_c_pullup",
+        "name": "Regulator C input pull-up",
+        "from": "acg",
+        "to": "alt_c",
+        "kind": "load",
+        "ohms": 47000,
+        "evidence": {
+          "value": "functional circuit extraction",
+          "status": "estimated",
+          "source": "repair",
+          "locator": "Printed 463 / PDF 465, K24Z charging sheet 2",
+          "note": "Estimated internal pull-up: an open C line reads high and keeps the standard set-point; a short to ground selects the low set-point."
+        }
+      },
+      {
+        "id": "el_altf_pullup",
+        "name": "PCM B47 ALTF input pull-up",
+        "from": "pcm_5v",
+        "to": "altf_pcm",
+        "kind": "load",
+        "ohms": 10000,
+        "evidence": {
+          "value": "functional circuit extraction",
+          "status": "derived",
+          "source": "repair",
+          "locator": "Printed 463 / PDF 465, K24Z charging sheet 2",
+          "note": "The PCM pulls ALTF to its 5 V supply; with the engine stopped the input reads the pull-up. Branch resistance and any pickup value are estimated, not measured Honda specifications."
+        }
+      },
+      {
+        "id": "el_altf_wire",
+        "name": "ALTF wire (WHT/RED) to alternator FR",
+        "from": "altf_pcm",
+        "to": "alt_fr",
+        "kind": "wire",
+        "ohms": 0.02,
+        "evidence": {
+          "value": "functional circuit extraction",
+          "status": "derived",
+          "source": "repair",
+          "locator": "Printed 463 / PDF 465, K24Z charging sheet 2",
+          "note": "Signal wire. Branch resistance and any pickup value are estimated, not measured Honda specifications."
+        }
+      },
+      {
+        "id": "el_alt_fr",
+        "name": "Regulator FR output (field duty)",
+        "from": "alt_fr",
+        "to": "engine_ground",
+        "kind": "source",
+        "ohms": 100,
+        "evidence": {
+          "value": {
+            "rangeV": [
+              0.5,
+              3.0
+            ]
+          },
+          "status": "derived",
+          "source": "repair",
+          "locator": "Printed 231 / PDF 232, PCM terminal table (B45-B47)",
+          "note": "B47 reads 0.5-3.0 V with the engine running, depending on electrical load. Represented as a linear average: 3.0 V at no output current falling to 0.5 V at the documented 87.5 A."
+        },
+        "volts": 3.0,
+        "control": "alternator",
+        "coil": "el_alt_ig",
+        "pullInA": 0.05,
+        "track": {
+          "branch": "el_alternator",
+          "fullScaleA": 87.5,
+          "atZeroV": 3.0,
+          "atFullV": 0.5
+        }
+      },
+      {
+        "id": "el_eld_supply",
+        "name": "ELD supply (A1 BLK/RED to A2)",
+        "from": "acg",
+        "to": "g301",
+        "kind": "load",
+        "ohms": 500,
+        "evidence": {
+          "value": "functional circuit extraction",
+          "status": "derived",
+          "source": "repair",
+          "locator": "Printed 463 / PDF 465, K24Z charging sheet 2; Printed 225 / PDF 226, K24Z DTC table",
+          "note": "Fed from the ACG 7 circuit; the DTC table lists ACG fuse No.7 among P1298 causes. Electronics current is estimated. The A1 wire colour reads BLK/RED (the ACG circuit) but is ambiguous at the scan resolution (possibly BLU/RED); the ACG connection rests on the DTC cause list."
+        }
+      },
+      {
+        "id": "el_g301",
+        "name": "Ground G301 (ELD A2, BLK)",
+        "from": "g301",
+        "to": "body_ground",
+        "kind": "wire",
+        "ohms": 0.01,
+        "evidence": {
+          "value": "functional circuit extraction",
+          "status": "derived",
+          "source": "repair",
+          "locator": "Printed 463 / PDF 465, K24Z charging sheet 2",
+          "note": "Ground location not extracted. Branch resistance and any pickup value are estimated, not measured Honda specifications."
+        }
+      },
+      {
+        "id": "el_eld_output",
+        "name": "ELD output stage (A3)",
+        "from": "eld_out",
+        "to": "g301",
+        "kind": "source",
+        "ohms": 200,
+        "evidence": {
+          "value": {
+            "rangeV": [
+              0.1,
+              4.8
+            ]
+          },
+          "status": "estimated",
+          "source": "repair",
+          "locator": "Printed 228 / PDF 229, PCM terminal table; Printed 225 / PDF 226, K24Z DTC table",
+          "note": "A24 reads 0.1-4.8 V with ignition ON depending on electrical load. Represented as 4.8 V at no load falling linearly to 0.1 V at an estimated 100 A through the sensing loop; the direction of the characteristic is an assumption."
+        },
+        "volts": 4.8,
+        "control": "always",
+        "coil": "el_eld_supply",
+        "pullInA": 0.01,
+        "track": {
+          "branch": "el_eld_sense",
+          "fullScaleA": 100,
+          "atZeroV": 4.8,
+          "atFullV": 0.1
+        }
+      },
+      {
+        "id": "el_eld_wire",
+        "name": "ELD signal wire (BLU/BLK) to PCM A24",
+        "from": "eld_out",
+        "to": "eld_pcm",
+        "kind": "wire",
+        "ohms": 0.02,
+        "evidence": {
+          "value": "functional circuit extraction",
+          "status": "derived",
+          "source": "repair",
+          "locator": "Printed 463 / PDF 465, K24Z charging sheet 2",
+          "note": "Signal wire. Branch resistance and any pickup value are estimated, not measured Honda specifications."
+        }
+      },
+      {
+        "id": "el_eld_pullup",
+        "name": "PCM A24 ELD input pull-up",
+        "from": "pcm_5v",
+        "to": "eld_pcm",
+        "kind": "load",
+        "ohms": 47000,
+        "evidence": {
+          "value": "functional circuit extraction",
+          "status": "derived",
+          "source": "repair",
+          "locator": "Printed 463 / PDF 465, K24Z charging sheet 2",
+          "note": "Drawn as a 5 V pull-up inside the PCM: an open ELD output reads high (P1298). Branch resistance and any pickup value are estimated, not measured Honda specifications."
+        }
       }
     ],
     "consumers": {
       "ECM": {
         "positive": "pgm_main",
         "negative": "pcm_gnd",
-        "minimumV": 9,
+        "minimumV": 7,
         "load": "el_pcm_load",
         "minimumA": 0.1
       },
       "TCM": {
         "positive": "pgm_main",
         "negative": "pcm_gnd",
-        "minimumV": 9,
+        "minimumV": 7,
         "load": "el_pcm_load",
         "minimumA": 0.1
       },
@@ -982,9 +1603,51 @@
       "fuel_pump": {
         "positive": "pump_pin2",
         "negative": "g603",
-        "minimumV": 9,
+        "minimumV": 8,
         "load": "el_fuel_pump",
         "minimumA": 2
+      },
+      "alternator": {
+        "positive": "alt_b",
+        "negative": "engine_ground",
+        "minimumV": 1,
+        "load": "el_alternator",
+        "minimumA": 0.05
+      },
+      "low_beam_left": {
+        "positive": "hl_lo_l",
+        "negative": "body_ground",
+        "minimumV": 1,
+        "load": "el_hl_lo_l",
+        "minimumA": 0.1
+      },
+      "low_beam_right": {
+        "positive": "hl_lo_r",
+        "negative": "body_ground",
+        "minimumV": 1,
+        "load": "el_hl_lo_r",
+        "minimumA": 0.1
+      },
+      "high_beam_left": {
+        "positive": "hl_hi_l",
+        "negative": "body_ground",
+        "minimumV": 1,
+        "load": "el_hl_hi_l",
+        "minimumA": 0.1
+      },
+      "high_beam_right": {
+        "positive": "hl_hi_r",
+        "negative": "body_ground",
+        "minimumV": 1,
+        "load": "el_hl_hi_r",
+        "minimumA": 0.1
+      },
+      "parking": {
+        "positive": "park",
+        "negative": "body_ground",
+        "minimumV": 1,
+        "load": "el_park_lamps",
+        "minimumA": 0.1
       }
     },
     "primeMs": 2000,
@@ -992,8 +1655,42 @@
       "value": "functional circuit extraction",
       "status": "derived",
       "source": "repair",
-      "locator": "Printed 228 / PDF 229, A16 test; K24Z sheets 4, 8-3, 8-11, 8-12",
-      "note": "Two-second prime and wiring connectivity are documented. Consumer voltage thresholds, resistances, relay pickup currents and selective instantaneous fuse clearing (twice rating) are estimates. Charging, sensor reference rails and other loads are not included."
+      "locator": "Printed 228 / PDF 229, A7/A9/A16 terminal table; K24Z sheets 4, 8-3, 8-11, 8-12; ground locations printed 400 / PDF 401; charging sheet printed 463 / PDF 465 and check printed 243-244 / PDF 244-245; PCM B45-B47 printed 231 / PDF 232; DTCs printed 225 / PDF 226; lighting sheets PDF 513-514",
+      "note": "Wiring connectivity, the two-second prime, PCM terminal voltages (A7, A9, A16, A24, B45-B47, VCC), the alternator regulated voltage and output, lamp wattages and the ELD/charging DTCs are documented. Battery capacity and internal resistance, consumer thresholds, branch resistances, relay pickup currents, the ELD characteristic and the instantaneous fuse clearing (twice rating) are estimates. Sensor circuits other than the 5 V supply are not included."
+    },
+    "battery": {
+      "ohms": 0.01,
+      "capacityAh": 60,
+      "initialSoc": 0.85,
+      "evidence": {
+        "value": {
+          "capacityAh": 60,
+          "ohms": 0.01,
+          "initialSoc": 0.85
+        },
+        "status": "estimated",
+        "source": "engineering",
+        "locator": "No battery rating is printed in the owner or repair manual",
+        "note": "Estimated 60 Ah battery. 0.010 Ohm internal resistance corresponds to a typical 520 A cold-cranking rating ((12.6 - 7.2) / 520). Starting state of charge 85 %. Open-circuit voltage 11.8-12.7 V with charge, and a polarization voltage that limits charge acceptance as the battery fills, are generic lead-acid estimates."
+      }
+    },
+    "signals": {
+      "eld": {
+        "positive": "eld_pcm",
+        "negative": "pcm_gnd"
+      },
+      "alt_l": {
+        "positive": "altl_pcm",
+        "negative": "pcm_gnd"
+      },
+      "alt_f": {
+        "positive": "altf_pcm",
+        "negative": "pcm_gnd"
+      },
+      "alt_c": {
+        "positive": "altc_pcm",
+        "negative": "pcm_gnd"
+      }
     }
   }
 }

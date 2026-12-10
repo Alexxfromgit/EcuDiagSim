@@ -193,18 +193,40 @@ class AddonPackaging(unittest.TestCase):
             with self.assertRaises(ValueError):
                 pack._profile_module.validate_profile(invalid, "automatic-car")
 
+    @staticmethod
+    def _apply_case(profile, case):
+        invalid = copy.deepcopy(profile)
+        parent = invalid
+        for key in case["path"][:-1]:
+            if isinstance(key, dict):  # {"id": ...} selects an array element by its id
+                key = next(i for i, item in enumerate(parent) if item.get("id") == key["id"])
+            parent = parent[key]
+        parent[case["path"][-1]] = case["value"]
+        return invalid
+
+    def test_electrical_cases_and_schema_agree(self):
+        try:
+            import jsonschema
+        except ImportError:
+            self.skipTest("jsonschema is not installed")
+        schema = json.loads((ROOT / "docs/vehicle-profile.schema.json").read_text(encoding="utf-8"))
+        validator = jsonschema.Draft202012Validator(schema)
+        profile = json.loads((ROOT / "addons/honda-accord-cu2/profile.json").read_text(encoding="utf-8"))
+        for case in json.loads((ROOT / "tests/electrical-conformance.json").read_text(encoding="utf-8")):
+            with self.subTest(case["name"]):
+                # schemaRejects: false documents a check only the C++ and Python validators make.
+                self.assertEqual(not validator.is_valid(self._apply_case(profile, case)), case.get("schemaRejects", True))
+
     def test_electrical_validation_matches_application(self):
         profile = json.loads((ROOT / "addons/honda-accord-cu2/profile.json").read_text(encoding="utf-8"))
         cases = json.loads((ROOT / "tests/electrical-conformance.json").read_text(encoding="utf-8"))
         for case in cases:
             with self.subTest(case["name"]):
-                invalid = copy.deepcopy(profile)
-                parent = invalid
-                for key in case["path"][:-1]:
-                    parent = parent[key]
-                parent[case["path"][-1]] = case["value"]
                 with self.assertRaises(ValueError):
-                    pack._profile_module.validate_profile(invalid, "automatic-car")
+                    pack._profile_module.validate_profile(self._apply_case(profile, case), "automatic-car")
+        integral = copy.deepcopy(profile)
+        integral["profileVersion"] = 2.0  # Qt reads JSON numbers as doubles and accepts this too
+        pack._profile_module.validate_profile(integral, "automatic-car")
         legacy = copy.deepcopy(profile)
         del legacy["electrical"]
         legacy["profileVersion"] = 1

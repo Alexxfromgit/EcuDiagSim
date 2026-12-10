@@ -10,8 +10,20 @@
 
 namespace ecusim {
 
-/// Bounded DC resistor network. Relay coils and contacts are separate branches. Floating
-/// nodes have no voltage reading. Resistances, pickup currents and fuse clearing are estimates.
+/// Bounded DC resistor network solved by nodal analysis.
+///
+/// Branch kinds: wire, switch (driven by a named control), fuse (latches open on overload),
+/// relay (contact closes while its coil load carries the pickup current, or while a coil
+/// source is active; optionally normally closed), load, and source. A source is a controlled
+/// EMF behind its resistance, open while inactive. A "rectifier" source conducts only forward;
+/// any source may be limited to maxA, where it becomes a constant-current source. Its EMF
+/// may drop to a low value while a sensed voltage is low (a regulator control input) or track a
+/// branch current linearly (a sensor output). Those dynamic values use the previous solution.
+///
+/// The battery is either an ideal reference at the supplied voltage or, with a "battery"
+/// section, an EMF behind its internal resistance, so load and charging currents move its
+/// terminal voltage. Floating nodes have no voltage reading. Resistances, pickup currents and
+/// fuse clearing are estimates.
 class ElectricalCircuit
 {
 public:
@@ -19,7 +31,9 @@ public:
         QString *error);
     explicit ElectricalCircuit(const QJsonObject &definition = {});
     bool fitted() const { return !m_branches.isEmpty(); }
-    void step(qint64 nowMs, double batteryV, const QHash<QString, bool> &controls);
+    /// batteryV is the ideal battery voltage, or the battery EMF when the circuit models its
+    /// internal resistance. A depleted internal battery accepts charge only.
+    void step(qint64 nowMs, double batteryV, const QHash<QString, bool> &controls, bool batteryDepleted = false);
     bool setFault(const QString &id, const Fault &fault);
     void repair(const QString &id);
     void repairAll();
@@ -30,20 +44,42 @@ public:
     QVariantMap snapshot() const;
     /// One branch as it appears in snapshot(); empty for an unknown ID.
     QVariantMap branchSnapshot(const QString &id) const;
+    /// The battery entry of snapshot(); empty without an internal battery.
+    QVariantMap batterySnapshot() const;
     std::optional<double> voltage(const QString &positive, const QString &negative = QStringLiteral("ground")) const;
     bool supplied(const QString &consumer) const;
+    bool controlActive(const QString &control) const { return m_controls.value(control); }
+    bool hasConsumer(const QString &consumer) const { return m_definition.value("consumers").toObject().contains(consumer); }
+    /// A component failure can open a load independently of faults injected into its branch.
+    void setLoadOpen(const QString &consumer, bool open);
+    bool loadOpen(const QString &consumer) const;
+    /// A named signal input (for example a PCM terminal) measured between its two nodes.
+    std::optional<double> signal(const QString &name) const;
+    bool internalBattery() const { return m_batteryOhms > 0; }
+    /// Battery terminal voltage and current leaving the positive post (negative while charging).
+    std::optional<double> batteryTerminalV() const { return voltage(QStringLiteral("battery")); }
+    std::optional<double> batteryCurrentA() const;
+    double batteryCapacityAh() const { return m_capacityAh; }
+    double batteryInitialSoc() const { return m_initialSoc; }
+    double branchCurrent(const QString &id) const;
     int primeMs() const { return m_primeMs; }
     const QJsonObject &definition() const { return m_definition; }
 
 private:
     struct Branch {
         QString id, name, kind, control;
-        int from = 0, to = 0, coil = -1;
-        double ohms = 1, ratingA = 0, pullInA = .07, currentA = 0;
-        bool closed = true, blown = false;
+        int from = 0, to = 0, coil = -1, track = -1, senseP = -1, senseN = -1;
+        double ohms = 1, ratingA = 0, pullInA = .07, currentA = 0, volts = 0, emf = 0;
+        double lowVolts = 0, belowV = 0, fullScaleA = 1, atZeroV = 0, atFullV = 0, maxA = 0;
+        /// For a source: closed = conducting; active = energised and commanded (a relay whose
+        /// coil is a source follows this); limited = held at maxA.
+        bool closed = true, blown = false, normallyClosed = false, active = false, limited = false, rectifier = false;
+        bool loadOpen = false;
         Fault fault;
     };
+    int consumerBranch(const QString &consumer) const;
     double resistance(const Branch &branch) const;
+    void updateEmfs();
     QVariantMap branchState(int index) const;
     void solve(double batteryV);
     QJsonObject m_definition;
@@ -54,6 +90,8 @@ private:
     QHash<QString, bool> m_controls;
     qint64 m_lastMs = -100;
     int m_primeMs = 2000;
+    double m_batteryOhms = 0, m_capacityAh = 0, m_initialSoc = 1, m_batteryEmf = 0;
+    bool m_batteryDepleted = false, m_batteryConducting = false;
     bool m_dirty = true;
     mutable QVariantMap m_snapshot;
     mutable bool m_snapshotValid = false;

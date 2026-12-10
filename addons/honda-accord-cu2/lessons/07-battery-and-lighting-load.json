@@ -1,0 +1,210 @@
+{
+  "name": "Accord CU2: battery and lighting load",
+  "description": "Watch the battery terminal voltage respond to load: headlamps (55 W low, 60 W high, 30 W small lamps) with the engine stopped, the cranking sag, the charging recovery and the alternator taking the lighting load. Then measure a voltage drop on a high-resistance B cable under load. Battery capacity and resistance are estimates; lamp wattages are taken from sheet 19-2.",
+  "simulations": [
+    "automatic-car"
+  ],
+  "level": "Intermediate",
+  "topics": [
+    "Honda CU2",
+    "Electrical",
+    "Battery",
+    "Charging"
+  ],
+  "steps": [
+    {
+      "action": "ignition",
+      "value": "off"
+    },
+    {
+      "action": "wait",
+      "ms": 50
+    },
+    {
+      "action": "ignition",
+      "value": "on"
+    },
+    {
+      "action": "wait",
+      "ms": 500
+    },
+    {
+      "action": "expect",
+      "voltage": "battery",
+      "reference": "ground",
+      "op": ">",
+      "value": 12.2,
+      "note": "Resting battery at about 85 % charge."
+    },
+    {
+      "action": "expect",
+      "voltage": "battery",
+      "reference": "ground",
+      "op": "<",
+      "value": 12.7
+    },
+    {
+      "action": "headlamps",
+      "value": "low"
+    },
+    {
+      "action": "input",
+      "name": "highBeam",
+      "value": true
+    },
+    {
+      "action": "wait",
+      "ms": 2000
+    },
+    {
+      "action": "expect",
+      "voltage": "battery",
+      "reference": "ground",
+      "op": "<",
+      "value": 12.35,
+      "note": "About 17 A of lamps through the internal resistance lowers the terminal voltage."
+    },
+    {
+      "action": "expect",
+      "voltage": "eld_pcm",
+      "reference": "pcm_gnd",
+      "op": "<",
+      "value": 4.2,
+      "note": "The ELD output falls as the electrical load rises."
+    },
+    {
+      "action": "headlamps",
+      "value": "off"
+    },
+    {
+      "action": "input",
+      "name": "highBeam",
+      "value": false
+    },
+    {
+      "action": "wait",
+      "ms": 500
+    },
+    {
+      "action": "startEngine"
+    },
+    {
+      "action": "wait",
+      "ms": 300
+    },
+    {
+      "action": "expect",
+      "voltage": "battery",
+      "reference": "ground",
+      "op": "<",
+      "value": 11.5,
+      "note": "The starter draws about 190 A: the battery sags while cranking."
+    },
+    {
+      "action": "expect",
+      "voltage": "battery",
+      "reference": "ground",
+      "op": ">",
+      "value": 9.5
+    },
+    {
+      "action": "wait",
+      "ms": 6000
+    },
+    {
+      "action": "expect",
+      "signal": "EngineRunning",
+      "value": 1
+    },
+    {
+      "action": "expect",
+      "voltage": "battery",
+      "reference": "ground",
+      "op": ">",
+      "value": 13.9,
+      "note": "The alternator recharges the battery; its charge acceptance falls as it fills."
+    },
+    {
+      "action": "headlamps",
+      "value": "low"
+    },
+    {
+      "action": "input",
+      "name": "highBeam",
+      "value": true
+    },
+    {
+      "action": "wait",
+      "ms": 3000
+    },
+    {
+      "action": "expect",
+      "voltage": "battery",
+      "reference": "ground",
+      "op": ">",
+      "value": 13.5,
+      "note": "With the engine running the alternator carries the lighting load."
+    },
+    {
+      "action": "expect",
+      "voltage": "altf_pcm",
+      "reference": "pcm_gnd",
+      "op": "<",
+      "value": 2.5,
+      "note": "Higher field duty: B47 falls as the alternator output rises."
+    },
+    {
+      "action": "inject",
+      "target": "el_alt_b_cable",
+      "fault": "resistance",
+      "p1": 0.05
+    },
+    {
+      "action": "wait",
+      "ms": 4000
+    },
+    {
+      "action": "expect",
+      "voltage": "alt_b",
+      "reference": "battery",
+      "op": ">",
+      "value": 0.5,
+      "note": "Voltage-drop test under load: more than 0.5 V lost between B and the battery."
+    },
+    {
+      "action": "expect",
+      "voltage": "battery",
+      "reference": "ground",
+      "op": "<",
+      "value": 13.5
+    },
+    {
+      "action": "clearFault",
+      "target": "el_alt_b_cable"
+    },
+    {
+      "action": "wait",
+      "ms": 4000
+    },
+    {
+      "action": "expect",
+      "voltage": "battery",
+      "reference": "ground",
+      "op": ">",
+      "value": 13.5
+    },
+    {
+      "action": "headlamps",
+      "value": "off"
+    },
+    {
+      "action": "input",
+      "name": "highBeam",
+      "value": false
+    },
+    {
+      "action": "ignition",
+      "value": "off"
+    }
+  ]
+}

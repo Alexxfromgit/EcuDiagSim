@@ -1,6 +1,6 @@
 {
   "name": "Accord CU2: pump short and fuse replacement",
-  "description": "After the pump prime ends, diagnose a short on the inertia-switch output, upstream of relay 2. Fuse 9 also feeds PCM C10, so the pump and PCM both lose power. Repair the wiring before replacing the fuse.",
+  "description": "After the pump prime ends, diagnose a short on the inertia-switch output, upstream of relay 2. Fuse 9 also feeds PCM C10, so the pump and PCM both lose power. Repair the wiring before replacing the fuse. The solver uses an estimated instantaneous fuse-clearing threshold.",
   "simulations": [
     "automatic-car"
   ],

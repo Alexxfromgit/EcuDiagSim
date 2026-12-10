@@ -211,6 +211,10 @@ test("sedan actuators reflect the outputs, without coupling high beam to a faile
     assert.equal(on("low:l"), false); assert.equal(on("low:r"), true);
     for (const key of ["high:l", "high:r", "park:l", "tail:r", "stop:center", "reverse:l", "reverse:r", "mirror:l", "turn:l"]) assert.equal(on(key), true, key);
     for (const key of ["turn:r", "mirror:r"]) assert.equal(on(key), false, key);
+    Object.assign(state.vehicle, { lowBeamLeft: true, lowBeamRight: false, highBeamLeft: true, highBeamRight: false });
+    car.applyState(state);
+    assert.equal(on("low:l"), true); assert.equal(on("low:r"), false);
+    assert.equal(on("high:l"), true); assert.equal(on("high:r"), false);
     assert.deepEqual([...car.doorPivots.values()].map(p => p.rotation.y), [-1.1, 0, -1.1, 0]);
     assert.ok(Math.abs(car.wheels[0].rotation.y - 12 * Math.PI / 180) < 1e-8);
     assert.equal(car.wheels[2].rotation.y, 0);

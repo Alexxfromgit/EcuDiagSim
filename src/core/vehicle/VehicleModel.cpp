@@ -333,15 +333,17 @@ void VehicleModel::step(double dt, const DriverInputs &driver)
     }
 
     // --- electrical ------------------------------------------------------
-    const bool charging = m_running && !alternatorFailed;
+    // A missing field supply or output path discharges like a failed alternator while running.
+    const bool alternatorLost = alternatorFailed || (m_running && !alternatorOutputAvailable);
+    const bool charging = m_running && !alternatorLost;
     if (charging)
         m_restVoltage = std::min(12.6, m_restVoltage + 0.05 * dt);
     else if (ignitionOn)
-        m_restVoltage = std::max(9.0, m_restVoltage - (alternatorFailed ? 0.06 : 0.0005) * dt);
+        m_restVoltage = std::max(9.0, m_restVoltage - (alternatorLost ? 0.06 : 0.0005) * dt);
     double target = charging ? 14.2 : m_restVoltage;
     if (m_starter)
         target -= 1.8;
-    m_voltage = approach(m_voltage, target, dt, 0.15);
+    m_voltage = circuitBatteryVoltage ? *circuitBatteryVoltage : approach(m_voltage, target, dt, 0.15);
 }
 
 } // namespace ecusim

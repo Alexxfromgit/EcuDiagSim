@@ -27,9 +27,13 @@ the extracted facts. Do not redistribute the manuals as part of an installer.
 | Owner manual | 418-422 | 424-428 | Dimensions, mass, engine, capacities, suspension/steering |
 | Repair manual | 4 | 5 | Engine and gearbox identification, general output table |
 | Repair manual | 221-228 onward | 222-229 onward | Fuel sender tests, PCM service, learning, DTCs, terminal checks |
-| Repair manual | 397-400 | 398-401 | Module locations, grounds, harnesses |
+| Repair manual | 225 | 226 | K24Z DTC table: P0562, P1297/P1298 (ELD; ACG fuse 7 among causes), P1549 |
+| Repair manual | 229-231 | 230-232 | PCM terminal table continued: B45 ALTC 7.5 V, B46 ALTL 0 V / Vb, B47 ALTF 0.5-3.0 V |
+| Repair manual | 494-495 | 513-514 | Sheets 19-1/19-2: headlamps without daytime lights; PDF 514 is a low-resolution scan |
+| Repair manual | 243-244 | 244-245 | K24Z charging check: 13.9-15.1 V regulated, at least 87.5 A at 13.5 V |
+| Repair manual | 397-400 | 398-401 | Module locations, grounds, harnesses; K24Z3 G101 on the engine harness (printed 400) |
 | Repair manual | 462 | 463 | Electrical diagram symbols |
-| Repair manual | 463-465 | 464-469 | R20A/K24Z charging, starting, cooling; select K24Z sheets |
+| Repair manual | 463-465 | 464-469 | R20A/K24Z charging, starting, cooling; select K24Z sheets (K24Z charging sheet 2 is PDF 465) |
 | Repair manual | 473-480 | 484-498 | K24Z engine/AT wiring, sheets 8-1 to 8-15 |
 | Repair manual | 485-490 | 503-509 | VSA, EPS, SRS, instruments |
 
@@ -61,10 +65,10 @@ C++ and Python reject the same malformed definitions using shared conformance mu
 
 | Extracted circuit | Visually checked source |
 | --- | --- |
-| Main 100 A / IG MAIN 50 A, ST, starter relay, P/N return to the shared G101 eyelet, direct starter B feed | Repair PDF 467, printed 464, K24Z starting sheet 4 |
-| FI MAIN 17 (15 A) feeds the coil and contact of PGM-FI relay 1 | Repair PDF 494, sheet 8-11 |
-| Cabin fuse 9 (20 A) feeds PCM C10 IG1 and the pump through the inertia cutoff, then relay 2, pump pins 2/4 and G603 | Repair PDF 495, printed 479, sheet 8-12 |
-| PCM C44/C48 ground leads join the P/N return at engine-harness ground G101 | Repair PDF 486, sheet 8-3 |
+| Main 100 A / IG MAIN 50 A, ST, starter relay, P/N return to G101, direct starter B feed | Repair PDF 467, printed 464, K24Z starting sheet 4 (G101 also legible on R20A sheet 3, PDF 466) |
+| FI MAIN 17 (15 A) feeds both PGM-FI relay 1 coil and contact; PCM A7 sinks the coil | Repair PDF 494, sheet 8-11; PDF 229: A7 is Vb with ignition OFF, about 0 V ON |
+| Pump fuse 9 (20 A, YEL F2) feeds PCM C10 IG1 and the inertia switch; inertia (RED, N16) feeds relay 2; relay 2 (PNK, D10) feeds pump pin 2; pin 4 to G603 | Repair PDF 495, printed 479, sheet 8-12 |
+| PCM C44/C48 LG1/LG2 returns spliced to G101 | Repair PDF 486, sheet 8-3 |
 | PCM A16 low-side drive: key-on first 2 seconds, then high; low while running | Repair PDF 229, printed 228, terminal table |
 
 PCM C10 wakes the PCM through its local ground leads and the G101 eyelet. A7 then pulls
@@ -88,14 +92,93 @@ Known limits: all resistances, load thresholds, relay pickup and instantaneous s
 clearing are estimates. When relay feedback prevents a steady solution, the solver holds
 unstable contacts open as needed for the current solve. The graph uses the plant battery voltage without feeding load current
 back into battery/charging physics. Main-relay wake logic is functional, not firmware. Motor
-inrush/back EMF, fuel-pressure decay, inertia-switch crash mechanics, sensor reference rails,
-charging circuits and physical module diagnostic identity remain future work.
+inrush/back EMF, fuel-pressure decay, inertia-switch crash mechanics, sensor reference rails
+and physical module diagnostic identity remain future work. Charging: see the 0.3.0 chapter.
+
+### Review corrections (0.3.0)
+
+A visual re-check of the cited sheets at native scan resolution found four topology errors in
+0.2.0. All are corrected in the profile, lessons and tests:
+
+| 0.2.0 assumption | Source shows | Diagnostic consequence |
+| --- | --- | --- |
+| P/N switch returned to a separate G501 | P/N pin 10 BLK goes to G101, the PCM ground (G501 is under the dash) | One open G101 eyelet now causes no-crank and PCM loss together; the P/N lead and the PCM leads remain separable faults |
+| PCM C10 IG1 and main relay 1 coil fed from cabin ACG 7 | C10 IG1 is on the fuel-pump fuse 9 output; the relay 1 coil is on FI MAIN 17 | A blown fuse 9 takes the PCM offline as well as the pump; A7 reads Vb with ignition OFF, as the terminal table states |
+| Inertia switch between relay 2 and the pump | Inertia switch between fuse 9 and relay 2 (RED, N16); relay 2 output is the PNK pump feed | A tripped switch leaves PCM IG1 powered and the RED wire dead even during prime |
+| PCM A7 driver followed the key directly | PCM wake follows C10 IG1 and needs the PCM ground | Losing fuse 9, the IG1 input or the PCM ground drops main relay 1 |
+
+ACG 7 is the alternator IG supply (charging sheet 2) and is now used for that purpose. Lesson 03
+was rewritten around the shared ground; lesson 04 now expects the PCM to go offline with fuse 9.
+
+## Charging chapter (0.3.0)
+
+The solver gained a `source` branch: a controlled EMF behind its resistance, gated by a control
+and optionally by a coil current, open while inactive. C++ and Python validate it identically;
+the JSON Schema checks structure and ranges only (see the validation note in the 0.4.0 chapter).
+
+| Extracted circuit | Visually checked source |
+| --- | --- |
+| IG1 to cabin No.7 ACG 15 A (BLK/RED, F14) to alternator IG pin 1 (BLK/YEL) | Repair PDF 465, printed 463, K24Z charging sheet 2; PDF 495 fuse legend |
+| Alternator B (BLK) joins the battery feed after No.1 100 A | Repair PDF 465, sheet 2 |
+| 13.9-15.1 V regulated output at 2000 rpm with headlights; at least 87.5 A at 13.5 V | Repair PDF 244-245, printed 243-244 |
+
+The alternator is derived as 14.5 V behind (14.5 - 13.5) / 87.5 = 0.0114 Ohm, active while the
+engine runs, the generic alternator fault is clear and the IG terminal draws current. The plant
+charges only while that source delivers current to the battery; otherwise it discharges at the
+existing failed-alternator rate while the engine keeps running. Lesson 05 separates a missing IG
+supply (no output at B) from a broken B cable (output at B, none at the battery).
+
+Known limits of 0.3.0 (battery, ELD and ALT signal lines) are addressed in 0.4.0 below.
+
+## Battery, charging signals and lighting chapter (0.4.0)
+
+Solver additions are validated by C++ and Python against shared mutation cases. The JSON Schema
+also runs against those cases. Checks that depend on relationships between fields, such as
+cross-references and unique branch IDs, are marked `schemaRejects: false` in the fixtures.
+
+- `battery`: the battery node becomes an EMF behind its internal resistance. The simulation owns
+  a lead-acid state (state of charge and a polarization voltage whose resistance rises steeply as
+  the battery fills) and feeds the solved terminal voltage back as the vehicle's battery voltage.
+  At zero usable charge the battery can only accept current.
+- Sources may select `lowVolts` while a sensed voltage is low, or `track` a branch current
+  linearly. Relays may follow a source's active state and may be normally closed.
+- `signals` name PCM input node pairs; the ECM reads them, requests the charge lamp over CAN
+  (`ECM_Status.ChargeWarnReq/Valid`) and runs P1297/P1298. DIDs 0x1030-0x1034 expose the readings.
+- Lighting controls (`parking`, `low_beam`, `high_beam`) follow the BCM outputs, including diagnostic
+  overrides. Solved lamp current drives the diagram and the left low-beam fault monitor (B1601).
+- Drift of the battery EMF and dynamic sources is solved at the 10 ms cadence; switch, control and
+  fault changes still re-solve immediately.
+
+| Extracted behaviour | Source | Status |
+| --- | --- | --- |
+| B46 ALTL about 0 V key ON, Vb running; L pulled low while not generating | PDF 232 table; PDF 465 sheet 2 | Documented voltages; regulator stage modelled |
+| B45 ALTC about 7.5 V running; C held low selects a low set-point | PDF 232 table | 7.5 V documented; 12.7 V low set-point and C pull-up estimated |
+| B47 ALTF 0.5-3.0 V with load | PDF 232 table | Range documented; linear map to alternator current derived |
+| A24 ELD 0.1-4.8 V with load; supply from ACG 7, ground G301, PCM 5 V pull-up | PDF 229, 465; DTCs PDF 226 | Range and causes documented; characteristic direction and 100 A full scale estimated |
+| PCM VCC about 5.0 V | PDF 229-232 tables | Documented |
+| AS LT MAIN 50 A, DR LT MAIN 40 A, Multiplex lamp drivers; 55/60/5 W bulbs | PDF 513-514 | Feeds and wattages documented; lamp fuses/grounds lumped |
+| Battery 60 Ah, 0.010 Ohm, 85 % initial charge | No manual rating | Estimated (typical 520 A CCA) |
+| P1297/P1298 at A24 below 0.08 V / above 4.92 V for 3 s | PDF 226 gives codes and causes only | Thresholds and debounce estimated |
+| Alternator rectifier and 100 A output limit | PDF 244: at least 87.5 A at 13.5 V | Forward-only conduction modelled; limit estimated |
+
+Diagnostic behaviour now available: cranking sag to about 10.5 V; charging settles inside the
+documented 13.9-15.1 V; lamps drain the battery with the engine stopped and load the alternator
+when running (ALTF and ELD respond); an open ACG fuse lights the charge lamp at once and sets
+P1298; an open L wire hides the key-on charge lamp; a shorted C line undercharges without a lamp;
+a resistive B cable shows a measurable drop and a lower battery voltage. Lessons 06 and 07 cover
+these. Cluster ownership of the charge lamp moves to the PCM only for vehicles whose circuit wires
+the L input; other vehicles keep the generic voltage-based lamp.
+
+Known limits: battery constants and charge acceptance are generic estimates with surface-charge
+settling shortened to seconds; the PCM's load-dependent ALTC strategy and P1549 are not modelled;
+lamp inrush and individual lamp fuses/grounds are not represented; light mains are assumed to pass
+through the ELD with No.3-1.
 
 ## Remaining work and acceptance criteria
 
-1. **Extend electrical coverage.** Starting and PGM-FI supplies/grounds, branch faults and
-   voltage measurements are implemented. Add charging, sensor-reference rails and remaining
-   loads, then replace estimated electrical properties with applicable specifications. Expand
+1. **Extend electrical coverage.** Starting, PGM-FI, charging, battery, PCM charging inputs, the
+   5 V supply and headlamp loads are implemented. Add sensor circuits on the 5 V rails and SG
+   returns, the remaining body loads, then replace estimated electrical properties with applicable specifications. Expand
    shared-supply regression scenarios for every newly extracted circuit.
 2. **PCM and engine management.** Model combined PCM diagnostic
    identity, immobilizer, documented sensor architecture, throttle and idle learning. Fuel-pump
@@ -167,4 +250,57 @@ Electrical chapter verification (0.2.0):
   artifacts are in build/honda-electrical-review. Native Qt loaded the staged 0.2.0 package through
   the real model bridge, rendered WebGL frames and reported the correct 4.725 m normalized length.
 - Complete personal payload, including the uncommitted local GLB and integrity inventory, is staged
-  in build/honda-electrical-addons/honda-accord-cu2. The source PDFs remain in D:/HONDA.
+  in build/honda-electrical-addons/honda-accord-cu2. The source PDFs remain in the owner's local copy.
+
+
+Review and charging chapter verification (0.3.0):
+
+- Cited sheets re-rendered at native scan resolution (PDF 229, 401, 465-467, 486, 494, 495) and
+  traced wire by wire; findings are in the review-corrections table above.
+- Release application and tests compiled with warnings as errors. All 15 CTest suites passed;
+  the Honda electrical suite has 46 checks, including the terminal-table A7 states, shared G101,
+  the four charging fault paths and all five packaged lessons.
+- Python packaging/schema suite: 13 tests, 5 platform/opt-in skips, with jsonschema available so
+  the profile and staged manifests are checked against the published schemas. 24 shared invalid
+  circuit mutations are rejected by both validators. Node viewer suite: 18 passed.
+- Not repeated for 0.3.0: the native Qt/WebGL viewer check, the offline browser check with the
+  supplied GLB, and restaging the personal payload under build/.
+
+
+Battery, charging signals and lighting verification (0.4.0):
+
+- PCM terminal tables (PDF 229-232), DTC table (PDF 226), charging sheet (PDF 465) and lighting
+  sheets (PDF 513-514) rendered and read; the low resolution of PDF 514 is recorded above.
+- All 15 CTest suites passed with warnings as errors. The Honda electrical suite has 59 checks,
+  including terminal-table voltages, cranking sag, charging range, lamp load, the charge lamp, the
+  ALTC set-point, all four ELD fault paths and all seven packaged lessons. The native QML test now
+  also checks the battery readout in the Faults panel.
+- Python packaging/schema suite: 13 tests, 5 platform/opt-in skips. 37 shared invalid-circuit
+  mutations are rejected by both validators. Node viewer suite: 18 passed.
+- Offline browser check with the supplied GLB passed (profile markers, source inspector, marker
+  removal, vehicle switching); review images are in build/honda-0.4-review.
+- Native Qt check passed against the staged package: the app loaded the GLB through its model
+  bridge (normalised length 4.725 m, WebGL frames rendered), showed the 0.4.0 profile summary and
+  opened the alternator, ELD, headlamp, G101 and ALTL components with their location evidence.
+  QtWebEngine's DevTools endpoint lacks browser-context support, so the page was inspected over raw
+  DevTools; remote debugging was enabled only for that verification process.
+- The complete personal payload, including the uncommitted local GLB and integrity inventory, is
+  staged in build/honda-0.4-addons/honda-accord-cu2.
+
+
+Independent review follow-up (0.4.0):
+
+- A separate read-only review found an active alternator could draw current back from the battery
+  after a C-line short; sources now conduct forward only and the L terminal follows the regulator's
+  active state. Other fixes: per-input wiring flags (a missing ELD can no longer set P1298), a
+  100 A alternator limit, the generic motorcycle OBD PID 04 scale restored, anchored ID patterns
+  (no trailing newline), integral-float version numbers accepted by the Python tools, a blown fuse
+  kept when a fault is re-injected on it, ST staying live while the key is held, id-based
+  conformance paths, non-blank name patterns and a schema pass over the shared cases.
+- The rectifier is an explicit per-source `rectifier` flag: driven outputs (ELD, ALTC, FR) must
+  also sink current against their pull-ups. An idle rectified output uses a small reverse-current
+  tolerance so rounding cannot toggle it until the solver gives up.
+- Verification after the fixes: 15/15 CTest suites; the Honda suite has 64 checks, including a
+  per-millisecond settling check with the B cable open and a minimal-circuit current-limit test.
+  44 shared invalid-circuit cases; the new schema pass agrees with every `schemaRejects` mark.
+  Python suite 14 tests (5 platform/opt-in skips); Node viewer suite 18 passed.

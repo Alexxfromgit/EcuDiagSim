@@ -47,7 +47,8 @@
       "electrical",
       "shortReturn"
     ],
-    "value": "missing"
+    "value": "missing",
+    "schemaRejects": false
   },
   {
     "name": "battery positive as short return",
@@ -70,7 +71,9 @@
     "path": [
       "electrical",
       "branches",
-      0,
+      {
+        "id": "el_battery_ground"
+      },
       "ohms"
     ],
     "value": 0
@@ -80,7 +83,9 @@
     "path": [
       "electrical",
       "branches",
-      0,
+      {
+        "id": "el_battery_ground"
+      },
       "ohms"
     ],
     "value": true
@@ -90,37 +95,48 @@
     "path": [
       "electrical",
       "branches",
-      0,
+      {
+        "id": "el_battery_ground"
+      },
       "from"
     ],
-    "value": "nonexistent"
+    "value": "nonexistent",
+    "schemaRejects": false
   },
   {
     "name": "duplicate branch",
     "path": [
       "electrical",
       "branches",
-      1,
+      {
+        "id": "el_engine_ground"
+      },
       "id"
     ],
-    "value": "el_battery_ground"
+    "value": "el_battery_ground",
+    "schemaRejects": false
   },
   {
     "name": "wrong relay coil kind",
     "path": [
       "electrical",
       "branches",
-      9,
+      {
+        "id": "el_starter_relay"
+      },
       "coil"
     ],
-    "value": "el_main_100"
+    "value": "el_main_100",
+    "schemaRejects": false
   },
   {
     "name": "unknown control",
     "path": [
       "electrical",
       "branches",
-      4,
+      {
+        "id": "el_ig1_switch"
+      },
       "control"
     ],
     "value": "undocumented"
@@ -130,7 +146,9 @@
     "path": [
       "electrical",
       "branches",
-      2,
+      {
+        "id": "el_main_100"
+      },
       "ratingA"
     ],
     "value": -1
@@ -140,7 +158,9 @@
     "path": [
       "electrical",
       "branches",
-      0,
+      {
+        "id": "el_battery_ground"
+      },
       "evidence"
     ],
     "value": {
@@ -155,11 +175,14 @@
     "path": [
       "electrical",
       "branches",
-      0,
+      {
+        "id": "el_battery_ground"
+      },
       "evidence",
       "source"
     ],
-    "value": "missing"
+    "value": "missing",
+    "schemaRejects": false
   },
   {
     "name": "consumer load mismatch",
@@ -169,7 +192,8 @@
       "starter",
       "positive"
     ],
-    "value": "battery"
+    "value": "battery",
+    "schemaRejects": false
   },
   {
     "name": "consumer unknown load",
@@ -179,7 +203,8 @@
       "starter",
       "load"
     ],
-    "value": "missing"
+    "value": "missing",
+    "schemaRejects": false
   },
   {
     "name": "invalid consumer threshold",
@@ -207,12 +232,313 @@
     }
   },
   {
+    "name": "EMF on a wire",
+    "path": [
+      "electrical",
+      "branches",
+      {
+        "id": "el_battery_ground"
+      },
+      "volts"
+    ],
+    "value": 12
+  },
+  {
+    "name": "source EMF out of range",
+    "path": [
+      "electrical",
+      "branches",
+      {
+        "id": "el_alternator"
+      },
+      "volts"
+    ],
+    "value": 0
+  },
+  {
+    "name": "source EMF not a number",
+    "path": [
+      "electrical",
+      "branches",
+      {
+        "id": "el_alternator"
+      },
+      "volts"
+    ],
+    "value": "14.5"
+  },
+  {
+    "name": "source with unknown control",
+    "path": [
+      "electrical",
+      "branches",
+      {
+        "id": "el_alternator"
+      },
+      "control"
+    ],
+    "value": "undocumented"
+  },
+  {
+    "name": "source coil is not a load",
+    "path": [
+      "electrical",
+      "branches",
+      {
+        "id": "el_alternator"
+      },
+      "coil"
+    ],
+    "value": "el_main_100",
+    "schemaRejects": false
+  },
+  {
+    "name": "alternator consumer bound to a load",
+    "path": [
+      "electrical",
+      "consumers",
+      "alternator",
+      "load"
+    ],
+    "value": "el_fuel_pump",
+    "schemaRejects": false
+  },
+  {
+    "name": "battery without resistance",
+    "path": [
+      "electrical",
+      "battery",
+      "ohms"
+    ],
+    "value": 0
+  },
+  {
+    "name": "battery capacity out of range",
+    "path": [
+      "electrical",
+      "battery",
+      "capacityAh"
+    ],
+    "value": 1000
+  },
+  {
+    "name": "unknown battery field",
+    "path": [
+      "electrical",
+      "battery",
+      "chemistry"
+    ],
+    "value": "agm"
+  },
+  {
+    "name": "unknown PCM signal",
+    "path": [
+      "electrical",
+      "signals",
+      "oil_pressure"
+    ],
+    "value": {
+      "positive": "pcm_5v",
+      "negative": "pcm_gnd"
+    }
+  },
+  {
+    "name": "signal with unknown node",
+    "path": [
+      "electrical",
+      "signals",
+      "eld",
+      "positive"
+    ],
+    "value": "missing",
+    "schemaRejects": false
+  },
+  {
+    "name": "tracking on a wire",
+    "path": [
+      "electrical",
+      "branches",
+      {
+        "id": "el_battery_ground"
+      },
+      "track"
+    ],
+    "value": {
+      "branch": "el_alternator",
+      "fullScaleA": 10,
+      "atZeroV": 1,
+      "atFullV": 0
+    }
+  },
+  {
+    "name": "track of an unknown branch",
+    "path": [
+      "electrical",
+      "branches",
+      {
+        "id": "el_alt_fr"
+      },
+      "track",
+      "branch"
+    ],
+    "value": "el_missing",
+    "schemaRejects": false
+  },
+  {
+    "name": "normally closed switch",
+    "path": [
+      "electrical",
+      "branches",
+      {
+        "id": "el_ig1_switch"
+      },
+      "normallyClosed"
+    ],
+    "value": true
+  },
+  {
+    "name": "non-boolean normally closed",
+    "path": [
+      "electrical",
+      "branches",
+      {
+        "id": "el_alt_l_output"
+      },
+      "normallyClosed"
+    ],
+    "value": "yes"
+  },
+  {
+    "name": "low set-point without threshold",
+    "path": [
+      "electrical",
+      "branches",
+      {
+        "id": "el_alternator"
+      },
+      "lowSense"
+    ],
+    "value": {
+      "positive": "alt_c",
+      "negative": "engine_ground"
+    }
+  },
+  {
+    "name": "low set-point on a load",
+    "path": [
+      "electrical",
+      "branches",
+      {
+        "id": "el_fuel_pump"
+      },
+      "lowVolts"
+    ],
+    "value": 12
+  },
+  {
+    "name": "source coil is a source",
+    "path": [
+      "electrical",
+      "branches",
+      {
+        "id": "el_alt_fr"
+      },
+      "coil"
+    ],
+    "value": "el_alternator",
+    "schemaRejects": false
+  },
+  {
+    "name": "unknown lighting control",
+    "path": [
+      "electrical",
+      "branches",
+      {
+        "id": "el_hl_lo_l_drv"
+      },
+      "control"
+    ],
+    "value": "fog_lamps"
+  },
+  {
     "name": "node id with a trailing newline",
     "path": [
       "electrical",
       "nodes",
-      "ground\n"
+      "extra\n"
     ],
-    "value": "Ground"
+    "value": "Extra"
+  },
+  {
+    "name": "branch id with a trailing newline",
+    "path": [
+      "electrical",
+      "branches",
+      {
+        "id": "el_g603"
+      },
+      "id"
+    ],
+    "value": "el_g603\n"
+  },
+  {
+    "name": "current limit on a load",
+    "path": [
+      "electrical",
+      "branches",
+      {
+        "id": "el_fuel_pump"
+      },
+      "maxA"
+    ],
+    "value": 100
+  },
+  {
+    "name": "current limit out of range",
+    "path": [
+      "electrical",
+      "branches",
+      {
+        "id": "el_alternator"
+      },
+      "maxA"
+    ],
+    "value": 0
+  },
+  {
+    "name": "blank branch name",
+    "path": [
+      "electrical",
+      "branches",
+      {
+        "id": "el_g603"
+      },
+      "name"
+    ],
+    "value": "   "
+  },
+  {
+    "name": "rectifier on a wire",
+    "path": [
+      "electrical",
+      "branches",
+      {
+        "id": "el_g603"
+      },
+      "rectifier"
+    ],
+    "value": true
+  },
+  {
+    "name": "non-boolean rectifier",
+    "path": [
+      "electrical",
+      "branches",
+      {
+        "id": "el_alternator"
+      },
+      "rectifier"
+    ],
+    "value": 1
   }
 ]

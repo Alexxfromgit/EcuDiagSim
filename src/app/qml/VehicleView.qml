@@ -59,9 +59,10 @@ Panel {
     readonly property var doors: App.doors // changes with the inputs, not on every frame
 
     // Lamp states: BCM outputs, plus brake and reversing lamps wired to their switches.
-    readonly property bool lowLeft: v.lowBeam && !v.bulbLowLeftOpen
-    readonly property bool lowRight: v.lowBeam
-    readonly property bool highBeam: v.highBeam
+    readonly property bool lowLeft: v.lowBeamLeft
+    readonly property bool lowRight: v.lowBeamRight
+    readonly property bool highLeft: v.highBeamLeft
+    readonly property bool highRight: v.highBeamRight
     readonly property bool parkLamps: v.parkLamps
     readonly property bool braking: v.brake > 0.02
     readonly property bool reversing: v.ignition && v.selector === 1
@@ -443,8 +444,8 @@ Panel {
                     // ---------- light on the road (under the car) ----------
                     Beam { x0: 128; y0: 24; yEnd: -40; skew: -6; halfWidth: 12; spread: 14; tint: root.warmWhite; strength: 0.34; on: root.lowLeft }
                     Beam { x0: 252; y0: 24; yEnd: -40; skew: 6; halfWidth: 12; spread: 14; tint: root.warmWhite; strength: 0.34; on: root.lowRight }
-                    Beam { x0: 128; y0: 24; yEnd: -44; skew: -2; halfWidth: 9; spread: 8; tint: root.coolWhite; strength: 0.5; on: root.highBeam }
-                    Beam { x0: 252; y0: 24; yEnd: -44; skew: 2; halfWidth: 9; spread: 8; tint: root.coolWhite; strength: 0.5; on: root.highBeam }
+                    Beam { x0: 128; y0: 24; yEnd: -44; skew: -2; halfWidth: 9; spread: 8; tint: root.coolWhite; strength: 0.5; on: root.highLeft }
+                    Beam { x0: 252; y0: 24; yEnd: -44; skew: 2; halfWidth: 9; spread: 8; tint: root.coolWhite; strength: 0.5; on: root.highRight }
                     // red glow on the road behind the car
                     Glow { cx: 122; cy: 462; r: root.braking ? 34 : 22; tint: root.tailRed; strength: root.braking ? 0.5 : 0.22; on: root.braking || root.parkLamps }
                     Glow { cx: 258; cy: 462; r: root.braking ? 34 : 22; tint: root.tailRed; strength: root.braking ? 0.5 : 0.22; on: root.braking || root.parkLamps }
@@ -650,8 +651,8 @@ Panel {
                         x: 232; y: 19; width: 40; height: 12; radius: 6; rotation: 10
                         color: "#151a21"; border.color: "#4a5262"; antialiasing: true
                     }
-                    LampLens { x: 126; y: 20; width: 16; height: 8; rotation: -10; tint: root.highBeam ? root.coolWhite : root.warmWhite; on: root.lowLeft || root.highBeam; haloRadius: 16 }
-                    LampLens { x: 238; y: 20; width: 16; height: 8; rotation: 10; tint: root.highBeam ? root.coolWhite : root.warmWhite; on: root.lowRight || root.highBeam; haloRadius: 16 }
+                    LampLens { x: 126; y: 20; width: 16; height: 8; rotation: -10; tint: root.highLeft ? root.coolWhite : root.warmWhite; on: root.lowLeft || root.highLeft; haloRadius: 16 }
+                    LampLens { x: 238; y: 20; width: 16; height: 8; rotation: 10; tint: root.highRight ? root.coolWhite : root.warmWhite; on: root.lowRight || root.highRight; haloRadius: 16 }
                     // position lamps (daytime strip)
                     LampLens { x: 112; y: 25; width: 12; height: 4; rotation: -10; tint: root.coolWhite; on: root.parkLamps; level: 0.7; haloRadius: 9 }
                     LampLens { x: 256; y: 25; width: 12; height: 4; rotation: 10; tint: root.coolWhite; on: root.parkLamps; level: 0.7; haloRadius: 9 }
