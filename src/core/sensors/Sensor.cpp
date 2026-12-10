@@ -268,14 +268,14 @@ SensorSet::SensorSet()
         QStringLiteral("ECM"), 0.0, 100.0, 0.5, 4.5, 0.0, false, QStringLiteral("Pedal B"), QStringLiteral("APP"), false});
     ckp = Sensor({QStringLiteral("ckp"), QStringLiteral("Crankshaft position sensor"), QStringLiteral("rpm"),
         QStringLiteral("ECM"), 0.0, 8000.0, 0.0, 0.0, 0.0, true, QStringLiteral("Crankshaft"), QStringLiteral("CKP")});
-    // Digital sensors fitted only when a circuit wires them: their pulses follow the engine speed.
-    // The knock sensor's vibration signal is represented the same way (activity while turning).
+    // Camshaft speed is half the crankshaft speed on a four-stroke engine. The knock signal
+    // is represented as binary activity, with no measured knock amplitude.
     cmpA = Sensor({QStringLiteral("cmp_a"), QStringLiteral("Camshaft position sensor A (intake)"), QStringLiteral("rpm"),
-        QStringLiteral("ECM"), 0.0, 8000.0, 0.0, 0.0, 0.0, true, QStringLiteral("Camshaft A"), QStringLiteral("CMP"), false});
+        QStringLiteral("ECM"), 0.0, 4000.0, 0.0, 0.0, 0.0, true, QStringLiteral("Camshaft A"), QStringLiteral("CMP"), false});
     cmpB = Sensor({QStringLiteral("cmp_b"), QStringLiteral("Camshaft position sensor B (exhaust)"), QStringLiteral("rpm"),
-        QStringLiteral("ECM"), 0.0, 8000.0, 0.0, 0.0, 0.0, true, QStringLiteral("Camshaft B"), QStringLiteral("CMP"), false});
-    ks = Sensor({QStringLiteral("ks"), QStringLiteral("Knock sensor"), QStringLiteral("rpm"), QStringLiteral("ECM"), 0.0,
-        8000.0, 0.0, 0.0, 0.0, true, QStringLiteral("Knock sensor"), QStringLiteral("KS"), false});
+        QStringLiteral("ECM"), 0.0, 4000.0, 0.0, 0.0, 0.0, true, QStringLiteral("Camshaft B"), QStringLiteral("CMP"), false});
+    ks = Sensor({QStringLiteral("ks"), QStringLiteral("Knock sensor activity"), {}, QStringLiteral("ECM"), 0.0,
+        1.0, 0.0, 0.0, 0.0, true, QStringLiteral("Knock activity"), QStringLiteral("KS"), false});
     // Rider switches: 0.5 V off, 4.5 V active through a resistor ladder, pull-up in the ECM, so
     // an open circuit (5 V) and a short to ground (0 V) are both outside the valid window.
     const auto riderSwitch = [](const char *id, const char *name, const char *shortName, const char *label) {
@@ -317,8 +317,9 @@ void SensorSet::update(const VehicleModel &vehicle, const DriverInputs &driver, 
     const double pedal = std::clamp(driver.throttlePedal, 0.0, 1.0) * 100.0;
     if (appA.config().fitted) appA.update(pedal, nowMs);
     if (appB.config().fitted) appB.update(pedal, nowMs);
-    for (Sensor *s : {&cmpA, &cmpB, &ks})
-        if (s->config().fitted) s->update(vehicle.engineRpm(), nowMs);
+    for (Sensor *s : {&cmpA, &cmpB})
+        if (s->config().fitted) s->update(vehicle.engineRpm() / 2.0, nowMs);
+    if (ks.config().fitted) ks.update(vehicle.engineRpm() > 0 ? 1.0 : 0.0, nowMs);
     if (riderControls()) {
         stand.update(driver.sideStand ? 1.0 : 0.0, nowMs);
         clutchSwitch.update(driver.clutch > DriverInputs::kClutchDisengaged ? 1.0 : 0.0, nowMs);
@@ -394,8 +395,9 @@ void SensorSet::fitKind(VehicleKind kind)
     refit(tft, [&](Sensor::Config &c) { c.fitted = kind == VehicleKind::AutomaticCar; });
     refit(gearPos, [&](Sensor::Config &c) { c.fitted = kind != VehicleKind::AutomaticCar; });
     refit(fls, [&](Sensor::Config &c) { c.physMax = p.tankL; });
-    for (Sensor *s : {&ckp, &cmpA, &cmpB, &ks})
-        refit(*s, [&](Sensor::Config &c) { c.physMax = p.ckpMaxRpm; });
+    refit(ckp, [&](Sensor::Config &c) { c.physMax = p.ckpMaxRpm; });
+    for (Sensor *s : {&cmpA, &cmpB})
+        refit(*s, [&](Sensor::Config &c) { c.physMax = p.ckpMaxRpm / 2.0; });
     for (size_t i = 0; i < wss.size(); ++i)
         refit(wss[i], [&](Sensor::Config &c) { c.fitted = p.wheelFitted[i]; });
     const bool bike = kind == VehicleKind::Motorcycle;
@@ -413,9 +415,9 @@ void SensorSet::fitParameters(const VehicleParameters &parameters)
     auto fuel = fls.config();
     fuel.physMax = parameters.tankL;
     fls = Sensor(fuel);
-    for (Sensor *s : {&ckp, &cmpA, &cmpB, &ks}) {
+    for (Sensor *s : {&ckp, &cmpA, &cmpB}) {
         auto c = s->config();
-        c.physMax = parameters.ckpMaxRpm;
+        c.physMax = s == &ckp ? parameters.ckpMaxRpm : parameters.ckpMaxRpm / 2.0;
         *s = Sensor(c);
     }
     // A meter sized for the engine: the generic range unless a large engine draws more air.

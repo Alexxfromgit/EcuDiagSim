@@ -20,6 +20,13 @@ VehicleConfig hondaConfig()
     VehicleConfig config; config.setProfile(profile); return config;
 }
 Fault openCircuit() { return {FaultType::OpenCircuit}; }
+void keepChargingInputs(QJsonObject &electrical, const QStringList &keep)
+{
+    auto inputs = electrical.value("signals").toObject();
+    for (const auto *key : {"eld", "alt_l", "alt_f", "alt_c"})
+        if (!keep.contains(key)) inputs.remove(key);
+    electrical["signals"] = inputs;
+}
 VehicleConfig hondaObdConfig() { auto config = hondaConfig(); config.fit(Equipment::EngineObd); return config; }
 /// Empty when the PCM-side voltage of a node is within tolerance, otherwise a description.
 QString pinNear(Simulation &sim, const char *node, double expected, double tolerance = .05)
@@ -99,11 +106,15 @@ private slots:
     void etcsFaults_data();
     void etcsFaults();
     void etcsRelayStuckOn();
+    void etcsShutdownSurvivesDiagnosticServices();
+    void throttleActuatorBindingWithoutEtcs();
+    void throttleDriveScalesResolvedEmf();
     void camSensors();
     void fuseSevenFeedsCamHeaterAndAlternator();
     void knockSensor();
     void exhaustSensorHeaters_data();
     void exhaustSensorHeaters();
+    void heaterReturnShortsWhileRunning();
     void throttleCodesFollowTheWiring();
     void packagedLessons_data();
     void packagedLessons();
@@ -705,7 +716,8 @@ void tst_HondaElectrical::batteryCircuitIsOptional()
     // Without a battery section the circuit keeps the plant's generic voltage as an ideal source.
     auto json = hondaConfig().profile()->document;
     auto electrical = json.value("electrical").toObject();
-    electrical.remove("battery"); electrical.remove("signals");
+    electrical.remove("battery");
+    keepChargingInputs(electrical, {});
     json["electrical"] = electrical;
     QString error;
     auto profile = VehicleProfile::parse(json, VehicleKind::AutomaticCar, &error);
@@ -788,9 +800,8 @@ void tst_HondaElectrical::chargingInputsAreWiredIndividually()
     const auto variant = [](const QStringList &keep) {
         auto json = hondaConfig().profile()->document;
         auto electrical = json.value("electrical").toObject();
-        auto inputs = electrical.value("signals").toObject();
-        for (const auto &key : inputs.keys()) if (!keep.contains(key)) inputs.remove(key);
-        electrical["signals"] = inputs; json["electrical"] = electrical;
+        keepChargingInputs(electrical, keep);
+        json["electrical"] = electrical;
         QString error;
         auto profile = VehicleProfile::parse(json, VehicleKind::AutomaticCar, &error);
         if (!profile) qFatal("Invalid variant: %s", qPrintable(error));
@@ -1401,6 +1412,9 @@ void tst_HondaElectrical::etcsFollowsTheTerminalTable()
     QVERIFY(*sim.electrical().voltage("etcsm_n_pcm", "pcm_gnd") < .5);
     QVERIFY(*sim.electrical().voltage("etcsm_p_pcm", "pcm_gnd") < .3);
     QVERIFY(sim.electrical().supplied("throttle_actuator"));
+    const double idleFuseA = sim.electrical().branchCurrent("el_dbw_f18");
+    const double idleBatteryA = *sim.electrical().batteryCurrentA();
+    const double idleC1 = *sim.electrical().voltage("ig1etcs_pcm", "pcm_gnd");
     sim.driver().throttlePedal = 1.0; sim.run(500);
     const double c3 = *sim.electrical().voltage("etcsm_n_pcm", "pcm_gnd");
     QVERIFY2(c3 > 1.7 && c3 < 2.1, qPrintable(QString::number(c3)));
@@ -1409,9 +1423,15 @@ void tst_HondaElectrical::etcsFollowsTheTerminalTable()
     const double amps = *sim.electrical().consumerCurrentA("throttle_actuator");
     QVERIFY(std::abs(*sim.electrical().consumerCurrentA("throttle_drive") - amps) < .01);
     QVERIFY2(amps > .8 && amps < 1.5, qPrintable(QString::number(amps)));
+    const double loadedFuseA = sim.electrical().branchCurrent("el_dbw_f18");
+    QVERIFY(loadedFuseA > idleFuseA + .1);
+    QVERIFY(std::abs((*sim.electrical().batteryCurrentA() - idleBatteryA) - (loadedFuseA - idleFuseA)) < .04);
+    QVERIFY(*sim.electrical().voltage("ig1etcs_pcm", "pcm_gnd") < idleC1 - .005);
     for (quint32 code : {dtc::P1658, dtc::P1659, dtc::P2101, dtc::P2118})
         QVERIFY(!sim.ecm().dtcs().testFailed(code));
     QVERIFY(!sim.ecm().etcsShutDown());
+    sim.driver().ignition = Ignition::Off; sim.run(500);
+    QVERIFY(std::abs(sim.vehicle().throttlePos() - VehicleModel::kThrottleDefault) < .005);
 }
 
 void tst_HondaElectrical::etcsFaults_data()
@@ -1429,6 +1449,10 @@ void tst_HondaElectrical::etcsFaults_data()
         QTest::newRow(id) << QString::fromLatin1(id) << open << dtc::P2101 << false;
     // ESM P2118: a short in the actuator wiring, found while pressing the pedal to the floor.
     QTest::newRow("el_etcsm_n_wire short") << QStringLiteral("el_etcsm_n_wire") << shorted << dtc::P2118 << true;
+    QTest::newRow("el_etcsm_p_wire short") << QStringLiteral("el_etcsm_p_wire") << shorted << dtc::P2118 << true;
+    for (const auto *id : {"el_etcsm_n_wire", "el_etcsm_p_wire"})
+        QTest::newRow(qPrintable(QString::fromLatin1(id) + " resistance"))
+            << QString::fromLatin1(id) << static_cast<int>(FaultType::Resistance) << dtc::P2101 << false;
 }
 
 void tst_HondaElectrical::etcsFaults()
@@ -1438,7 +1462,12 @@ void tst_HondaElectrical::etcsFaults()
     QFETCH(quint32, code);
     QFETCH(bool, pedal);
     Simulation sim(hondaConfig());
-    QVERIFY(sim.injectFault(target, {static_cast<FaultType>(fault)}));
+    Fault injected{static_cast<FaultType>(fault)};
+    if (injected.type == FaultType::Resistance) {
+        injected.p1 = 1.5;
+        injected.hasP1 = true;
+    }
+    QVERIFY(sim.injectFault(target, injected));
     sim.driver().ignition = Ignition::On; sim.run(1500);
     if (pedal) {
         QVERIFY(!sim.ecm().etcsShutDown()); // at the idle holding level the short stays below the limit
@@ -1487,6 +1516,92 @@ void tst_HondaElectrical::etcsRelayStuckOn()
     QVERIFY(!sim.ecm().dtcs().testFailed(dtc::P1658));
 }
 
+void tst_HondaElectrical::etcsShutdownSurvivesDiagnosticServices()
+{
+    constexpr auto ecm = DiagId::EcmRequest;
+    Simulation sim(hondaConfig());
+    sim.driver().ignition = Ignition::On;
+    QVERIFY(sim.injectFault("el_etcsm_n_wire", openCircuit()));
+    sim.run(1000);
+    QVERIFY(sim.ecm().etcsShutDown());
+    QVERIFY(sim.ecm().dtcs().testFailed(dtc::P2101));
+
+    for (const auto &[request, response] : {std::pair{"04", "44"}, std::pair{"14 FF FF FF", "54"},
+                                            std::pair{"11 01", "51 01"}}) {
+        QCOMPARE(testutil::ask(sim, ecm, request), testutil::hex(response));
+        sim.driver().throttlePedal = 0.5;
+        for (int elapsed = 0; elapsed < 400; ++elapsed) {
+            sim.step();
+            QVERIFY(sim.ecm().etcsShutDown());
+            QVERIFY(!sim.ecm().etcsRelayCommanded());
+        }
+        QVERIFY(sim.ecm().dtcs().testFailed(dtc::P2101));
+        QVERIFY(sim.ecm().dtcs().milRequested());
+        QVERIFY(std::abs(sim.vehicle().throttlePos() - VehicleModel::kThrottleDefault) < .005);
+    }
+    sim.clearFault("el_etcsm_n_wire");
+    testutil::ignitionCycle(sim);
+    sim.run(500);
+    QVERIFY(!sim.ecm().etcsShutDown());
+    QVERIFY(sim.vehicle().throttlePos() > .45);
+}
+
+void tst_HondaElectrical::throttleActuatorBindingWithoutEtcs()
+{
+    auto config = hondaConfig();
+    auto document = config.profile()->document;
+    auto electrical = document.value("electrical").toObject();
+    auto inputs = electrical.value("signals").toObject();
+    inputs.remove("ig1etcs");
+    electrical["signals"] = inputs;
+    auto branches = electrical.value("branches").toArray();
+    for (auto item : branches) {
+        auto branch = item.toObject();
+        if (branch.value("control") == "etcs_relay" || branch.value("control") == "throttle_drive") {
+            branch["control"] = "ignition";
+            item = branch;
+        }
+    }
+    electrical["branches"] = branches;
+    document["electrical"] = electrical;
+    QString error;
+    const auto profile = VehicleProfile::parse(document, VehicleKind::AutomaticCar, &error);
+    QVERIFY2(profile, qPrintable(error));
+    config.setProfile(profile);
+    Simulation sim(config);
+    sim.driver().ignition = Ignition::On;
+    sim.driver().throttlePedal = 0.5;
+    sim.run(500);
+    QVERIFY(sim.vehicle().throttlePos() > .45);
+    QVERIFY(sim.injectFault("el_etcsm_n_wire", openCircuit()));
+    sim.run(500);
+    QVERIFY(std::abs(sim.vehicle().throttlePos() - VehicleModel::kThrottleDefault) < .005);
+    QVERIFY(!sim.ecm().dtcs().find(dtc::P2101));
+}
+
+void tst_HondaElectrical::throttleDriveScalesResolvedEmf()
+{
+    const auto definition = QJsonDocument::fromJson(R"({
+        "nodes": {"battery": "Battery", "ground": "Ground", "out": "Output"},
+        "branches": [
+            {"id": "el_load", "kind": "load", "from": "battery", "to": "ground", "ohms": 6},
+            {"id": "el_drive", "kind": "source", "from": "out", "to": "ground", "ohms": 0.1,
+             "control": "throttle_drive", "volts": 10,
+             "track": {"branch": "el_load", "fullScaleA": 2, "atZeroV": 2, "atFullV": 8},
+             "lowSense": {"positive": "battery", "negative": "ground", "belowV": 10}, "lowVolts": 4}
+        ]
+    })").object();
+    ElectricalCircuit circuit(definition);
+    const QHash<QString, bool> controls{{"throttle_drive", true}};
+    circuit.setLevels({{"throttle_drive", 0.5}});
+    circuit.step(0, 12, controls);
+    circuit.step(10, 12, controls);
+    QVERIFY(std::abs(circuit.voltage("out").value_or(-1) - 4.0) < 1e-6);
+    circuit.step(20, 8, controls);
+    circuit.step(30, 8, controls);
+    QVERIFY(std::abs(circuit.voltage("out").value_or(-1) - 2.0) < 1e-6);
+}
+
 void tst_HondaElectrical::camSensors()
 {
     // CMP A (C45) is supplied from fuse No. 7, CMP B (C31) from PGM-FI main relay 1.
@@ -1497,6 +1612,8 @@ void tst_HondaElectrical::camSensors()
     QVERIFY(*sim.electrical().voltage("cmpa_ig") > 11);
     QVERIFY(*sim.electrical().voltage("cmpb_ig") > 11);
     testutil::startEngine(sim);
+    QCOMPARE(sim.sensors().cmpA.value(), sim.vehicle().engineRpm() / 2.0);
+    QCOMPARE(sim.sensors().cmpB.value(), sim.vehicle().engineRpm() / 2.0);
     for (const char *pin : {"cmpa_pcm", "cmpb_pcm"}) {
         const double average = *sim.electrical().voltage(pin, "pcm_gnd");
         QVERIFY2(average > 2.2 && average < 2.8, qPrintable(QString::number(average)));
@@ -1547,6 +1664,8 @@ void tst_HondaElectrical::knockSensor()
     // ESM P0325 is troubleshot at 3,000-4,000 rpm: below that a dead knock circuit stays silent.
     Simulation sim(hondaConfig());
     testutil::startEngine(sim);
+    QCOMPARE(sim.sensors().ks.value(), 1.0);
+    QVERIFY(sim.sensors().ks.config().unit.isEmpty());
     const double bias = *sim.electrical().voltage("ks_pcm", "pcm_gnd");
     QVERIFY2(bias > 2.2 && bias < 2.9, qPrintable(QString::number(bias)));
     sim.driver().throttlePedal = .5; sim.run(7000);
@@ -1599,6 +1718,7 @@ void tst_HondaElectrical::exhaustSensorHeaters()
         QVERIFY(*sim.electrical().voltage("afh_pcm", "pcm_gnd") > 11);
         QVERIFY(*sim.electrical().voltage("ho2sh_pcm", "pcm_gnd") > 11);
         testutil::startEngine(sim);
+        QVERIFY(sim.runUntil([&] { return sim.electrical().controlActive("af_heater"); }, 10));
         QVERIFY(*sim.electrical().voltage("afh_pcm", "pcm_gnd") < .5);
         QVERIFY(*sim.electrical().voltage("ho2sh_pcm", "pcm_gnd") < .5);
         QVERIFY(*sim.electrical().consumerCurrentA("af_heater") > 4.5);
@@ -1617,6 +1737,25 @@ void tst_HondaElectrical::exhaustSensorHeaters()
     testutil::ignitionCycle(sim);
     testutil::startEngine(sim);
     QVERIFY(!sim.ecm().dtcs().testFailed(code));
+}
+
+void tst_HondaElectrical::heaterReturnShortsWhileRunning()
+{
+    for (const auto &[wire, code] : {std::pair{"el_afshtc_wire", dtc::P0135},
+                                     std::pair{"el_so2shtc_wire", dtc::P0141}}) {
+        Simulation sim(hondaConfig());
+        QVERIFY(sim.injectFault(wire, {FaultType::ShortToGround}));
+        testutil::startEngine(sim); // no two-second key-on dwell before cranking
+        QVERIFY(sim.ecm().dtcs().testFailed(code));
+        sim.clearFault(wire);
+        sim.run(2500);
+        QVERIFY(!sim.ecm().dtcs().testFailed(code));
+
+        QVERIFY(sim.injectFault(wire, {FaultType::ShortToGround}));
+        sim.run(2500);
+        QVERIFY(sim.ecm().dtcs().testFailed(code));
+        QVERIFY(sim.vehicle().engineRunning());
+    }
 }
 
 void tst_HondaElectrical::throttleCodesFollowTheWiring()
@@ -1690,7 +1829,7 @@ void tst_HondaElectrical::rejectsInvalidCircuits()
         }
         auto object = value.toObject();
         const QString key = path.at(depth).toString();
-        object[key] = self(self, object.value(key), path, depth + 1, replacement);
+        object.insert(key, self(self, object.value(key), path, depth + 1, replacement));
         return object;
     };
     for (const auto &value : cases) {

@@ -150,8 +150,8 @@ void VehicleModel::step(double dt, const DriverInputs &driver)
     // Electronic throttle: the ECM's motor positions the plate whenever it has supply, engine
     // running or not (that is what the adaptation routine relies on). An unpowered actuator leaves
     // the plate at its spring default position.
-    const double throttleTarget = !ignitionOn ? 0.0
-        : throttleActuatorAvailable ? std::clamp(throttleCmd, 0.0, 1.0) : kThrottleDefault;
+    const double throttleTarget = throttleActuatorAvailable
+        ? (ignitionOn ? std::clamp(throttleCmd, 0.0, 1.0) : 0.0) : kThrottleDefault;
     m_throttle = approach(m_throttle, throttleTarget, dt, 0.05);
 
     const double ratio = gearRatio(m_gear);

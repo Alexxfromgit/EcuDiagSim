@@ -84,6 +84,8 @@ public:
 
     /// Reports one monitor result. Unknown codes are ignored.
     void report(quint32 code, bool failed);
+    /// Restores a failure already debounced and latched by a monitor.
+    void reportDebouncedFailure(quint32 code);
 
     void startOperationCycle();
     void endOperationCycle();

@@ -93,6 +93,8 @@ private:
     struct Branch {
         QString id, name, kind, control, sensor, role;
         int from = 0, to = 0, coil = -1, track = -1, senseP = -1, senseN = -1, pullup = -1;
+        int supplyP = -1, supplyN = -1;
+        double inputConductance = 0; ///< equivalent load drawn by a powered source
         double sensorOhms = 0; ///< a sensor load's current resistance (0: use ohms)
         // Kind and sensor role, resolved once: the solve loop runs every 10 ms.
         bool isSwitch = false, isFuse = false, isRelay = false, isLoad = false, isSource = false;

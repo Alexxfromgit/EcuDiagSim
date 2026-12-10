@@ -289,6 +289,111 @@
     "electrical": {
       "type": "object",
       "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "required": [
+              "signals"
+            ],
+            "properties": {
+              "signals": {
+                "required": [
+                  "ig1etcs"
+                ]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "consumers": {
+                "required": [
+                  "throttle_drive",
+                  "throttle_actuator"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "signals"
+            ],
+            "properties": {
+              "signals": {
+                "required": [
+                  "af_heater"
+                ]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "consumers": {
+                "required": [
+                  "af_heater"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "signals"
+            ],
+            "properties": {
+              "signals": {
+                "required": [
+                  "ho2s_heater"
+                ]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "consumers": {
+                "required": [
+                  "ho2s_heater"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "branches": {
+                "contains": {
+                  "required": [
+                    "control"
+                  ],
+                  "properties": {
+                    "control": {
+                      "enum": [
+                        "etcs_relay",
+                        "throttle_drive"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "signals"
+            ],
+            "properties": {
+              "signals": {
+                "required": [
+                  "ig1etcs"
+                ]
+              }
+            }
+          }
+        }
+      ],
       "required": [
         "nodes",
         "branches",
@@ -339,6 +444,7 @@
               "alternator",
               "throttle_actuator",
               "throttle_drive",
+              "throttle_return",
               "af_heater",
               "ho2s_heater",
               "low_beam_left",
@@ -647,6 +753,24 @@
           "type": "number",
           "minimum": 0.1,
           "maximum": 60
+        },
+        "powerSupply": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "positive",
+            "negative"
+          ],
+          "properties": {
+            "positive": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]{0,63}(?![\\s\\S])"
+            },
+            "negative": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]{0,63}(?![\\s\\S])"
+            }
+          }
         },
         "lowSense": {
           "type": "object",
@@ -959,6 +1083,11 @@
                 {
                   "required": [
                     "rectifier"
+                  ]
+                },
+                {
+                  "required": [
+                    "powerSupply"
                   ]
                 }
               ]

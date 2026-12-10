@@ -57,10 +57,10 @@ This is an initial simulation profile, not a complete reproduction of Honda cont
   markers from the ESM location indexes.
 - Electronic throttle power (0.7.0): fuse No. 18 DBW feeds the ETCS control relay, whose coil the PCM
   grounds through A21; the relay output reaches PCM C1 IG1ETCS, which powers the actuator driver
-  (C3/C4, throttle body pins 5/6). A dead C1 sets P1659, an open actuator circuit P2101, a short in
-  its wiring P2118 once the pedal is pressed, and A21 grounded P1658 at the key-on relay check. The
-  PCM then shuts the electronic throttle down for the drive cycle: the plate rests at its default
-  position, a fast idle that ignores the pedal.
+  (C3/C4, throttle body pins 5/6). Motor demand appears at the fuse. A dead C1 sets P1659, loss of
+  actuator drive sets P2101, and a grounded motor lead sets P2118 once the pedal is pressed. These
+  faults latch the spring-default position until key-off. A grounded A21 sets P1658 during the
+  key-on relay check.
 - Camshaft sensors A (C45, supplied from fuse No. 7 ACG) and B (C31, from PGM-FI main relay 1) set
   P0340/P0365; the engine keeps running on the crankshaft sensor. The knock sensor (C46) sets P0325,
   tested at 3,000 rpm or more as the ESM troubleshoots it.

@@ -41,8 +41,8 @@ public:
     double radiatorCoolantUsed() const { return m_ect2; }
     /// No usable throttle feedback (both tracks lost, or they disagree): the ETCS is off.
     bool throttleControlOff() const { return m_throttleOff; }
-    /// A key-off releases correlation shutdown even if the PCM is already asleep.
-    void ignitionOff() { m_throttleCorrelationLatched = false; }
+    /// A key-off releases shutdown latches even if the PCM is already asleep.
+    void ignitionOff() { m_throttleCorrelationLatched = false; m_etcsShutdownCode = 0; }
     bool oilWarning() const { return m_oilWarn; }
     /// Honda ETCS: after a key-on check with the ETCS control relay (A21) released, the PCM
     /// energises it unless it has shut the electronic throttle down for this drive cycle.
@@ -50,9 +50,9 @@ public:
     bool etcsRelayCommanded() const;
     /// Actuator drive level 0..1 (an averaged PWM duty): a holding level plus the throttle command.
     double etcsDriveLevel() const;
-    bool etcsShutDown() const { return m_etcsOff; }
-    /// The exhaust sensor heaters (A/F sensor, secondary HO2S) are driven while the engine runs.
-    bool heatersCommanded() const { return awake() && !powerFault() && m_running; }
+    bool etcsShutDown() const { return m_etcsShutdownCode != 0; }
+    /// The exhaust heater outputs pause briefly before each 100 ms diagnostic sample.
+    bool heatersCommanded() const;
     // --- engine OBD pack ---
     bool hasObdPack() const { return m_obdPack; }
     double shortTermTrim() const { return m_stft; } ///< -0.25..+0.25
@@ -135,7 +135,7 @@ private:
     bool m_oilSwitchClosed = true;
     bool m_pedalFeedbackUsable = true;
     bool m_throttleOff = false;
-    bool m_etcsOff = false; ///< ETCS shut down for this drive cycle (relay released)
+    quint32 m_etcsShutdownCode = 0; ///< fault that released the ETCS relay for this ignition cycle
     bool m_throttleCorrelationLatched = false;
     int m_crankMs = 0;
     int m_noSignalMs = 1000;

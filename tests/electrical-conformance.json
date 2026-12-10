@@ -1068,5 +1068,74 @@
       "highV": 0.08
     },
     "schemaRejects": false
+  },
+  {
+    "name": "ig1etcs signal without the throttle_drive consumer",
+    "path": [
+      "electrical",
+      "consumers",
+      "throttle_drive"
+    ]
+  },
+  {
+    "name": "ig1etcs signal without the throttle_actuator consumer",
+    "path": [
+      "electrical",
+      "consumers",
+      "throttle_actuator"
+    ]
+  },
+  {
+    "name": "af_heater signal without the af_heater consumer",
+    "path": [
+      "electrical",
+      "consumers",
+      "af_heater"
+    ]
+  },
+  {
+    "name": "ho2s_heater signal without the ho2s_heater consumer",
+    "path": [
+      "electrical",
+      "consumers",
+      "ho2s_heater"
+    ]
+  },
+  {
+    "name": "ETCS controls without the ig1etcs signal",
+    "path": [
+      "electrical",
+      "signals",
+      "ig1etcs"
+    ]
+  },
+  {
+    "name": "source power supply names an unknown node",
+    "path": [
+      "electrical",
+      "branches",
+      {
+        "id": "el_etcs_drive"
+      },
+      "powerSupply",
+      "positive"
+    ],
+    "value": "nowhere",
+    "schemaRejects": false
+  },
+  {
+    "name": "power supply on a non-source branch",
+    "path": [
+      "electrical",
+      "branches",
+      {
+        "id": "el_etcs_low_side"
+      },
+      "powerSupply"
+    ],
+    "value": {
+      "positive": "ig1etcs_pcm",
+      "negative": "pgm_etcs"
+    }
   }
 ]

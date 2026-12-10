@@ -85,7 +85,7 @@
     },
     {
       "action": "wait",
-      "ms": 3000
+      "ms": 3010
     },
     {
       "action": "expect",
@@ -98,7 +98,7 @@
       "reference": "pcm_gnd",
       "op": "<",
       "value": 0.5,
-      "note": "Running: the PCM switches the A/F sensor heater on (C9 low)."
+      "note": "Running: C9 reads low while the A/F heater is driven. It briefly goes high during the PCM diagnostic check."
     },
     {
       "action": "expect",

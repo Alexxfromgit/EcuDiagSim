@@ -89,9 +89,9 @@ public:
     {
         bool etcsWired = false, afHeaterWired = false, ho2sHeaterWired = false;
         std::optional<double> ig1etcs;              ///< ETCS power input against the PCM ground
-        std::optional<double> driveA;               ///< current the PCM's actuator driver delivers
+        std::optional<double> driveA, returnA;      ///< current delivered and returned through the driver
         std::optional<double> afHeater, ho2sHeater; ///< heater driver terminals against the PCM ground
-        bool afHeaterSupplied = true, ho2sHeaterSupplied = true; ///< heater current flows
+        bool afHeaterSupplied = true, ho2sHeaterSupplied = true; ///< latest current check while the heaters were commanded on
     } pcmPower;
     /// The throttle actuator receives drive current. Without it the plate's return springs hold
     /// it at the default position (an estimated 6 % opening): a fast idle that ignores the pedal.

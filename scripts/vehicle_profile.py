@@ -145,8 +145,8 @@ def validate_profile(profile, simulation):
 
 SENSORS = ("ect", "ect2", "iat", "map", "maf", "tps", "tps_b", "app_a", "app_b", "ckp", "cmp_a", "cmp_b", "ks")
 SIGNALS = ("eld", "alt_l", "alt_f", "alt_c", "oil_pressure", "ig1etcs", "af_heater", "ho2s_heater")
-CONSUMERS = ("ECM", "TCM", "starter", "fuel_pump", "alternator", "throttle_actuator", "throttle_drive", "af_heater",
-             "ho2s_heater", "low_beam_left", "low_beam_right", "high_beam_left", "high_beam_right",
+CONSUMERS = ("ECM", "TCM", "starter", "fuel_pump", "alternator", "throttle_actuator", "throttle_drive", "throttle_return",
+             "af_heater", "ho2s_heater", "low_beam_left", "low_beam_right", "high_beam_left", "high_beam_right",
              "parking", "parking_right", "parking_rear")
 SOURCE_CONSUMERS = ("alternator", "throttle_drive")
 CONTROLS = ("always", "ignition", "start", "park_neutral", "pump", "alternator", "parking", "low_beam", "high_beam",
@@ -231,7 +231,7 @@ def validate_electrical(circuit, evidence):
         require(isinstance(b, dict) and {"id", "name", "from", "to", "kind", "ohms", "evidence"} <= set(b)
                 and set(b) <= {"id", "name", "from", "to", "kind", "ohms", "volts", "evidence", "control", "coil", "pullInA",
                                "ratingA", "normallyClosed", "lowVolts", "lowSense", "track", "maxA", "rectifier",
-                               "sensor"},
+                               "sensor", "powerSupply"},
                 "Invalid circuit branch fields")
         require(isinstance(b["id"], str) and identifier.fullmatch(b["id"]) and b["id"].startswith("el_")
                 and b["id"] not in kinds and label(b["name"])
@@ -258,6 +258,10 @@ def validate_electrical(circuit, evidence):
                                           and isinstance(track["branch"], str) and bounded(track["fullScaleA"], .1, 1000)
                                           and bounded(track["atZeroV"], 0, 60) and bounded(track["atFullV"], 0, 60))),
                 "Invalid control or rating")
+        require(b.get("control") not in ("etcs_relay", "throttle_drive") or "ig1etcs" in circuit.get("signals", {}),
+                "ETCS controls require the ig1etcs signal")
+        require("powerSupply" not in b or (b["kind"] == "source" and node_pair(b["powerSupply"])),
+                "Invalid source power supply")
         if "sensor" in b:
             # A thermistor or potentiometer half is a load; an active sensor output is a source.
             s = b["sensor"]
@@ -290,6 +294,11 @@ def validate_electrical(circuit, evidence):
                     "Potentiometer needs matched upper and lower halves sharing a wiper")
     require(isinstance(consumers, dict) and bool(consumers)
             and set(consumers) <= set(CONSUMERS), "Invalid circuit consumers")
+    signals = circuit.get("signals", {})
+    require("ig1etcs" not in signals or {"throttle_drive", "throttle_actuator"} <= consumers.keys(),
+            "The ig1etcs signal requires throttle_drive and throttle_actuator consumers")
+    for heater in ("af_heater", "ho2s_heater"):
+        require(heater not in signals or heater in consumers, "Heater signals require the matching consumers")
     for name, c in consumers.items():
         # The alternator and throttle drive bindings observe a source's output; the others a load.
         load_kind = "source" if name in SOURCE_CONSUMERS else "load"

@@ -283,12 +283,14 @@ void tst_App::builtinLessonsFollowTheProfile()
     const QString fuelLesson = QStringLiteral(":/ecusim/scenarios/18_fuel_sender_open.json");
     const QString coolantLesson = QStringLiteral(":/ecusim/scenarios/02_coolant_sensor_open.json");
     const QString throttleLesson = QStringLiteral(":/ecusim/scenarios/05_throttle_sensor_limp_home.json");
+    const QString twoTripLesson = QStringLiteral(":/ecusim/scenarios/13_two_trip_pending_confirmed.json");
     AppController app;
     QVERIFY(app.waitForAddons());
     const QStringList generic = lessonPaths(app);
     QVERIFY(generic.contains(fuelLesson));
     QVERIFY(generic.contains(coolantLesson));
     QVERIFY(generic.contains(throttleLesson));
+    QVERIFY(generic.contains(twoTripLesson));
 
     // Markers only: the generic physics, so every lesson is offered at once.
     app.setVehicleId(QStringLiteral("markers-only-car"));
@@ -343,7 +345,8 @@ void tst_App::builtinLessonsFollowTheProfile()
     QVERIFY(lessonPaths(app).contains(wheelLesson));
     QVERIFY(!lessonPaths(app).contains(coolantLesson));
     QVERIFY(!lessonPaths(app).contains(throttleLesson));
-    app.runScenario(throttleLesson);
+    QVERIFY(!lessonPaths(app).contains(twoTripLesson)); // wired ETCS has no P0121 monitor
+    app.runScenario(twoTripLesson);
     QVERIFY(app.message().contains(QStringLiteral("written for the generic vehicle")));
 
     app.setVehicleId(QStringLiteral("sedan"));

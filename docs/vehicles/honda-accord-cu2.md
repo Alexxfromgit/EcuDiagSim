@@ -280,7 +280,7 @@ the 49P terminal tables and the K24Z DTC troubleshooting pages.
 | Circuit | ESM evidence | Behaviour |
 | --- | --- | --- |
 | ETCS control relay: fuse No. 18 DBW (15 A) to relay pin 1, coil pin 4 from the PGM-FI main relay 1 output, coil return pin 3 to A21 (WHT), output pin 2 to C1 IG1ETCS (BLU, YEL/GRN) | Sheet 1 D; sheet 12; P1658/P1659 troubleshooting; fuse index (fuse 18) | C1 at battery voltage and A21 about 0 V with the ignition ON. A dead C1 (fuse, relay, coil feed, A21 or C1 wire) sets P1659; A21 grounded keeps the relay energised during the key-on check: P1658 |
-| Throttle actuator: PCM C3 ETCSM- (GRN/YEL) and C4 ETCSM+ (BLU/RED) to throttle body pins 5/6, C2 PGM ETCS (BLK) to G101 | Sheet 12; terminal table (C3 about 0/2.0 V released/pressed, C4 about 0 V); P2101 and P2118 troubleshooting | An open actuator or lead sets P2101; a lead shorted to ground stays in range at the idle holding level and sets P2118 once the pedal is pressed, as the ESM test does. The PCM shuts the ETCS down for the drive cycle; the plate rests at its default position (fast idle, pedal ignored) |
+| Throttle actuator: PCM C3 ETCSM- (GRN/YEL) and C4 ETCSM+ (BLU/RED) to throttle body pins 5/6, C2 PGM ETCS (BLK) to G101 | Sheet 12; terminal table (C3 about 0/2.0 V released/pressed, C4 about 0 V); P2101 and P2118 troubleshooting | An open actuator or insufficient power at the motor sets P2101. Either lead shorted to ground sets P2118 once the pedal is pressed. The shutdown and its DTC latch until key-off, including across ECU resets and memory clears. The unpowered plate rests at its default position |
 | CMP sensor A: pin 3 BLK/YEL from fuse No. 7 ACG, pin 2 BRN/YEL logic ground, pin 1 BLU/WHT to C45 | Sheet 12; P0340 troubleshooting (battery voltage at pin 3 from fuse 7, about 5 V at pin 1 unplugged) | No pulses: P0340; the engine keeps running on the CKP sensor |
 | CMP sensor B: pin 3 YEL/BLK from PGM-FI main relay 1, pin 2 BRN/YEL, pin 1 GRN to C31 | Sheet 12; P0365 troubleshooting; fuse index (fuse 17) | No pulses: P0365 |
 | Knock sensor: pin 1 RED/BLU (shielded) to C46, case grounded to the block | Sheet 12; P0325 troubleshooting (held at 3,000-4,000 rpm) | An open or grounded C46 sets P0325 at 3,000 rpm or more, not at idle |
@@ -294,15 +294,16 @@ the 49P terminal tables and the K24Z DTC troubleshooting pages.
 | Actuator 1.5 Ohm | P2118 step 12 replaces the body at about 1.0 Ohm or less | Estimated above the documented limit |
 | Actuator drive: averaged 2.0 V at C3 behind 0.1 Ohm, 10 % holding level, 10 A limit; C4 low side 0.1 Ohm | Terminal table C3/C4 readings | Estimated |
 | Default plate position 6 % (fast idle about 1,170 rpm in P) | None | Estimated |
-| ETCS thresholds 6 V (C1), 30 mA (open), 4 A (short); 100 ms key-on relay check; debounces | Code titles and troubleshooting only | Estimated |
+| ETCS thresholds 6 V (C1), motor voltage/current binding thresholds, 4 A overcurrent, 40 mA drive/return imbalance at 25 % drive or higher; 100 ms key-on relay check; debounces | Code titles and troubleshooting only | Estimated |
 | CMP/knock 1.0-4.0 V pulse window, 2.2 kOhm CMP pull-ups, 47 kOhm knock bias | ESM unplugged reading about 5 V at the CMP signal | Pull-ups derived, values estimated |
-| Heater check 6 V / 1 A, 10 kOhm driver sense, 2 s debounce; heaters on continuously while running | Terminal table (battery voltage key-on, pulses warm) | Estimated; duty cycle not modelled |
+| Heater check 6 V / 1 A, 10 kOhm driver sense, 2 s debounce; drivers released for 2 ms every 100 ms to check terminal voltage while running | Terminal table (battery voltage key-on, pulses warm) | Estimated diagnostic timing |
 
 Engine and validators: circuits may now have 128 nodes and 192 branches (the Honda circuit uses 123
-and 175). A source whose control is `throttle_drive` follows a drive level set by the PCM (an
-averaged PWM duty). New signal inputs `ig1etcs`, `af_heater` and `ho2s_heater`, consumer bindings
-`throttle_actuator` (the motor current: whether the plate is driven), `throttle_drive` (the driver
-current the PCM monitors) and the two heaters, and digital sensors `cmp_a`, `cmp_b` and `ks`. A
+and 175). The averaged throttle driver draws its output power through C1, so the DBW fuse
+current and voltage drop vary with motor load. The PCM reads `ig1etcs`, `af_heater` and `ho2s_heater`,
+checks the `throttle_actuator` and heater loads, and compares the `throttle_drive` source with
+the `throttle_return` load to detect current bypassing either output. Camshaft speed reads half
+crankshaft speed, and the knock sensor shows activity on a unitless 0–1 scale. A
 consumer's minimum voltage may be as low as 0.1 V. A wired ETCS replaces the generic P0121 monitor,
 which the Honda code table does not have. DIDs 0x103E-0x1045 report C1, the actuator driver
 current, C45, C31, C46, C9, B4 and the ETCS state.

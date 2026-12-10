@@ -3323,6 +3323,10 @@
         "ohms": 0.1,
         "volts": 2.0,
         "control": "throttle_drive",
+        "powerSupply": {
+          "positive": "ig1etcs_pcm",
+          "negative": "pgm_etcs"
+        },
         "coil": "el_ig1etcs_input",
         "pullInA": 0.005,
         "maxA": 10,
@@ -3331,7 +3335,7 @@
           "status": "estimated",
           "source": "esm",
           "locator": "ESM ECM/PCM Inputs and Outputs (49P), C3/C4",
-          "note": "C3 reads about 0 V with the pedal released and about 2.0 V pressed, C4 about 0 V: the opening drive is an averaged 2.0 V source at C3, scaled by the PCM's drive level (10 % holding plus the throttle command). Internal resistance, holding level and the 10 A limit are estimates."
+          "note": "C3 reads about 0 V with the pedal released and about 2.0 V pressed, C4 about 0 V: the opening drive is an averaged 2.0 V source at C3, scaled by the PCM's drive level (10 % holding plus the throttle command). The modeled drive draws its power through C1 and returns it through C2. Internal resistance, holding level and the 10 A limit are estimates."
         }
       },
       {
@@ -3339,14 +3343,14 @@
         "name": "PCM H-bridge low side at C4",
         "from": "etcsm_p_pcm",
         "to": "pgm_etcs",
-        "kind": "wire",
+        "kind": "load",
         "ohms": 0.1,
         "evidence": {
           "value": "functional circuit extraction",
           "status": "estimated",
           "source": "esm",
           "locator": "ESM ECM/PCM Inputs and Outputs (49P), C4",
-          "note": "C4 reads about 0 V in both pedal positions. The 0.1 Ohm low side is an estimate."
+          "note": "C4 reads about 0 V in both pedal positions. The 0.1 Ohm low side and comparing its current with the drive current to detect a grounded lead are simulator estimates."
         }
       },
       {
@@ -3931,6 +3935,13 @@
         "negative": "pgm_etcs",
         "minimumV": 0.1,
         "load": "el_etcs_drive",
+        "minimumA": 0.03
+      },
+      "throttle_return": {
+        "positive": "etcsm_p_pcm",
+        "negative": "pgm_etcs",
+        "minimumV": 0.1,
+        "load": "el_etcs_low_side",
         "minimumA": 0.03
       },
       "low_beam_left": {

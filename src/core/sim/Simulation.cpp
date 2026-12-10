@@ -186,12 +186,14 @@ void Simulation::updateElectrical()
     auto &power = m_vehicle.pcmPower;
     power.ig1etcs = m_electrical.signal(QStringLiteral("ig1etcs"));
     power.driveA = m_electrical.consumerCurrentA(QStringLiteral("throttle_drive"));
+    power.returnA = m_electrical.consumerCurrentA(QStringLiteral("throttle_return"));
     power.afHeater = m_electrical.signal(QStringLiteral("af_heater"));
     power.ho2sHeater = m_electrical.signal(QStringLiteral("ho2s_heater"));
-    power.afHeaterSupplied = m_electrical.supplied(QStringLiteral("af_heater"));
-    power.ho2sHeaterSupplied = m_electrical.supplied(QStringLiteral("ho2s_heater"));
-    // The plate moves only with current through the motor itself (a shorted lead bypasses it).
-    if (power.etcsWired) m_vehicle.throttleActuatorAvailable = m_electrical.supplied(QStringLiteral("throttle_actuator"));
+    if (heaters) {
+        power.afHeaterSupplied = m_electrical.supplied(QStringLiteral("af_heater"));
+        power.ho2sHeaterSupplied = m_electrical.supplied(QStringLiteral("ho2s_heater"));
+    }
+    m_vehicle.throttleActuatorAvailable = m_electrical.supplied(QStringLiteral("throttle_actuator"));
     for (Ecu *e : ecus()) {
         const auto &identity = e->identity();
         e->setCircuitSupply((!ignition && !identity.alwaysPowered) || m_electrical.supplied(identity.name));
