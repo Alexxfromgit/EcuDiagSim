@@ -196,6 +196,21 @@ void tst_App::vehicleDataSurvivesRebuilds()
     app.clearFault(QStringLiteral("el_inertia_switch"));
     app.clearFault(QStringLiteral("el_pump_f9")); app.step(20);
     QVERIFY(app.activeFaults().isEmpty());
+    QVERIFY(app.injectFault(QStringLiteral("el_pump_f9"), QStringLiteral("resistance"), QStringLiteral("0.01"), {}));
+    QVERIFY(app.injectFault(QStringLiteral("el_inertia_switch"), QStringLiteral("short_gnd"), {}, {}));
+    app.step(20);
+    int fuseRows = 0;
+    for (const auto &fault : app.activeFaults()) {
+        const auto item = fault.toMap();
+        if (item.value(QStringLiteral("targetId")) == QStringLiteral("el_pump_f9")) {
+            ++fuseRows;
+            QCOMPARE(item.value(QStringLiteral("type")).toString(), faultTypeLabel(FaultType::Resistance));
+            const auto detail = item.value(QStringLiteral("detail")).toString();
+            QVERIFY(detail.contains(QStringLiteral("0.01")));
+            QVERIFY(detail.contains(QStringLiteral("Fuse blown")));
+        }
+    }
+    QCOMPARE(fuseRows, 1);
     app.reset();
     check();
     app.setEquipment({QStringLiteral("srs")});
@@ -229,23 +244,31 @@ void tst_App::builtinLessonsFollowTheProfile()
     auto smallTank = hondaProfile();
     auto parameters = smallTank.value(QStringLiteral("parameters")).toObject();
     const auto evidence = parameters.value(QStringLiteral("tankL")).toObject();
-    for (const auto &[name, value] : {std::pair{"tankL", 30.0}, std::pair{"startFuelL", 20.0}}) {
+    for (const auto &[name, value] : {std::pair{"tankL", 30.0}, std::pair{"startFuelL", 20.0},
+                                     std::pair{"lowFuelL", 5.0}, std::pair{"reverseRatio", 0.0}}) {
         auto record = evidence;
         record[QStringLiteral("value")] = value;
         parameters[QLatin1String(name)] = record;
     }
     smallTank[QStringLiteral("parameters")] = parameters;
     writeProfileAddon(root.path(), QStringLiteral("small-tank"), QStringLiteral("small-tank-car"), smallTank);
-    auto markersOnly = hondaProfile();
-    markersOnly[QStringLiteral("parameters")] = QJsonObject();
+    auto wiringOnly = hondaProfile();
+    wiringOnly[QStringLiteral("parameters")] = QJsonObject();
+    writeProfileAddon(root.path(), QStringLiteral("wiring-only"), QStringLiteral("wiring-only-car"), wiringOnly);
+    auto markersOnly = wiringOnly;
+    markersOnly.remove(QStringLiteral("electrical"));
     writeProfileAddon(root.path(), QStringLiteral("markers-only"), QStringLiteral("markers-only-car"), markersOnly);
 
     const QString wheelLesson = QStringLiteral(":/ecusim/scenarios/01_wheel_speed_sensor.json");
     const QString fuelLesson = QStringLiteral(":/ecusim/scenarios/18_fuel_sender_open.json");
+    const QString coolantLesson = QStringLiteral(":/ecusim/scenarios/02_coolant_sensor_open.json");
+    const QString throttleLesson = QStringLiteral(":/ecusim/scenarios/05_throttle_sensor_limp_home.json");
     AppController app;
     QVERIFY(app.waitForAddons());
     const QStringList generic = lessonPaths(app);
     QVERIFY(generic.contains(fuelLesson));
+    QVERIFY(generic.contains(coolantLesson));
+    QVERIFY(generic.contains(throttleLesson));
 
     // Markers only: the generic physics, so every lesson is offered at once.
     app.setVehicleId(QStringLiteral("markers-only-car"));
@@ -259,6 +282,10 @@ void tst_App::builtinLessonsFollowTheProfile()
     // Changed physics: no built-in lesson until it is known to pass on this profile.
     QSignalSpy listChanged(&app, &AppController::scenariosChanged);
     app.setVehicleId(QStringLiteral("small-tank-car"));
+    QVERIFY(!app.reverseGear());
+    app.setSelector(static_cast<int>(Selector::R));
+    QCOMPARE(app.selector(), static_cast<int>(Selector::P));
+    QCOMPARE(app.vehicle().value(QStringLiteral("lowFuelThreshold")).toDouble(), 5.0);
     QVERIFY(app.lessonCheckPending());
     QVERIFY(!lessonPaths(app).contains(wheelLesson));
     app.runScenario(wheelLesson);
@@ -285,6 +312,22 @@ void tst_App::builtinLessonsFollowTheProfile()
     QCOMPARE(app.scenarioName(), app.scenarios().first().toMap().value(QStringLiteral("name")).toString());
     QVERIFY(!app.runStartupScenario(QStringLiteral("999")));
     QVERIFY(app.message().contains(QStringLiteral("No lesson number 999")));
+
+    app.setVehicleId(QStringLiteral("markers-only-car"));
+    app.setVehicleId(QStringLiteral("small-tank-car"));
+    QVERIFY(app.lessonCheckPending());
+    QVERIFY(app.runStartupScenario(wheelLesson));
+    QCOMPARE(app.scenarioState(), QStringLiteral("running"));
+
+    // Even with stock parameters, the wired ECT and TPS need branch faults these lessons do not use.
+    app.setVehicleId(QStringLiteral("wiring-only-car"));
+    QVERIFY(app.lessonCheckPending());
+    QVERIFY(app.waitForLessonCheck());
+    QVERIFY(lessonPaths(app).contains(wheelLesson));
+    QVERIFY(!lessonPaths(app).contains(coolantLesson));
+    QVERIFY(!lessonPaths(app).contains(throttleLesson));
+    app.runScenario(throttleLesson);
+    QVERIFY(app.message().contains(QStringLiteral("written for the generic vehicle")));
 
     app.setVehicleId(QStringLiteral("sedan"));
     QVERIFY(!app.lessonCheckPending());

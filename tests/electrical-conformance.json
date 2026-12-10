@@ -42,6 +42,31 @@
     "value": "unknown"
   },
   {
+    "name": "unknown short return",
+    "path": [
+      "electrical",
+      "shortReturn"
+    ],
+    "value": "missing",
+    "schemaRejects": false
+  },
+  {
+    "name": "battery positive as short return",
+    "path": [
+      "electrical",
+      "shortReturn"
+    ],
+    "value": "battery"
+  },
+  {
+    "name": "non-string short return",
+    "path": [
+      "electrical",
+      "shortReturn"
+    ],
+    "value": 1
+  },
+  {
     "name": "zero resistance",
     "path": [
       "electrical",
@@ -442,8 +467,7 @@
       "nodes",
       "extra\n"
     ],
-    "value": "Extra",
-    "schemaRejects": false
+    "value": "Extra"
   },
   {
     "name": "branch id with a trailing newline",
@@ -455,8 +479,7 @@
       },
       "id"
     ],
-    "value": "el_g603\n",
-    "schemaRejects": false
+    "value": "el_g603\n"
   },
   {
     "name": "current limit on a load",
@@ -765,6 +788,116 @@
     "schemaRejects": false
   },
   {
+    "name": "sensor output with branch current tracking",
+    "path": [
+      "electrical",
+      "branches",
+      {
+        "id": "el_maf_output"
+      },
+      "track"
+    ],
+    "value": {
+      "branch": "el_maf_heater",
+      "fullScaleA": 1,
+      "atZeroV": 1.3,
+      "atFullV": 4
+    }
+  },
+  {
+    "name": "sensor output with a regulator sense input",
+    "path": [
+      "electrical",
+      "branches",
+      {
+        "id": "el_maf_output"
+      }
+    ],
+    "value": {
+      "id": "el_maf_output",
+      "name": "MAF output with regulator sense",
+      "from": "maf_vg",
+      "to": "maf_gnd",
+      "kind": "source",
+      "ohms": 100,
+      "volts": 1.3,
+      "control": "always",
+      "sensor": {
+        "id": "maf",
+        "role": "output"
+      },
+      "lowVolts": 1,
+      "lowSense": {
+        "positive": "maf_vg",
+        "negative": "maf_gnd",
+        "belowV": 2
+      },
+      "evidence": {
+        "value": "MAF output with regulator sense",
+        "status": "estimated",
+        "source": "repair",
+        "locator": "K24Z sheet 8-4"
+      }
+    }
+  },
+  {
+    "name": "potentiometer missing its lower half",
+    "path": [
+      "electrical",
+      "branches",
+      {
+        "id": "el_tpsa_lower"
+      },
+      "sensor"
+    ],
+    "value": {
+      "id": "ect",
+      "role": "thermistor",
+      "pullup": "el_ect_pullup"
+    },
+    "schemaRejects": false
+  },
+  {
+    "name": "potentiometer with two upper halves",
+    "path": [
+      "electrical",
+      "branches",
+      {
+        "id": "el_tpsa_lower"
+      },
+      "sensor",
+      "role"
+    ],
+    "value": "upper",
+    "schemaRejects": false
+  },
+  {
+    "name": "potentiometer halves with unequal track resistance",
+    "path": [
+      "electrical",
+      "branches",
+      {
+        "id": "el_tpsa_lower"
+      },
+      "ohms"
+    ],
+    "value": 2100,
+    "schemaRejects": false
+  },
+  {
+    "name": "potentiometer halves with different wiper nodes",
+    "path": [
+      "electrical",
+      "branches",
+      {
+        "id": "el_tpsa_lower"
+      },
+      "from"
+    ],
+    "value": "tpsb_s",
+    "schemaRejects": false
+  },
+  {
     "name": "current limit below 1 mA",
     "path": [
       "electrical",
@@ -795,6 +928,90 @@
       "highV"
     ],
     "value": 0.1,
+    "schemaRejects": false
+  },
+  {
+    "name": "sensor low threshold above the default high threshold",
+    "path": [
+      "electrical",
+      "sensors",
+      "map"
+    ],
+    "value": {
+      "positive": "map_pcm",
+      "negative": "pcm_gnd",
+      "evidence": {
+        "value": "MAP terminal C11",
+        "status": "documented",
+        "source": "esm",
+        "locator": "ESM ECM/PCM Inputs and Outputs",
+        "note": "MAP input at C11."
+      },
+      "lowV": 4.95
+    },
+    "schemaRejects": false
+  },
+  {
+    "name": "sensor high threshold below the default low threshold",
+    "path": [
+      "electrical",
+      "sensors",
+      "map"
+    ],
+    "value": {
+      "positive": "map_pcm",
+      "negative": "pcm_gnd",
+      "evidence": {
+        "value": "MAP terminal C11",
+        "status": "documented",
+        "source": "esm",
+        "locator": "ESM ECM/PCM Inputs and Outputs",
+        "note": "MAP input at C11."
+      },
+      "highV": 0.04
+    },
+    "schemaRejects": false
+  },
+  {
+    "name": "sensor low threshold equal to the default high threshold",
+    "path": [
+      "electrical",
+      "sensors",
+      "map"
+    ],
+    "value": {
+      "positive": "map_pcm",
+      "negative": "pcm_gnd",
+      "evidence": {
+        "value": "MAP terminal C11",
+        "status": "documented",
+        "source": "esm",
+        "locator": "ESM ECM/PCM Inputs and Outputs",
+        "note": "MAP input at C11."
+      },
+      "lowV": 4.92
+    },
+    "schemaRejects": false
+  },
+  {
+    "name": "sensor high threshold equal to the default low threshold",
+    "path": [
+      "electrical",
+      "sensors",
+      "map"
+    ],
+    "value": {
+      "positive": "map_pcm",
+      "negative": "pcm_gnd",
+      "evidence": {
+        "value": "MAP terminal C11",
+        "status": "documented",
+        "source": "esm",
+        "locator": "ESM ECM/PCM Inputs and Outputs",
+        "note": "MAP input at C11."
+      },
+      "highV": 0.08
+    },
     "schemaRejects": false
   }
 ]

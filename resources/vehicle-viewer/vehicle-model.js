@@ -325,18 +325,20 @@ export function createVehicle() {
             material.color.set(["fault", "busoff", "nopower"].includes(ecus.get(id)?.state) ? 0xca8131 : ecus.get(id)?.state === "sleep" ? 0x415260 : systemColors[id.toUpperCase()] ?? 0x387b87);
         }
         for (const [i, side] of ["l", "r"].entries()) {
-            const low = Boolean(v.lowBeam && !(side === "l" && v.bulbLowLeftOpen));
+            const low = Boolean(side === "l" ? v.lowBeamLeft ?? (v.lowBeam && !v.bulbLowLeftOpen) : v.lowBeamRight ?? v.lowBeam);
+            const high = Boolean((side === "l" ? v.highBeamLeft : v.highBeamRight) ?? v.highBeam);
             setLamp("low:" + side, low, 0xf5f1de, 2.8);
-            setLamp("high:" + side, Boolean(v.highBeam), 0xe2f2ff, 5);
-            setLamp("park:" + side, Boolean(v.parkLamps), 0xd6eaff, 1.1);
-            setLamp("tail:" + side, Boolean(v.parkLamps || v.braking), 0xff0010, v.braking ? 1.6 : .3);
+            setLamp("high:" + side, high, 0xe2f2ff, 5);
+            const park = Boolean((side === "l" ? v.parkLeft : v.parkRight) ?? v.parkLamps);
+            setLamp("park:" + side, park, 0xd6eaff, 1.1);
+            setLamp("tail:" + side, Boolean((v.tailLamps ?? v.parkLamps) || v.braking), 0xff0010, v.braking ? 1.6 : .3);
             setLamp("turn:" + side, side === "l" ? v.turnLeftLamp : v.turnRightLamp, 0xff7500, 2.2);
             setLamp("mirror:" + side, side === "l" ? v.turnLeftLamp : v.turnRightLamp, 0xff7500, 1.5);
             setLamp("reverse:" + side, Boolean(v.reversing), 0xe7f4ff, 3);
             // Each headlamp lights the road ahead: a dipped pool, or a longer, narrower main beam.
-            beams[i].intensity = v.highBeam ? 150 : low ? 70 : 0;
-            beams[i].angle = v.highBeam ? .26 : .34;
-            beams[i].target.position.y = v.highBeam ? -.4 : -1.3;
+            beams[i].intensity = high ? 150 : low ? 70 : 0;
+            beams[i].angle = high ? .26 : .34;
+            beams[i].target.position.y = high ? -.4 : -1.3;
         }
         setLamp("stop:center", Boolean(v.braking), 0xff0010, 1.6);
         for (let i = 0; i < 4; i++) {

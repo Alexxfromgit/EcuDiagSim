@@ -7,8 +7,6 @@ This is an initial simulation profile, not a complete reproduction of Honda cont
 ## Available now
 
 - Owner-manual dimensions, fuel capacity and displacement drive the plant and GLB scale.
-- Five forward ratios and reverse use a provisional Honda Japan CU2 reference. Their European
-  MM7A applicability is not established. All such values are explicitly marked estimated.
 - Honda's 2009 European service manual (ESM) supplies the K24Z3 automatic's kerb mass (1,607 kg),
   MM7A ratios and final drive, 800 rpm idle and 7,300 rpm fuel cutoff. Tyres remain provisionally
   235/45R18; loaded radius and the engine torque curve still need evidence.
@@ -21,7 +19,7 @@ This is an initial simulation profile, not a complete reproduction of Honda cont
   default: it makes the PCM read the sourced MAF circuit, but its oxygen sensor is the generic
   narrowband cell, whereas the K24Z3 uses an A/F sensor (C29/C30) that is not modelled.
 
-- A 107-branch DC circuit represents the battery/body/engine returns, starting interlock and
+- A 120-branch DC circuit represents the battery/body/engine returns, starting interlock and
   relay, starter solenoid/motor, main 100 A and ignition 50 A fuses, cabin fuel-pump 9 fuse
   (which also feeds PCM C10 IG1), FI MAIN 17, PGM-FI relays 1 and 2, PCM A7/A16 drivers, the
   inertia cutoff upstream of relay 2, and the G101/G603 returns. G101 is shared by the P/N
@@ -39,7 +37,8 @@ This is an initial simulation profile, not a complete reproduction of Honda cont
   Their key-on and running voltages match the PCM terminal table. ELD circuit faults set P1297/P1298.
 - Lighting: AS LT MAIN 50 A and DR LT MAIN 40 A behind the ELD feed the MICU lamp outputs through
   their own fuses (driver's 30/28/27, passenger's 4/1/2) to 55 W low beams, 60 W high beams and 5 W
-  small lamps, returning through G302 (left front), G201 (right front) and G901 (rear).
+  position, tail and license-plate bulbs (30 W total). The lamps return through G302 (left front),
+  G201 (right front) and G901 (rear). The BCM drives these loads, including during actuator tests.
 - Engine sensors on the PCM 5 V supplies: VCC1/SG1 (C13/C14) feed the MAP sensor (C11) and the
   output shaft speed sensor supply; SG2 (B34) returns ECT1 (B24) and IAT (B32) against PCM
   pull-ups; VCC3/SG3 (C12/C43) feed both throttle position tracks (C20, C21); the pedal sensor
@@ -84,16 +83,15 @@ electrical branches use the separate extracted functional circuit and do not acq
 wire routes.
 
 Circuit resistances, pickup currents and consumer voltage/current thresholds are estimates. The
-battery capacity, internal resistance, open-circuit curve and charge acceptance are generic
-lead-acid estimates, and its surface-charge settling is shortened to seconds for interactive
-training. Motors and bulbs use constant resistance; this omits inrush, back EMF and cold-
-filament current. Fuse clearing selects the largest overload above twice the rating, without a
-time/current curve. The alternator conducts forward only and is capped at an estimated 100 A; it
-has no speed dependence or temperature compensation. The P1297/P1298 thresholds and debounce are
+battery internal resistance, open-circuit curve and charge acceptance are generic lead-acid
+estimates, and its surface-charge settling is shortened to seconds for interactive training.
+Motors and bulbs use constant resistance, which omits inrush, back EMF and cold-filament current.
+Fuse clearing selects the largest overload above twice the rating without a time/current curve.
+The alternator conducts forward only and is capped at its 105 A rating, with no speed dependence
+or temperature compensation. The P1297/P1298 thresholds and debounce are
 estimates. ALTC is represented by its documented average voltage; the PCM strategy that lowers
 the set-point is not documented and not modelled. The ELD characteristic direction and full
-scale are estimated. Lamp fuse numbers and grounds are lumped because sheet 19-2 is a low-
-resolution scan, and the light mains are assumed to pass through the ELD with No.3-1. PCM A7
+scale are estimated. The light mains are assumed to pass through the ELD with No.3-1. PCM A7
 follows C10 IG1 as a sense switch, not firmware. Pump prime occurs on an ignition cycle, not on
 every possible PCM restart. Loss of pump supply stops the engine without calibrated residual
 fuel pressure. The inertia cutoff is a normally closed branch; its open fault represents a
@@ -102,8 +100,7 @@ circuits are assembly areas with estimated coordinates; connectors and ground st
 location evidence remain available in the list and voltmeter without a 3D marker.
 
 Profile records contain source, locator, status and an explanatory note. A documented source
-does not establish applicability to every year, market, gearbox or equipment variant. The
-same-generation Japanese transmission reference is retained as an estimate, not EU proof.
+does not establish applicability to every year, market, gearbox or equipment variant.
 
 ## Local preparation
 

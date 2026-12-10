@@ -13,12 +13,17 @@ MAX_PROFILE_AIR_GPS = 500
 # kMaxProfileSpeedKph and kMaxProfileFuelLph: within the 400 km/h wheel speed sensors and CAN FuelRate.
 MAX_PROFILE_SPEED_KPH = 380
 MAX_PROFILE_FUEL_LPH = 640
+# Wired sensor defaults from Sensor::Config.
+DEFAULT_SENSOR_LOW_V = 0.08
+DEFAULT_SENSOR_HIGH_V = 4.92
 
 
 def max_geared_speed_kph(p):
     """VehicleParameters.h maxGearedSpeedKph: the tallest gear, forward or reverse (0: none), at the rev limiter."""
-    tallest = min([p["ratios"][-1]] + ([p["reverseRatio"]] if p["reverseRatio"] > 0 else []))
-    return (p["redlineRpm"] + REV_LIMITER_OVERSHOOT_RPM) / 60.0 / (tallest * p["finalDrive"]) \
+    tallest = p["ratios"][-1]
+    if p["reverseRatio"] > 0:
+        tallest = min(tallest, p["reverseRatio"])
+    return (p["redlineRpm"] + REV_LIMITER_OVERSHOOT_RPM) / 60.0 / p["finalDrive"] / tallest \
         * 2.0 * math.pi * p["wheelRadiusM"] * 3.6
 
 
@@ -43,7 +48,7 @@ def text(value):
 
 
 def number(value):
-    return type(value) in (int, float) and math.isfinite(value)
+    return type(value) is int or (type(value) is float and math.isfinite(value))
 
 
 def validate_profile(profile, simulation):
@@ -52,8 +57,8 @@ def validate_profile(profile, simulation):
         if not condition:
             raise ValueError(message)
 
-    # Integral floats (2.0) are accepted, as Qt's JSON reader and the schema do.
-    require(type(profile.get("profileVersion")) in (int, float) and profile.get("profileVersion") in (1, 2)
+    version = profile.get("profileVersion")
+    require(number(version) and version in (1, 2)
             and profile.get("simulation") == simulation and text(profile.get("summary")),
             "Invalid profile version, simulation or summary")
     require(set(profile) <= {"profileVersion", "simulation", "summary", "sources", "parameters", "markers", "modelRotationDeg", "electrical"},
@@ -130,7 +135,7 @@ def validate_profile(profile, simulation):
         require(isinstance(value, list) and len(value) == 3
                 and all(number(v) and abs(v) <= 20 for v in value), f"Invalid marker coordinates: {key}")
     if "electrical" in profile:
-        require(profile["profileVersion"] == 2 and simulation == "automatic-car",
+        require(version == 2 and simulation == "automatic-car",
                 "Electrical circuits require profile version 2 and an automatic car")
         validate_electrical(profile["electrical"], record)
         # A wired MAF replaces the engine-sized one; its characteristic must cover the engine.
@@ -176,15 +181,17 @@ def validate_electrical(circuit, evidence):
                 and isinstance(v["negative"], str) and v["negative"] in nodes and v["positive"] != v["negative"])
 
     identifier = re.compile(r"[a-z][a-z0-9_]{0,63}\Z")
-    require(isinstance(circuit, dict) and {"nodes", "branches", "consumers", "primeMs", "evidence"} <= set(circuit)
-            and set(circuit) <= {"nodes", "branches", "consumers", "primeMs", "evidence", "battery", "signals",
-                                 "sensors"},
+    required = {"nodes", "branches", "consumers", "primeMs", "evidence"}
+    require(isinstance(circuit, dict) and required <= set(circuit) <= required | {"shortReturn", "battery", "signals", "sensors"},
             "Invalid circuit sections")
     require(bounded(circuit["primeMs"], 0, 10000) and int(circuit["primeMs"]) == circuit["primeMs"]
             and evidence(circuit["evidence"]), "Invalid circuit timing/evidence")
     nodes, branches, consumers = circuit["nodes"], circuit["branches"], circuit["consumers"]
     require(isinstance(nodes, dict) and 2 <= len(nodes) <= 96 and {"battery", "ground"} <= set(nodes)
             and all(identifier.fullmatch(k) and label(v) for k, v in nodes.items()), "Invalid circuit nodes")
+    short_return = circuit.get("shortReturn", "ground")
+    require(isinstance(short_return, str) and short_return in nodes and short_return != "battery",
+            "Invalid circuit short return")
     if "battery" in circuit:
         battery = circuit["battery"]
         require(isinstance(battery, dict) and set(battery) == {"ohms", "capacityAh", "initialSoc", "evidence"}
@@ -204,13 +211,14 @@ def validate_electrical(circuit, evidence):
                     and {"positive", "negative", "evidence"} <= set(s)
                     <= {"positive", "negative", "curve", "lowV", "highV", "evidence"}
                     and all(k not in s or (number(s[k]) and 0 <= s[k] <= 5) for k in ("lowV", "highV"))
-                    and s.get("lowV", 0) < s.get("highV", 5)
+                    and s.get("lowV", DEFAULT_SENSOR_LOW_V) < s.get("highV", DEFAULT_SENSOR_HIGH_V)
                     and isinstance(s["positive"], str) and s["positive"] in nodes
                     and isinstance(s["negative"], str) and s["negative"] in nodes and s["positive"] != s["negative"]
                     and evidence(s["evidence"]) and ("curve" not in s or curve(s["curve"])),
                     "Invalid circuit sensor")
     require(isinstance(branches, list) and 1 <= len(branches) <= 160, "Invalid circuit branches")
     kinds = {}
+    sensor_elements = {}
     for b in branches:
         require(isinstance(b, dict) and {"id", "name", "from", "to", "kind", "ohms", "evidence"} <= set(b)
                 and set(b) <= {"id", "name", "from", "to", "kind", "ohms", "volts", "evidence", "control", "coil", "pullInA",
@@ -255,6 +263,10 @@ def validate_electrical(circuit, evidence):
                     and (isinstance(s.get("pullup"), str) if role == "thermistor" else "pullup" not in s)
                     and not (b["kind"] == "source" and ("track" in b or "lowVolts" in b)),
                     "Invalid circuit sensor element")
+            elements = sensor_elements.setdefault(s["id"], {})
+            require(role not in ("upper", "lower") or role not in elements,
+                    "Duplicate potentiometer half")
+            elements[role] = b
         kinds[b["id"]] = b["kind"]
     for b in branches:
         # A relay coil may be a load (pickup current) or a source (follows its active state).
@@ -264,9 +276,17 @@ def validate_electrical(circuit, evidence):
         require("pullup" not in b.get("sensor", {}) or kinds.get(b["sensor"]["pullup"]) == "load",
                 "Thermistor pull-up must be a load")
     for name in sensors:
-        require(any(b.get("sensor", {}).get("id") == name for b in branches), "Circuit sensor has no element")
+        elements = sensor_elements.get(name, {})
+        require(elements, "Circuit sensor has no element")
+        upper, lower = elements.get("upper"), elements.get("lower")
+        if upper or lower:
+            require(upper and lower and upper["ohms"] == lower["ohms"] and upper["to"] == lower["from"],
+                    "Potentiometer needs matched upper and lower halves sharing a wiper")
     require(isinstance(consumers, dict) and bool(consumers)
-            and set(consumers) <= {"ECM", "TCM", "starter", "fuel_pump", "alternator"}, "Invalid circuit consumers")
+            and set(consumers) <= {"ECM", "TCM", "starter", "fuel_pump", "alternator", "low_beam_left",
+                                   "low_beam_right", "high_beam_left", "high_beam_right", "parking",
+                                   "parking_right", "parking_rear"},
+            "Invalid circuit consumers")
     for name, c in consumers.items():
         # The alternator binding observes a source's output; every other binding observes a load.
         load_kind = "source" if name == "alternator" else "load"
