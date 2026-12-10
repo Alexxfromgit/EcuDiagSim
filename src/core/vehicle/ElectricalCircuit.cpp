@@ -306,8 +306,11 @@ void ElectricalCircuit::step(qint64 nowMs, double batteryV, const QHash<QString,
     const auto contactState = [&] {
         QByteArray state;
         for (const auto *relay : relays) state.append(static_cast<char>(relay->closed));
-        for (const auto *source : sources)
-            state.append(static_cast<char>(source->closed | (source->active << 1) | (source->limited << 2)));
+        for (const auto *source : sources) {
+            state.append(static_cast<char>(source->closed));
+            state.append(static_cast<char>(source->active));
+            state.append(static_cast<char>(source->limited));
+        }
         state.append(static_cast<char>(m_batteryConducting));
         return state;
     };
