@@ -1,7 +1,7 @@
 {
   "profileVersion": 2,
   "simulation": "automatic-car",
-  "summary": "Honda starting, PGM-FI, charging and headlamp circuits with a battery model, a 2-second fuel prime, a shared G101 ground and PCM charging inputs (ALTL, ALTC, ALTF, ELD). Connectivity and terminal voltages are sourced; resistances, battery data, relay pickup and fuse clearing are estimates. Other diagnostics remain generic.",
+  "summary": "Honda starting, PGM-FI, charging, headlamp and engine-sensor circuits with a battery model, a 2-second fuel prime, a shared G101 ground, PCM charging inputs (ALTL, ALTC, ALTF, ELD) and the PCM 5 V sensor supplies and returns (MAP, ECT1, IAT, MAF, two throttle and two pedal tracks). Connectivity and terminal voltages are sourced; resistances, battery data, sensor characteristics between documented points, relay pickup and fuse clearing are estimates. Other diagnostics remain generic.",
   "sources": {
     "owners": {
       "title": "Honda Accord owner manual, Russian edition (2008 PDF)",
@@ -569,7 +569,38 @@
       "alt_fr": "Alternator FR terminal, pin 4",
       "eld_out": "ELD A3 output (BLU/BLK)",
       "eld_pcm": "PCM A24 ELD input",
-      "g301": "Ground G301 (ELD)"
+      "g301": "Ground G301 (ELD)",
+      "vcc1": "PCM C13 VCC1 sensor supply (YEL/RED)",
+      "map_vcc": "MAP sensor pin 1 / output shaft speed sensor pin 1 (YEL/RED, 24-pin junction)",
+      "sg1": "MAP sensor pin 3 / output shaft speed sensor pin 3 (GRN/WHT, SG1)",
+      "map_out": "MAP sensor pin 2 output",
+      "map_pcm": "PCM C11 MAP input (GRN/RED)",
+      "sg2": "SG2 splice (GRN/BLK): ECT1 pin 2, MAF/IAT pin 4",
+      "ect_pcm": "PCM B24 ECT1 input (RED/WHT)",
+      "ect_s": "ECT1 sensor pin 1",
+      "iat_pcm": "PCM B32 IAT input (RED/YEL)",
+      "iat_s": "MAF/IAT sensor pin 5 (IAT)",
+      "vcc3": "PCM C12 VCC3 sensor supply (BLU)",
+      "tb_vcc": "Throttle body pin 2 (TP sensor supply)",
+      "tb_sg": "Throttle body pin 4 (GRN, SG3)",
+      "tpsa_pcm": "PCM C20 TPSA input (RED/BLK)",
+      "tpsa_s": "Throttle body pin 1 (TP sensor A)",
+      "tpsb_pcm": "PCM C21 TPSB input (RED/BLU)",
+      "tpsb_s": "Throttle body pin 3 (TP sensor B)",
+      "vcc4": "PCM A26 VCC4 sensor supply (RED/BLK)",
+      "app_vcc4": "Accelerator pedal sensor pin 3 (sensor A supply)",
+      "app_sg4": "Accelerator pedal sensor pin 2 (BLU/RED, SG4)",
+      "appa_pcm": "PCM A18 APSA input (YEL/BLK)",
+      "appa_s": "Accelerator pedal sensor pin 1 (sensor A)",
+      "vcc5": "PCM A25 VCC5 sensor supply (BRN/WHT)",
+      "app_vcc5": "Accelerator pedal sensor pin 6 (sensor B supply)",
+      "app_sg5": "Accelerator pedal sensor pin 5 (GRN, SG5)",
+      "appb_pcm": "PCM A19 APSB input (BLK)",
+      "appb_s": "Accelerator pedal sensor pin 4 (sensor B)",
+      "maf_ig": "MAF/IAT sensor pin 3 supply (YEL/BLK)",
+      "maf_gnd": "MAF/IAT sensor pin 2 (BLK/BLU) / PCM B33 VG-",
+      "maf_vg": "MAF/IAT sensor pin 1 output",
+      "maf_vg_pcm": "PCM B31 VG+ input (RED/BLK)"
     },
     "branches": [
       {
@@ -1576,6 +1607,782 @@
           "locator": "Printed 463 / PDF 465, K24Z charging sheet 2",
           "note": "Drawn as a 5 V pull-up inside the PCM: an open ELD output reads high (P1298). Branch resistance and any pickup value are estimated, not measured Honda specifications."
         }
+      },
+      {
+        "id": "el_vcc1",
+        "name": "PCM C13 VCC1 sensor supply",
+        "from": "vcc1",
+        "to": "pcm_gnd",
+        "kind": "source",
+        "ohms": 1,
+        "volts": 5.0,
+        "control": "always",
+        "coil": "el_pcm_load",
+        "pullInA": 0.1,
+        "maxA": 0.05,
+        "evidence": {
+          "value": {
+            "volts": 5.0
+          },
+          "status": "derived",
+          "source": "repair",
+          "locator": "Printed 228-232 / PDF 229-233, K24Z PCM terminal table",
+          "note": "C13 VCC1 reads about 5.0 V with the ignition ON (documented). Each VCC output is a separate supply held while the PCM is powered; the 1 Ohm output resistance and 50 mA short-circuit limit are estimates."
+        }
+      },
+      {
+        "id": "el_vcc1_wire",
+        "name": "VCC1 wire C13 to MAP sensor pin 1 (YEL/RED)",
+        "from": "vcc1",
+        "to": "map_vcc",
+        "kind": "wire",
+        "ohms": 0.02,
+        "evidence": {
+          "value": "functional circuit extraction",
+          "status": "derived",
+          "source": "repair",
+          "locator": "Printed 474 / PDF 487, K24Z sheet 8-4",
+          "note": "YEL/RED from C13 VCC1 through the 24-pin junction (pins 16/17) to MAP pin 1 and the output shaft speed sensor pin 1. Connection, pin and wire colour from the cited sheet; the harness resistance is an estimate, not a measured Honda specification."
+        }
+      },
+      {
+        "id": "el_sg1_wire",
+        "name": "SG1 wire C14 to MAP sensor pin 3 (GRN/WHT)",
+        "from": "pcm_gnd",
+        "to": "sg1",
+        "kind": "wire",
+        "ohms": 0.02,
+        "evidence": {
+          "value": "functional circuit extraction",
+          "status": "derived",
+          "source": "repair",
+          "locator": "Printed 474 / PDF 487, K24Z sheet 8-4",
+          "note": "GRN/WHT from C14 SG1 through the 24-pin junction (pins 13/14) to MAP pin 3 and the output shaft speed sensor pin 3. C14 reads less than 0.5 V (PDF 233). Connection, pin and wire colour from the cited sheet; the harness resistance is an estimate, not a measured Honda specification."
+        }
+      },
+      {
+        "id": "el_map_wire",
+        "name": "MAP signal wire C11 to sensor pin 2 (GRN/RED)",
+        "from": "map_pcm",
+        "to": "map_out",
+        "kind": "wire",
+        "ohms": 0.02,
+        "evidence": {
+          "value": "functional circuit extraction",
+          "status": "derived",
+          "source": "repair",
+          "locator": "Printed 474 / PDF 487, K24Z sheet 8-4",
+          "note": "Connection, pin and wire colour from the cited sheet; the harness resistance is an estimate, not a measured Honda specification."
+        }
+      },
+      {
+        "id": "el_map_upper",
+        "name": "MAP sensor C11 track, supply side",
+        "from": "map_vcc",
+        "to": "map_out",
+        "kind": "load",
+        "ohms": 5000,
+        "evidence": {
+          "value": "functional circuit extraction",
+          "status": "estimated",
+          "source": "repair",
+          "locator": "Printed 474 / PDF 487, K24Z sheet 8-4",
+          "note": "Potentiometer track of MAP sensor C11, split by the simulation so that a healthy circuit delivers the nominal voltage; the track resistance is an estimate."
+        },
+        "sensor": {
+          "id": "map",
+          "role": "upper"
+        }
+      },
+      {
+        "id": "el_map_lower",
+        "name": "MAP sensor C11 track, return side",
+        "from": "map_out",
+        "to": "sg1",
+        "kind": "load",
+        "ohms": 5000,
+        "evidence": {
+          "value": "functional circuit extraction",
+          "status": "estimated",
+          "source": "repair",
+          "locator": "Printed 474 / PDF 487, K24Z sheet 8-4",
+          "note": "Potentiometer track of MAP sensor C11, split by the simulation so that a healthy circuit delivers the nominal voltage; the track resistance is an estimate."
+        },
+        "sensor": {
+          "id": "map",
+          "role": "lower"
+        }
+      },
+      {
+        "id": "el_map_pulldown",
+        "name": "PCM MAP sensor C11 input pull-down",
+        "from": "map_pcm",
+        "to": "pcm_gnd",
+        "kind": "load",
+        "ohms": 1000000,
+        "evidence": {
+          "value": "functional circuit extraction",
+          "status": "estimated",
+          "source": "repair",
+          "locator": "Printed 474 / PDF 487, K24Z sheet 8-4",
+          "note": "Represented as a PCM input pull-down so an open signal reads low, as the low-voltage DTC causes (harness, sensor) imply; the 1 MOhm value is an estimate."
+        }
+      },
+      {
+        "id": "el_oss_supply",
+        "name": "Output shaft speed sensor supply (signal B38 not modelled)",
+        "from": "map_vcc",
+        "to": "sg1",
+        "kind": "load",
+        "ohms": 500,
+        "evidence": {
+          "value": "functional circuit extraction",
+          "status": "estimated",
+          "source": "repair",
+          "locator": "Printed 474 / PDF 487, K24Z sheet 8-4",
+          "note": "Shares VCC1 and SG1 with the MAP sensor (sheet 8-4). Only its supply load is represented; the speed signal and P0720 are not modelled. The 10 mA draw is an estimate."
+        }
+      },
+      {
+        "id": "el_sg2_wire",
+        "name": "SG2 wire B34 to the ECT1 / IAT return splice (GRN/BLK)",
+        "from": "pcm_gnd",
+        "to": "sg2",
+        "kind": "wire",
+        "ohms": 0.02,
+        "evidence": {
+          "value": "functional circuit extraction",
+          "status": "derived",
+          "source": "repair",
+          "locator": "Printed 474 / PDF 487, K24Z sheet 8-4",
+          "note": "GRN/BLK from B34 SG2 through the 12-pin junction to ECT1 pin 2 and MAF/IAT pin 4; B34 reads less than 0.5 V (PDF 233). The splice also serves transmission sensors (off-sheet R, S, T), not modelled. Connection, pin and wire colour from the cited sheet; the harness resistance is an estimate, not a measured Honda specification."
+        }
+      },
+      {
+        "id": "el_ect_pullup",
+        "name": "PCM B24 ECT1 input pull-up",
+        "from": "pcm_5v",
+        "to": "ect_pcm",
+        "kind": "load",
+        "ohms": 2200,
+        "evidence": {
+          "value": "functional circuit extraction",
+          "status": "estimated",
+          "source": "repair",
+          "locator": "Printed 474 / PDF 487, K24Z sheet 8-4",
+          "note": "Drawn as a pull-up inside the PCM: an open sensor or return reads high (P0118). The 2.2 kOhm value is an estimate."
+        }
+      },
+      {
+        "id": "el_ect_wire",
+        "name": "ECT1 signal wire B24 to sensor pin 1 (RED/WHT)",
+        "from": "ect_pcm",
+        "to": "ect_s",
+        "kind": "wire",
+        "ohms": 0.02,
+        "evidence": {
+          "value": "functional circuit extraction",
+          "status": "derived",
+          "source": "repair",
+          "locator": "Printed 474 / PDF 487, K24Z sheet 8-4",
+          "note": "Connection, pin and wire colour from the cited sheet; the harness resistance is an estimate, not a measured Honda specification."
+        }
+      },
+      {
+        "id": "el_ect",
+        "name": "Engine coolant temperature sensor 1 (thermistor)",
+        "from": "ect_s",
+        "to": "sg2",
+        "kind": "load",
+        "ohms": 2200,
+        "evidence": {
+          "value": "functional circuit extraction",
+          "status": "estimated",
+          "source": "repair",
+          "locator": "Printed 474 / PDF 487, K24Z sheet 8-4",
+          "note": "NTC thermistor between the signal and SG2; the simulation sizes it so the PCM reads the characteristic voltage for the coolant temperature."
+        },
+        "sensor": {
+          "id": "ect",
+          "role": "thermistor",
+          "pullup": "el_ect_pullup"
+        }
+      },
+      {
+        "id": "el_iat_pullup",
+        "name": "PCM B32 IAT input pull-up",
+        "from": "pcm_5v",
+        "to": "iat_pcm",
+        "kind": "load",
+        "ohms": 2200,
+        "evidence": {
+          "value": "functional circuit extraction",
+          "status": "estimated",
+          "source": "repair",
+          "locator": "Printed 474 / PDF 487, K24Z sheet 8-4",
+          "note": "Drawn as a pull-up inside the PCM: an open sensor or return reads high (P0113). The 2.2 kOhm value is an estimate."
+        }
+      },
+      {
+        "id": "el_iat_wire",
+        "name": "IAT signal wire B32 to MAF/IAT pin 5 (RED/YEL)",
+        "from": "iat_pcm",
+        "to": "iat_s",
+        "kind": "wire",
+        "ohms": 0.02,
+        "evidence": {
+          "value": "functional circuit extraction",
+          "status": "derived",
+          "source": "repair",
+          "locator": "Printed 474 / PDF 487, K24Z sheet 8-4",
+          "note": "Connection, pin and wire colour from the cited sheet; the harness resistance is an estimate, not a measured Honda specification."
+        }
+      },
+      {
+        "id": "el_iat",
+        "name": "Intake air temperature sensor (thermistor in the MAF housing)",
+        "from": "iat_s",
+        "to": "sg2",
+        "kind": "load",
+        "ohms": 2200,
+        "evidence": {
+          "value": "functional circuit extraction",
+          "status": "estimated",
+          "source": "repair",
+          "locator": "Printed 474 / PDF 487, K24Z sheet 8-4",
+          "note": "NTC thermistor between the signal and SG2 (MAF/IAT pins 5 and 4); sized by the simulation as for ECT1."
+        },
+        "sensor": {
+          "id": "iat",
+          "role": "thermistor",
+          "pullup": "el_iat_pullup"
+        }
+      },
+      {
+        "id": "el_vcc3",
+        "name": "PCM C12 VCC3 sensor supply",
+        "from": "vcc3",
+        "to": "pcm_gnd",
+        "kind": "source",
+        "ohms": 1,
+        "volts": 5.0,
+        "control": "always",
+        "coil": "el_pcm_load",
+        "pullInA": 0.1,
+        "maxA": 0.05,
+        "evidence": {
+          "value": {
+            "volts": 5.0
+          },
+          "status": "derived",
+          "source": "repair",
+          "locator": "Printed 228-232 / PDF 229-233, K24Z PCM terminal table",
+          "note": "C12 VCC3 reads about 5.0 V with the ignition ON (documented). Each VCC output is a separate supply held while the PCM is powered; the 1 Ohm output resistance and 50 mA short-circuit limit are estimates."
+        }
+      },
+      {
+        "id": "el_vcc3_wire",
+        "name": "VCC3 wire C12 to throttle body pin 2 (BLU)",
+        "from": "vcc3",
+        "to": "tb_vcc",
+        "kind": "wire",
+        "ohms": 0.02,
+        "evidence": {
+          "value": "functional circuit extraction",
+          "status": "derived",
+          "source": "repair",
+          "locator": "Printed 476 / PDF 491, K24Z sheet 8-8",
+          "note": "Connection, pin and wire colour from the cited sheet; the harness resistance is an estimate, not a measured Honda specification."
+        }
+      },
+      {
+        "id": "el_sg3_wire",
+        "name": "SG3 wire C43 to throttle body pin 4 (GRN)",
+        "from": "pcm_gnd",
+        "to": "tb_sg",
+        "kind": "wire",
+        "ohms": 0.02,
+        "evidence": {
+          "value": "functional circuit extraction",
+          "status": "derived",
+          "source": "repair",
+          "locator": "Printed 476 / PDF 491, K24Z sheet 8-8",
+          "note": "GRN from C43 SG3 to throttle body pin 4; C43 reads less than 0.5 V (PDF 233). Connection, pin and wire colour from the cited sheet; the harness resistance is an estimate, not a measured Honda specification."
+        }
+      },
+      {
+        "id": "el_tpsa_wire",
+        "name": "TP sensor A signal wire C20 to throttle body pin 1 (RED/BLK)",
+        "from": "tpsa_pcm",
+        "to": "tpsa_s",
+        "kind": "wire",
+        "ohms": 0.02,
+        "evidence": {
+          "value": "functional circuit extraction",
+          "status": "derived",
+          "source": "repair",
+          "locator": "Printed 476 / PDF 491, K24Z sheet 8-8",
+          "note": "Connection, pin and wire colour from the cited sheet; the harness resistance is an estimate, not a measured Honda specification."
+        }
+      },
+      {
+        "id": "el_tpsa_upper",
+        "name": "TP sensor A C20 track, supply side",
+        "from": "tb_vcc",
+        "to": "tpsa_s",
+        "kind": "load",
+        "ohms": 2000,
+        "evidence": {
+          "value": "functional circuit extraction",
+          "status": "estimated",
+          "source": "repair",
+          "locator": "Printed 476 / PDF 491, K24Z sheet 8-8",
+          "note": "Potentiometer track of TP sensor A C20, split by the simulation so that a healthy circuit delivers the nominal voltage; the track resistance is an estimate."
+        },
+        "sensor": {
+          "id": "tps",
+          "role": "upper"
+        }
+      },
+      {
+        "id": "el_tpsa_lower",
+        "name": "TP sensor A C20 track, return side",
+        "from": "tpsa_s",
+        "to": "tb_sg",
+        "kind": "load",
+        "ohms": 2000,
+        "evidence": {
+          "value": "functional circuit extraction",
+          "status": "estimated",
+          "source": "repair",
+          "locator": "Printed 476 / PDF 491, K24Z sheet 8-8",
+          "note": "Potentiometer track of TP sensor A C20, split by the simulation so that a healthy circuit delivers the nominal voltage; the track resistance is an estimate."
+        },
+        "sensor": {
+          "id": "tps",
+          "role": "lower"
+        }
+      },
+      {
+        "id": "el_tpsa_pulldown",
+        "name": "PCM TP sensor A C20 input pull-down",
+        "from": "tpsa_pcm",
+        "to": "pcm_gnd",
+        "kind": "load",
+        "ohms": 1000000,
+        "evidence": {
+          "value": "functional circuit extraction",
+          "status": "estimated",
+          "source": "repair",
+          "locator": "Printed 476 / PDF 491, K24Z sheet 8-8",
+          "note": "Represented as a PCM input pull-down so an open signal reads low, as the low-voltage DTC causes (harness, sensor) imply; the 1 MOhm value is an estimate."
+        }
+      },
+      {
+        "id": "el_tpsb_wire",
+        "name": "TP sensor B signal wire C21 to throttle body pin 3 (RED/BLU)",
+        "from": "tpsb_pcm",
+        "to": "tpsb_s",
+        "kind": "wire",
+        "ohms": 0.02,
+        "evidence": {
+          "value": "functional circuit extraction",
+          "status": "derived",
+          "source": "repair",
+          "locator": "Printed 476 / PDF 491, K24Z sheet 8-8",
+          "note": "Connection, pin and wire colour from the cited sheet; the harness resistance is an estimate, not a measured Honda specification."
+        }
+      },
+      {
+        "id": "el_tpsb_upper",
+        "name": "TP sensor B C21 track, supply side",
+        "from": "tb_vcc",
+        "to": "tpsb_s",
+        "kind": "load",
+        "ohms": 2000,
+        "evidence": {
+          "value": "functional circuit extraction",
+          "status": "estimated",
+          "source": "repair",
+          "locator": "Printed 476 / PDF 491, K24Z sheet 8-8",
+          "note": "Potentiometer track of TP sensor B C21, split by the simulation so that a healthy circuit delivers the nominal voltage; the track resistance is an estimate."
+        },
+        "sensor": {
+          "id": "tps_b",
+          "role": "upper"
+        }
+      },
+      {
+        "id": "el_tpsb_lower",
+        "name": "TP sensor B C21 track, return side",
+        "from": "tpsb_s",
+        "to": "tb_sg",
+        "kind": "load",
+        "ohms": 2000,
+        "evidence": {
+          "value": "functional circuit extraction",
+          "status": "estimated",
+          "source": "repair",
+          "locator": "Printed 476 / PDF 491, K24Z sheet 8-8",
+          "note": "Potentiometer track of TP sensor B C21, split by the simulation so that a healthy circuit delivers the nominal voltage; the track resistance is an estimate."
+        },
+        "sensor": {
+          "id": "tps_b",
+          "role": "lower"
+        }
+      },
+      {
+        "id": "el_tpsb_pulldown",
+        "name": "PCM TP sensor B C21 input pull-down",
+        "from": "tpsb_pcm",
+        "to": "pcm_gnd",
+        "kind": "load",
+        "ohms": 1000000,
+        "evidence": {
+          "value": "functional circuit extraction",
+          "status": "estimated",
+          "source": "repair",
+          "locator": "Printed 476 / PDF 491, K24Z sheet 8-8",
+          "note": "Represented as a PCM input pull-down so an open signal reads low, as the low-voltage DTC causes (harness, sensor) imply; the 1 MOhm value is an estimate."
+        }
+      },
+      {
+        "id": "el_vcc4",
+        "name": "PCM A26 VCC4 sensor supply",
+        "from": "vcc4",
+        "to": "pcm_gnd",
+        "kind": "source",
+        "ohms": 1,
+        "volts": 5.0,
+        "control": "always",
+        "coil": "el_pcm_load",
+        "pullInA": 0.1,
+        "maxA": 0.05,
+        "evidence": {
+          "value": {
+            "volts": 5.0
+          },
+          "status": "derived",
+          "source": "repair",
+          "locator": "Printed 228-232 / PDF 229-233, K24Z PCM terminal table",
+          "note": "A26 VCC4 reads about 5.0 V with the ignition ON (documented). Each VCC output is a separate supply held while the PCM is powered; the 1 Ohm output resistance and 50 mA short-circuit limit are estimates."
+        }
+      },
+      {
+        "id": "el_vcc4_wire",
+        "name": "VCC4 wire A26 to pedal sensor pin 3 (RED/BLK)",
+        "from": "vcc4",
+        "to": "app_vcc4",
+        "kind": "wire",
+        "ohms": 0.02,
+        "evidence": {
+          "value": "functional circuit extraction",
+          "status": "derived",
+          "source": "repair",
+          "locator": "Printed 476 / PDF 491, K24Z sheet 8-8",
+          "note": "Connection, pin and wire colour from the cited sheet; the harness resistance is an estimate, not a measured Honda specification."
+        }
+      },
+      {
+        "id": "el_sg4_wire",
+        "name": "SG4 wire A36 to pedal sensor pin 2 (BLU/RED)",
+        "from": "pcm_gnd",
+        "to": "app_sg4",
+        "kind": "wire",
+        "ohms": 0.02,
+        "evidence": {
+          "value": "functional circuit extraction",
+          "status": "derived",
+          "source": "repair",
+          "locator": "Printed 476 / PDF 491, K24Z sheet 8-8",
+          "note": "BLU/RED from A36 SG4 to pedal sensor pin 2; A36 reads less than 0.5 V (PDF 231). Connection, pin and wire colour from the cited sheet; the harness resistance is an estimate, not a measured Honda specification."
+        }
+      },
+      {
+        "id": "el_appa_wire",
+        "name": "Pedal sensor A signal wire A18 to pin 1 (YEL/BLK)",
+        "from": "appa_pcm",
+        "to": "appa_s",
+        "kind": "wire",
+        "ohms": 0.02,
+        "evidence": {
+          "value": "functional circuit extraction",
+          "status": "derived",
+          "source": "repair",
+          "locator": "Printed 476 / PDF 491, K24Z sheet 8-8",
+          "note": "Connection, pin and wire colour from the cited sheet; the harness resistance is an estimate, not a measured Honda specification."
+        }
+      },
+      {
+        "id": "el_appa_upper",
+        "name": "pedal sensor A A18 track, supply side",
+        "from": "app_vcc4",
+        "to": "appa_s",
+        "kind": "load",
+        "ohms": 5000,
+        "evidence": {
+          "value": "functional circuit extraction",
+          "status": "estimated",
+          "source": "repair",
+          "locator": "Printed 476 / PDF 491, K24Z sheet 8-8",
+          "note": "Potentiometer track of pedal sensor A A18, split by the simulation so that a healthy circuit delivers the nominal voltage; the track resistance is an estimate."
+        },
+        "sensor": {
+          "id": "app_a",
+          "role": "upper"
+        }
+      },
+      {
+        "id": "el_appa_lower",
+        "name": "pedal sensor A A18 track, return side",
+        "from": "appa_s",
+        "to": "app_sg4",
+        "kind": "load",
+        "ohms": 5000,
+        "evidence": {
+          "value": "functional circuit extraction",
+          "status": "estimated",
+          "source": "repair",
+          "locator": "Printed 476 / PDF 491, K24Z sheet 8-8",
+          "note": "Potentiometer track of pedal sensor A A18, split by the simulation so that a healthy circuit delivers the nominal voltage; the track resistance is an estimate."
+        },
+        "sensor": {
+          "id": "app_a",
+          "role": "lower"
+        }
+      },
+      {
+        "id": "el_appa_pulldown",
+        "name": "PCM pedal sensor A A18 input pull-down",
+        "from": "appa_pcm",
+        "to": "pcm_gnd",
+        "kind": "load",
+        "ohms": 1000000,
+        "evidence": {
+          "value": "functional circuit extraction",
+          "status": "estimated",
+          "source": "repair",
+          "locator": "Printed 476 / PDF 491, K24Z sheet 8-8",
+          "note": "Represented as a PCM input pull-down so an open signal reads low, as the low-voltage DTC causes (harness, sensor) imply; the 1 MOhm value is an estimate."
+        }
+      },
+      {
+        "id": "el_vcc5",
+        "name": "PCM A25 VCC5 sensor supply",
+        "from": "vcc5",
+        "to": "pcm_gnd",
+        "kind": "source",
+        "ohms": 1,
+        "volts": 5.0,
+        "control": "always",
+        "coil": "el_pcm_load",
+        "pullInA": 0.1,
+        "maxA": 0.05,
+        "evidence": {
+          "value": {
+            "volts": 5.0
+          },
+          "status": "derived",
+          "source": "repair",
+          "locator": "Printed 228-232 / PDF 229-233, K24Z PCM terminal table",
+          "note": "A25 VCC5 reads about 5.0 V with the ignition ON (documented). Each VCC output is a separate supply held while the PCM is powered; the 1 Ohm output resistance and 50 mA short-circuit limit are estimates."
+        }
+      },
+      {
+        "id": "el_vcc5_wire",
+        "name": "VCC5 wire A25 to pedal sensor pin 6 (BRN/WHT)",
+        "from": "vcc5",
+        "to": "app_vcc5",
+        "kind": "wire",
+        "ohms": 0.02,
+        "evidence": {
+          "value": "functional circuit extraction",
+          "status": "derived",
+          "source": "repair",
+          "locator": "Printed 476 / PDF 491, K24Z sheet 8-8",
+          "note": "Sheet 8-8 draws A25 VCC5 as BRN/WHT; the terminal table lists the colour as Br/B. Connection per the sheet. Connection, pin and wire colour from the cited sheet; the harness resistance is an estimate, not a measured Honda specification."
+        }
+      },
+      {
+        "id": "el_sg5_wire",
+        "name": "SG5 wire A35 to pedal sensor pin 5 (GRN)",
+        "from": "pcm_gnd",
+        "to": "app_sg5",
+        "kind": "wire",
+        "ohms": 0.02,
+        "evidence": {
+          "value": "functional circuit extraction",
+          "status": "derived",
+          "source": "repair",
+          "locator": "Printed 476 / PDF 491, K24Z sheet 8-8",
+          "note": "GRN from A35 SG5 to pedal sensor pin 5; A35 reads less than 0.5 V (PDF 231). Connection, pin and wire colour from the cited sheet; the harness resistance is an estimate, not a measured Honda specification."
+        }
+      },
+      {
+        "id": "el_appb_wire",
+        "name": "Pedal sensor B signal wire A19 to pin 4 (BLK)",
+        "from": "appb_pcm",
+        "to": "appb_s",
+        "kind": "wire",
+        "ohms": 0.02,
+        "evidence": {
+          "value": "functional circuit extraction",
+          "status": "derived",
+          "source": "repair",
+          "locator": "Printed 476 / PDF 491, K24Z sheet 8-8",
+          "note": "Connection, pin and wire colour from the cited sheet; the harness resistance is an estimate, not a measured Honda specification."
+        }
+      },
+      {
+        "id": "el_appb_upper",
+        "name": "pedal sensor B A19 track, supply side",
+        "from": "app_vcc5",
+        "to": "appb_s",
+        "kind": "load",
+        "ohms": 5000,
+        "evidence": {
+          "value": "functional circuit extraction",
+          "status": "estimated",
+          "source": "repair",
+          "locator": "Printed 476 / PDF 491, K24Z sheet 8-8",
+          "note": "Potentiometer track of pedal sensor B A19, split by the simulation so that a healthy circuit delivers the nominal voltage; the track resistance is an estimate."
+        },
+        "sensor": {
+          "id": "app_b",
+          "role": "upper"
+        }
+      },
+      {
+        "id": "el_appb_lower",
+        "name": "pedal sensor B A19 track, return side",
+        "from": "appb_s",
+        "to": "app_sg5",
+        "kind": "load",
+        "ohms": 5000,
+        "evidence": {
+          "value": "functional circuit extraction",
+          "status": "estimated",
+          "source": "repair",
+          "locator": "Printed 476 / PDF 491, K24Z sheet 8-8",
+          "note": "Potentiometer track of pedal sensor B A19, split by the simulation so that a healthy circuit delivers the nominal voltage; the track resistance is an estimate."
+        },
+        "sensor": {
+          "id": "app_b",
+          "role": "lower"
+        }
+      },
+      {
+        "id": "el_appb_pulldown",
+        "name": "PCM pedal sensor B A19 input pull-down",
+        "from": "appb_pcm",
+        "to": "pcm_gnd",
+        "kind": "load",
+        "ohms": 1000000,
+        "evidence": {
+          "value": "functional circuit extraction",
+          "status": "estimated",
+          "source": "repair",
+          "locator": "Printed 476 / PDF 491, K24Z sheet 8-8",
+          "note": "Represented as a PCM input pull-down so an open signal reads low, as the low-voltage DTC causes (harness, sensor) imply; the 1 MOhm value is an estimate."
+        }
+      },
+      {
+        "id": "el_maf_ig_wire",
+        "name": "MAF/IAT pin 3 supply from PGM-FI main relay 1 (YEL/BLK)",
+        "from": "pgm_main",
+        "to": "maf_ig",
+        "kind": "wire",
+        "ohms": 0.02,
+        "evidence": {
+          "value": "functional circuit extraction",
+          "status": "derived",
+          "source": "repair",
+          "locator": "Printed 474 / PDF 487, K24Z sheet 8-4",
+          "note": "YEL/BLK from MAF/IAT pin 3 to off-sheet connection E, read as the YEL/BLK PGM-FI main relay 1 output that also feeds the injectors (sheet 8-1, PDF 484). Connection, pin and wire colour from the cited sheet; the harness resistance is an estimate, not a measured Honda specification."
+        }
+      },
+      {
+        "id": "el_maf_heater",
+        "name": "MAF hot-film element and electronics (supply load)",
+        "from": "maf_ig",
+        "to": "maf_gnd",
+        "kind": "load",
+        "ohms": 60,
+        "evidence": {
+          "value": "functional circuit extraction",
+          "status": "estimated",
+          "source": "repair",
+          "locator": "Printed 474 / PDF 487, K24Z sheet 8-4",
+          "note": "The 0.2 A supply load is an estimate; the output stage works only while it is supplied."
+        }
+      },
+      {
+        "id": "el_maf_ground",
+        "name": "MAF VG- wire B33 to MAF/IAT pin 2 (BLK/BLU)",
+        "from": "pcm_gnd",
+        "to": "maf_gnd",
+        "kind": "wire",
+        "ohms": 0.02,
+        "evidence": {
+          "value": "functional circuit extraction",
+          "status": "derived",
+          "source": "repair",
+          "locator": "Printed 474 / PDF 487, K24Z sheet 8-4",
+          "note": "BLK/BLU from B33 VG- to MAF/IAT pin 2; B33 reads less than 0.5 V (PDF 232). Connection, pin and wire colour from the cited sheet; the harness resistance is an estimate, not a measured Honda specification."
+        }
+      },
+      {
+        "id": "el_maf_output",
+        "name": "MAF output stage (VG+)",
+        "from": "maf_vg",
+        "to": "maf_gnd",
+        "kind": "source",
+        "ohms": 100,
+        "volts": 1.3,
+        "control": "always",
+        "coil": "el_maf_heater",
+        "pullInA": 0.05,
+        "sensor": {
+          "id": "maf",
+          "role": "output"
+        },
+        "evidence": {
+          "value": "functional circuit extraction",
+          "status": "estimated",
+          "source": "repair",
+          "locator": "Printed 474 / PDF 487, K24Z sheet 8-4",
+          "note": "Active output between VG+ and VG-, following the air-flow characteristic while the sensor is supplied. Output resistance and supply threshold are estimates."
+        }
+      },
+      {
+        "id": "el_maf_vg_wire",
+        "name": "MAF VG+ signal wire B31 to MAF/IAT pin 1 (RED/BLK)",
+        "from": "maf_vg_pcm",
+        "to": "maf_vg",
+        "kind": "wire",
+        "ohms": 0.02,
+        "evidence": {
+          "value": "functional circuit extraction",
+          "status": "derived",
+          "source": "repair",
+          "locator": "Printed 474 / PDF 487, K24Z sheet 8-4",
+          "note": "Connection, pin and wire colour from the cited sheet; the harness resistance is an estimate, not a measured Honda specification."
+        }
+      },
+      {
+        "id": "el_maf_pulldown",
+        "name": "PCM B31 VG+ input pull-down",
+        "from": "maf_vg_pcm",
+        "to": "pcm_gnd",
+        "kind": "load",
+        "ohms": 1000000,
+        "evidence": {
+          "value": "functional circuit extraction",
+          "status": "estimated",
+          "source": "repair",
+          "locator": "Printed 474 / PDF 487, K24Z sheet 8-4",
+          "note": "Represented as a PCM input pull-down so an open signal reads low, as the low-voltage DTC causes (harness, sensor) imply; the 1 MOhm value is an estimate."
+        }
       }
     ],
     "consumers": {
@@ -1655,7 +2462,7 @@
       "value": "functional circuit extraction",
       "status": "derived",
       "source": "repair",
-      "locator": "Printed 228 / PDF 229, A7/A9/A16 terminal table; K24Z sheets 4, 8-3, 8-11, 8-12; ground locations printed 400 / PDF 401; charging sheet printed 463 / PDF 465 and check printed 243-244 / PDF 244-245; PCM B45-B47 printed 231 / PDF 232; DTCs printed 225 / PDF 226; lighting sheets PDF 513-514",
+      "locator": "Printed 228 / PDF 229, A7/A9/A16 terminal table; K24Z sheets 4, 8-3, 8-11, 8-12; ground locations printed 400 / PDF 401; charging sheet printed 463 / PDF 465 and check printed 243-244 / PDF 244-245; PCM B45-B47 printed 231 / PDF 232; DTCs printed 225 / PDF 226; lighting sheets PDF 513-514; PCM terminal table printed 228-232 / PDF 229-233; sensor sheets 8-4 (PDF 487) and 8-8 (PDF 491); DTC table printed 222-226 / PDF 223-227",
       "note": "Wiring connectivity, the two-second prime, PCM terminal voltages (A7, A9, A16, A24, B45-B47, VCC), the alternator regulated voltage and output, lamp wattages and the ELD/charging DTCs are documented. Battery capacity and internal resistance, consumer thresholds, branch resistances, relay pickup currents, the ELD characteristic and the instantaneous fuse clearing (twice rating) are estimates. Sensor circuits other than the 5 V supply are not included."
     },
     "battery": {
@@ -1690,6 +2497,296 @@
       "alt_c": {
         "positive": "altc_pcm",
         "negative": "pcm_gnd"
+      }
+    },
+    "sensors": {
+      "ect": {
+        "positive": "ect_pcm",
+        "negative": "pcm_gnd",
+        "curve": [
+          [
+            -40,
+            4.75
+          ],
+          [
+            -20,
+            4.45
+          ],
+          [
+            0,
+            3.9
+          ],
+          [
+            20,
+            3.1
+          ],
+          [
+            40,
+            2.25
+          ],
+          [
+            60,
+            1.5
+          ],
+          [
+            80,
+            0.95
+          ],
+          [
+            100,
+            0.58
+          ],
+          [
+            120,
+            0.36
+          ],
+          [
+            140,
+            0.2
+          ]
+        ],
+        "evidence": {
+          "value": {
+            "volts": [
+              0.1,
+              4.8
+            ]
+          },
+          "status": "estimated",
+          "source": "repair",
+          "locator": "Printed 230 / PDF 231, terminal B24",
+          "note": "B24 reads 0.1-4.8 V depending on coolant temperature (documented range). The NTC characteristic inside that range is a typical-thermistor estimate."
+        }
+      },
+      "iat": {
+        "positive": "iat_pcm",
+        "negative": "pcm_gnd",
+        "curve": [
+          [
+            -40,
+            4.0
+          ],
+          [
+            -20,
+            3.7
+          ],
+          [
+            0,
+            3.2
+          ],
+          [
+            20,
+            2.5
+          ],
+          [
+            40,
+            1.8
+          ],
+          [
+            60,
+            1.2
+          ],
+          [
+            80,
+            0.75
+          ],
+          [
+            100,
+            0.45
+          ],
+          [
+            120,
+            0.28
+          ],
+          [
+            150,
+            0.12
+          ]
+        ],
+        "evidence": {
+          "value": {
+            "volts": [
+              0.1,
+              4.0
+            ],
+            "warmVolts": 1.8
+          },
+          "status": "estimated",
+          "source": "repair",
+          "locator": "Printed 230 / PDF 231, terminal B32",
+          "note": "B32 reads 0.1-4.0 V, about 1.8 V at normal operating temperature (documented). The characteristic places 1.8 V at 40 degC intake air; the curve shape and the intake temperature model are estimates."
+        }
+      },
+      "map": {
+        "positive": "map_pcm",
+        "negative": "pcm_gnd",
+        "curve": [
+          [
+            10,
+            0.44
+          ],
+          [
+            30,
+            1.0
+          ],
+          [
+            101.3,
+            3.0
+          ],
+          [
+            120,
+            3.53
+          ]
+        ],
+        "evidence": {
+          "value": {
+            "keyOnVolts": 3.0,
+            "idleVolts": 1.0
+          },
+          "status": "derived",
+          "source": "repair",
+          "locator": "Printed 231 / PDF 232, terminal C11",
+          "note": "C11 reads about 3.0 V with the ignition ON (atmospheric) and about 1.0 V at idle (documented). Linear through both points with idle taken as 30 kPa (estimate)."
+        }
+      },
+      "maf": {
+        "positive": "maf_vg_pcm",
+        "negative": "pcm_gnd",
+        "curve": [
+          [
+            0,
+            0.9
+          ],
+          [
+            2.5,
+            1.3
+          ],
+          [
+            10,
+            1.9
+          ],
+          [
+            25,
+            2.5
+          ],
+          [
+            50,
+            3.1
+          ],
+          [
+            100,
+            3.8
+          ],
+          [
+            200,
+            4.6
+          ]
+        ],
+        "evidence": {
+          "value": {
+            "idleVolts": 1.3
+          },
+          "status": "estimated",
+          "source": "repair",
+          "locator": "Printed 230 / PDF 231, terminal B31",
+          "note": "B31 reads about 1.3 V at idle (documented), placed at the simulated 2.5 g/s idle air flow. The rest of the hot-film characteristic is an estimate."
+        }
+      },
+      "tps": {
+        "positive": "tpsa_pcm",
+        "negative": "pcm_gnd",
+        "curve": [
+          [
+            0,
+            0.8
+          ],
+          [
+            100,
+            3.9
+          ]
+        ],
+        "evidence": {
+          "value": {
+            "closedVolts": 0.8,
+            "openVolts": 3.9
+          },
+          "status": "documented",
+          "source": "repair",
+          "locator": "Printed 232 / PDF 233, terminal C20",
+          "note": "C20 reads about 0.8 V released and 3.9 V with the pedal pressed (ignition ON). Linear between them; full travel taken as wide open."
+        }
+      },
+      "tps_b": {
+        "positive": "tpsb_pcm",
+        "negative": "pcm_gnd",
+        "curve": [
+          [
+            0,
+            1.7
+          ],
+          [
+            100,
+            4.1
+          ]
+        ],
+        "evidence": {
+          "value": {
+            "closedVolts": 1.7,
+            "openVolts": 4.1
+          },
+          "status": "documented",
+          "source": "repair",
+          "locator": "Printed 232 / PDF 233, terminal C21",
+          "note": "C21 reads about 1.7 V released and 4.1 V with the pedal pressed (ignition ON). Linear between them."
+        }
+      },
+      "app_a": {
+        "positive": "appa_pcm",
+        "negative": "pcm_gnd",
+        "curve": [
+          [
+            0,
+            1.0
+          ],
+          [
+            100,
+            4.8
+          ]
+        ],
+        "evidence": {
+          "value": {
+            "releasedVolts": 1.0,
+            "pressedVolts": 4.8
+          },
+          "status": "documented",
+          "source": "repair",
+          "locator": "Printed 228 / PDF 229, terminal A18",
+          "note": "A18 reads about 1.0 V released and 4.8 V pressed (ignition ON). Linear between them; pressed taken as full travel."
+        }
+      },
+      "app_b": {
+        "positive": "appb_pcm",
+        "negative": "pcm_gnd",
+        "curve": [
+          [
+            0,
+            0.5
+          ],
+          [
+            100,
+            2.4
+          ]
+        ],
+        "evidence": {
+          "value": {
+            "releasedVolts": 0.5,
+            "pressedVolts": 2.4
+          },
+          "status": "documented",
+          "source": "repair",
+          "locator": "Printed 228 / PDF 229, terminal A19",
+          "note": "A19 reads about 0.5 V released and 2.4 V pressed (ignition ON): half the slope of sensor A. Linear between them."
+        }
       }
     }
   }

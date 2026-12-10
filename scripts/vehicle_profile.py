@@ -135,6 +135,30 @@ def validate_profile(profile, simulation):
         require(version == 2 and simulation == "automatic-car",
                 "Electrical circuits require profile version 2 and an automatic car")
         validate_electrical(profile["electrical"], record)
+        # A wired MAF replaces the engine-sized one; its characteristic must cover the engine.
+        maf = profile["electrical"].get("sensors", {}).get("maf", {}).get("curve")
+        require(not maf or maf[-1][0] >= max_air, "The wired MAF characteristic ends below the engine's maximum air flow")
+
+
+SENSORS = ("ect", "iat", "map", "maf", "tps", "tps_b", "app_a", "app_b")
+
+
+def curve(points):
+    """2-16 [physical, volts] points: physical rising, volts within 0-5 V and strictly monotonic."""
+    if not isinstance(points, list) or not 2 <= len(points) <= 16:
+        return False
+    direction = 0
+    for i, p in enumerate(points):
+        if not (isinstance(p, list) and len(p) == 2 and number(p[0]) and -100 <= p[0] <= 10000
+                and number(p[1]) and 0 <= p[1] <= 5):
+            return False
+        if i == 0:
+            continue
+        dv = p[1] - points[i - 1][1]
+        if p[0] <= points[i - 1][0] or dv == 0 or (direction and (dv > 0) != (direction > 0)):
+            return False
+        direction = 1 if dv > 0 else -1
+    return True
 
 
 def validate_electrical(circuit, evidence):
@@ -155,12 +179,12 @@ def validate_electrical(circuit, evidence):
 
     identifier = re.compile(r"[a-z][a-z0-9_]{0,63}\Z")
     required = {"nodes", "branches", "consumers", "primeMs", "evidence"}
-    require(isinstance(circuit, dict) and required <= set(circuit) <= required | {"shortReturn", "battery", "signals"},
+    require(isinstance(circuit, dict) and required <= set(circuit) <= required | {"shortReturn", "battery", "signals", "sensors"},
             "Invalid circuit sections")
     require(bounded(circuit["primeMs"], 0, 10000) and int(circuit["primeMs"]) == circuit["primeMs"]
             and evidence(circuit["evidence"]), "Invalid circuit timing/evidence")
     nodes, branches, consumers = circuit["nodes"], circuit["branches"], circuit["consumers"]
-    require(isinstance(nodes, dict) and 2 <= len(nodes) <= 48 and {"battery", "ground"} <= set(nodes)
+    require(isinstance(nodes, dict) and 2 <= len(nodes) <= 96 and {"battery", "ground"} <= set(nodes)
             and all(identifier.fullmatch(k) and label(v) for k, v in nodes.items()), "Invalid circuit nodes")
     short_return = circuit.get("shortReturn", "ground")
     require(isinstance(short_return, str) and short_return in nodes and short_return != "battery",
@@ -174,12 +198,25 @@ def validate_electrical(circuit, evidence):
         signals = circuit["signals"]
         require(isinstance(signals, dict) and bool(signals) and set(signals) <= {"eld", "alt_l", "alt_f", "alt_c"}
                 and all(node_pair(v) for v in signals.values()), "Invalid circuit signals")
-    require(isinstance(branches, list) and 1 <= len(branches) <= 96, "Invalid circuit branches")
+    # Sensor inputs: the PCM terminal pair each sensor is read at, and an optional characteristic.
+    sensors = circuit.get("sensors", {})
+    if "sensors" in circuit:
+        require(isinstance(sensors, dict) and bool(sensors), "Invalid circuit sensors")
+        for name, s in sensors.items():
+            require(name in SENSORS and isinstance(s, dict)
+                    and {"positive", "negative", "evidence"} <= set(s) <= {"positive", "negative", "curve", "evidence"}
+                    and isinstance(s["positive"], str) and s["positive"] in nodes
+                    and isinstance(s["negative"], str) and s["negative"] in nodes and s["positive"] != s["negative"]
+                    and evidence(s["evidence"]) and ("curve" not in s or curve(s["curve"])),
+                    "Invalid circuit sensor")
+    require(isinstance(branches, list) and 1 <= len(branches) <= 160, "Invalid circuit branches")
     kinds = {}
+    sensor_elements = {}
     for b in branches:
         require(isinstance(b, dict) and {"id", "name", "from", "to", "kind", "ohms", "evidence"} <= set(b)
                 and set(b) <= {"id", "name", "from", "to", "kind", "ohms", "volts", "evidence", "control", "coil", "pullInA",
-                               "ratingA", "normallyClosed", "lowVolts", "lowSense", "track", "maxA", "rectifier"},
+                               "ratingA", "normallyClosed", "lowVolts", "lowSense", "track", "maxA", "rectifier",
+                               "sensor"},
                 "Invalid circuit branch fields")
         require(isinstance(b["id"], str) and identifier.fullmatch(b["id"]) and b["id"].startswith("el_")
                 and b["id"] not in kinds and label(b["name"])
@@ -200,19 +237,43 @@ def validate_electrical(circuit, evidence):
                 and (isinstance(b.get("normallyClosed", False), bool) if b["kind"] == "relay" else "normallyClosed" not in b)
                 and ((bounded(b.get("lowVolts"), .1, 60) and node_pair(b.get("lowSense"), ("belowV",))
                       and bounded(b["lowSense"]["belowV"], 0, 60)) if b["kind"] == "source" and low else not low)
-                and ("maxA" not in b or (b["kind"] == "source" and bounded(b["maxA"], .1, 2000)))
+                and ("maxA" not in b or (b["kind"] == "source" and bounded(b["maxA"], .001, 2000)))
                 and ("rectifier" not in b or (b["kind"] == "source" and isinstance(b["rectifier"], bool)))
                 and ("track" not in b or (b["kind"] == "source" and isinstance(track, dict)
                                           and set(track) == {"branch", "fullScaleA", "atZeroV", "atFullV"}
                                           and isinstance(track["branch"], str) and bounded(track["fullScaleA"], .1, 1000)
                                           and bounded(track["atZeroV"], 0, 60) and bounded(track["atFullV"], 0, 60))),
                 "Invalid control or rating")
+        if "sensor" in b:
+            # A thermistor or potentiometer half is a load; an active sensor output is a source.
+            s = b["sensor"]
+            role = s.get("role") if isinstance(s, dict) else None
+            require(isinstance(s, dict) and {"id", "role"} <= set(s) <= {"id", "role", "pullup"}
+                    and isinstance(s["id"], str) and s["id"] in sensors
+                    and (role in ("thermistor", "upper", "lower") if b["kind"] == "load"
+                         else b["kind"] == "source" and role == "output")
+                    and (isinstance(s.get("pullup"), str) if role == "thermistor" else "pullup" not in s)
+                    and not (b["kind"] == "source" and ("track" in b or "lowVolts" in b)),
+                    "Invalid circuit sensor element")
+            elements = sensor_elements.setdefault(s["id"], {})
+            require(role not in ("upper", "lower") or role not in elements,
+                    "Duplicate potentiometer half")
+            elements[role] = b
         kinds[b["id"]] = b["kind"]
     for b in branches:
         # A relay coil may be a load (pickup current) or a source (follows its active state).
         require("coil" not in b or kinds.get(b["coil"]) == "load"
                 or (b["kind"] == "relay" and kinds.get(b["coil"]) == "source"), "Unknown relay or source coil")
         require("track" not in b or b["track"]["branch"] in kinds, "Unknown tracked branch")
+        require("pullup" not in b.get("sensor", {}) or kinds.get(b["sensor"]["pullup"]) == "load",
+                "Thermistor pull-up must be a load")
+    for name in sensors:
+        elements = sensor_elements.get(name, {})
+        require(elements, "Circuit sensor has no element")
+        upper, lower = elements.get("upper"), elements.get("lower")
+        if upper or lower:
+            require(upper and lower and upper["ohms"] == lower["ohms"] and upper["to"] == lower["from"],
+                    "Potentiometer needs matched upper and lower halves sharing a wiper")
     require(isinstance(consumers, dict) and bool(consumers)
             and set(consumers) <= {"ECM", "TCM", "starter", "fuel_pump", "alternator", "low_beam_left",
                                    "low_beam_right", "high_beam_left", "high_beam_right", "parking"},

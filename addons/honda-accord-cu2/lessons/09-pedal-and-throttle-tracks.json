@@ -1,0 +1,213 @@
+{
+  "name": "Accord CU2: pedal and throttle tracks",
+  "description": "The drive-by-wire throttle reads two pedal tracks on separate supplies (A18 on VCC4/SG4, A19 on VCC5/SG5) and two throttle tracks (C20, C21). Lose one pedal track (P2122) and drive in limp mode on the other; add a high resistance in the second track so the two disagree (P2138); then lose a throttle track (P0222). The PCM reactions (25 % limp opening, idle when no track is usable) are simulator estimates; the codes and terminal voltages are documented.",
+  "simulations": [
+    "automatic-car"
+  ],
+  "level": "Advanced",
+  "topics": [
+    "Honda CU2",
+    "Electrical",
+    "Sensors",
+    "Drive by wire",
+    "Diagnosis"
+  ],
+  "steps": [
+    {
+      "action": "ignition",
+      "value": "off"
+    },
+    {
+      "action": "wait",
+      "ms": 50
+    },
+    {
+      "action": "ignition",
+      "value": "on"
+    },
+    {
+      "action": "wait",
+      "ms": 500
+    },
+    {
+      "action": "startEngine"
+    },
+    {
+      "action": "wait",
+      "ms": 3000
+    },
+    {
+      "action": "expect",
+      "signal": "EngineRunning",
+      "op": "==",
+      "value": 1
+    },
+    {
+      "action": "throttle",
+      "value": 40
+    },
+    {
+      "action": "wait",
+      "ms": 1500
+    },
+    {
+      "action": "expect",
+      "signal": "PedalPos",
+      "op": ">",
+      "value": 38,
+      "note": "Pedal request from sensor A: 1.0-4.8 V over the travel."
+    },
+    {
+      "action": "expect",
+      "signal": "ThrottlePos",
+      "op": ">",
+      "value": 35,
+      "note": "TP sensor A follows the commanded opening."
+    },
+    {
+      "action": "expect",
+      "signal": "EngineLimp",
+      "op": "==",
+      "value": 0
+    },
+    {
+      "action": "inject",
+      "target": "el_appa_wire",
+      "fault": "open"
+    },
+    {
+      "action": "wait",
+      "ms": 1500
+    },
+    {
+      "action": "expect",
+      "voltage": "appa_pcm",
+      "reference": "pcm_gnd",
+      "op": "<",
+      "value": 0.08,
+      "note": "An open A18 signal reads the PCM pull-down."
+    },
+    {
+      "action": "expect",
+      "dtc": "P2122",
+      "ecu": "ECM",
+      "status": "testFailed",
+      "note": "Printed 226: pedal sensor A circuit low."
+    },
+    {
+      "action": "expect",
+      "signal": "EngineLimp",
+      "op": "==",
+      "value": 1,
+      "note": "Track B alone keeps the car driveable in limp mode."
+    },
+    {
+      "action": "expect",
+      "signal": "ThrottlePos",
+      "op": "<",
+      "value": 27,
+      "note": "Limp mode limits the opening to about 25 %."
+    },
+    {
+      "action": "expect",
+      "signal": "PedalPos",
+      "op": ">",
+      "value": 38,
+      "note": "Track B (A19, half slope) still reports the pedal."
+    },
+    {
+      "action": "clearFault",
+      "target": "el_appa_wire"
+    },
+    {
+      "action": "wait",
+      "ms": 1000
+    },
+    {
+      "action": "inject",
+      "target": "el_appb_wire",
+      "fault": "resistance",
+      "p1": 300000
+    },
+    {
+      "action": "wait",
+      "ms": 1500
+    },
+    {
+      "action": "expect",
+      "dtc": "P2138",
+      "ecu": "ECM",
+      "status": "testFailed",
+      "note": "Printed 226: pedal sensors A/B voltage correlation. Both in range, but they disagree."
+    },
+    {
+      "action": "expect",
+      "dtc": "P2127",
+      "ecu": "ECM",
+      "status": "absent",
+      "note": "The B signal stays inside its range: a correlation fault, not a circuit fault."
+    },
+    {
+      "action": "expect",
+      "signal": "EngineLimp",
+      "op": "==",
+      "value": 1
+    },
+    {
+      "action": "clearFault",
+      "target": "el_appb_wire"
+    },
+    {
+      "action": "wait",
+      "ms": 1000
+    },
+    {
+      "action": "inject",
+      "target": "el_tpsb_wire",
+      "fault": "open"
+    },
+    {
+      "action": "wait",
+      "ms": 1500
+    },
+    {
+      "action": "expect",
+      "voltage": "tpsb_pcm",
+      "reference": "pcm_gnd",
+      "op": "<",
+      "value": 0.08
+    },
+    {
+      "action": "expect",
+      "dtc": "P0222",
+      "ecu": "ECM",
+      "status": "testFailed",
+      "note": "Printed 224: TP sensor B circuit low."
+    },
+    {
+      "action": "expect",
+      "signal": "EngineLimp",
+      "op": "==",
+      "value": 1,
+      "note": "Throttle track A alone: limp mode."
+    },
+    {
+      "action": "expect",
+      "signal": "ThrottlePos",
+      "op": "<",
+      "value": 27
+    },
+    {
+      "action": "clearFault",
+      "target": "el_tpsb_wire"
+    },
+    {
+      "action": "throttle",
+      "value": 0
+    },
+    {
+      "action": "wait",
+      "ms": 500
+    }
+  ]
+}

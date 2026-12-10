@@ -300,7 +300,7 @@
         "nodes": {
           "type": "object",
           "minProperties": 2,
-          "maxProperties": 48,
+          "maxProperties": 96,
           "required": [
             "battery",
             "ground"
@@ -322,7 +322,7 @@
         "branches": {
           "type": "array",
           "minItems": 1,
-          "maxItems": 96,
+          "maxItems": 160,
           "items": {
             "$ref": "#/$defs/electricalBranch"
           }
@@ -420,6 +420,66 @@
               "negative": {
                 "type": "string",
                 "pattern": "^[a-z][a-z0-9_]{0,63}$"
+              }
+            }
+          }
+        },
+        "sensors": {
+          "type": "object",
+          "minProperties": 1,
+          "propertyNames": {
+            "enum": [
+              "ect",
+              "iat",
+              "map",
+              "maf",
+              "tps",
+              "tps_b",
+              "app_a",
+              "app_b"
+            ]
+          },
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "positive",
+              "negative",
+              "evidence"
+            ],
+            "properties": {
+              "positive": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9_]{0,63}$"
+              },
+              "negative": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9_]{0,63}$"
+              },
+              "curve": {
+                "type": "array",
+                "minItems": 2,
+                "maxItems": 16,
+                "items": {
+                  "type": "array",
+                  "minItems": 2,
+                  "maxItems": 2,
+                  "prefixItems": [
+                    {
+                      "type": "number",
+                      "minimum": -100,
+                      "maximum": 10000
+                    },
+                    {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 5
+                    }
+                  ]
+                }
+              },
+              "evidence": {
+                "$ref": "#/$defs/evidence"
               }
             }
           }
@@ -615,11 +675,64 @@
         },
         "maxA": {
           "type": "number",
-          "minimum": 0.1,
+          "minimum": 0.001,
           "maximum": 2000
         },
         "rectifier": {
           "type": "boolean"
+        },
+        "sensor": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "role"
+          ],
+          "properties": {
+            "id": {
+              "enum": [
+                "ect",
+                "iat",
+                "map",
+                "maf",
+                "tps",
+                "tps_b",
+                "app_a",
+                "app_b"
+              ]
+            },
+            "role": {
+              "enum": [
+                "thermistor",
+                "upper",
+                "lower",
+                "output"
+              ]
+            },
+            "pullup": {
+              "type": "string",
+              "pattern": "^el_[a-z0-9_]{0,61}$"
+            }
+          },
+          "if": {
+            "properties": {
+              "role": {
+                "const": "thermistor"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "pullup"
+            ]
+          },
+          "else": {
+            "not": {
+              "required": [
+                "pullup"
+              ]
+            }
+          }
         }
       },
       "allOf": [
@@ -825,6 +938,71 @@
             "lowSense": [
               "lowVolts"
             ]
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "sensor"
+            ]
+          },
+          "then": {
+            "properties": {
+              "track": false,
+              "lowVolts": false,
+              "lowSense": false
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "load"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "sensor": {
+                "properties": {
+                  "role": {
+                    "enum": [
+                      "thermistor",
+                      "upper",
+                      "lower"
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "else": {
+            "if": {
+              "properties": {
+                "kind": {
+                  "const": "source"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "sensor": {
+                  "properties": {
+                    "role": {
+                      "const": "output"
+                    }
+                  }
+                }
+              }
+            },
+            "else": {
+              "not": {
+                "required": [
+                  "sensor"
+                ]
+              }
+            }
           }
         }
       ]

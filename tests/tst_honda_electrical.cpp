@@ -20,6 +20,14 @@ VehicleConfig hondaConfig()
     VehicleConfig config; config.setProfile(profile); return config;
 }
 Fault openCircuit() { return {FaultType::OpenCircuit}; }
+VehicleConfig hondaObdConfig() { auto config = hondaConfig(); config.fit(Equipment::EngineObd); return config; }
+/// Empty when the PCM-side voltage of a node is within tolerance, otherwise a description.
+QString pinNear(Simulation &sim, const char *node, double expected, double tolerance = .05)
+{
+    const auto v = sim.electrical().voltage(QString::fromLatin1(node), QStringLiteral("pcm_gnd"));
+    if (v && std::abs(*v - expected) < tolerance) return {};
+    return QStringLiteral("%1 = %2 V, expected %3 V").arg(QString::fromLatin1(node)).arg(v ? *v : -1).arg(expected);
+}
 }
 
 class tst_HondaElectrical : public QObject
@@ -62,6 +70,22 @@ private slots:
     void reinjectingKeepsABlownFuse();
     void floatingNodesAreNotZeroVolts();
     void invalidFaultDoesNotReplaceTheExistingFault();
+    void sensorTerminalVoltages();
+    void sensorsFollowTheirCharacteristics();
+    void sensorSolveTracksSlowDrift();
+    void thermistorWithHighResistancePullup();
+    void sharedSensorReturn();
+    void throttleSupplyShort();
+    void throttleCorrelationLatchesShutdown();
+    void adaptationRequiresUsableFeedback();
+    void pedalTracks();
+    void singlePedalTrack_data();
+    void singlePedalTrack();
+    void pedalCorrelation();
+    void mapSensorCircuit();
+    void mafSupplyAndOutput();
+    void wiredSensorsOfferElementFaultsOnly();
+    void genericVehicleKeepsItsSensors();
     void packagedLessons_data();
     void packagedLessons();
     void rejectsInvalidCircuits();
@@ -620,7 +644,8 @@ void tst_HondaElectrical::batteryCircuitIsOptional()
     QVERIFY(!sim.battery());
     QVERIFY(!sim.vehicle().chargingSignals.altLWired && !sim.vehicle().chargingSignals.eldWired);
     testutil::startEngine(sim); sim.run(2000);
-    QCOMPARE(*sim.electrical().voltage("battery"), sim.vehicle().batteryVoltage());
+    // The circuit re-solves for drift once the source has moved by 1 mV.
+    QVERIFY(std::abs(*sim.electrical().voltage("battery") - sim.vehicle().batteryVoltage()) < 1e-3);
 }
 
 void tst_HondaElectrical::alternatorRectifierBlocksReverseCurrent()
@@ -733,11 +758,397 @@ void tst_HondaElectrical::reinjectingKeepsABlownFuse()
     QVERIFY(sim.electrical().blownFuses().isEmpty()); // clearing still replaces the fuse
 }
 
+void tst_HondaElectrical::sensorTerminalVoltages()
+{
+    // Terminal table (printed 228-232): ignition ON, engine stopped, pedal released then pressed.
+    Simulation sim(hondaConfig());
+    sim.driver().ignition = Ignition::On; sim.run(500);
+    for (const char *vcc : {"vcc1", "vcc3", "vcc4", "vcc5"}) {
+        const QString error = pinNear(sim, vcc, 5.0, .1);
+        QVERIFY2(error.isEmpty(), qPrintable(error));
+    }
+    for (const auto &[node, volts] : std::initializer_list<std::pair<const char *, double>>{
+             {"tpsa_pcm", .8}, {"tpsb_pcm", 1.7}, {"appa_pcm", 1.0}, {"appb_pcm", .5}, {"map_pcm", 3.0},
+             {"ect_pcm", 3.1}, {"iat_pcm", 2.5}}) {
+        const QString error = pinNear(sim, node, volts);
+        QVERIFY2(error.isEmpty(), qPrintable(error));
+    }
+    sim.driver().throttlePedal = 1.0; sim.run(600); // the throttle follows the pedal at key-on
+    for (const auto &[node, volts] : std::initializer_list<std::pair<const char *, double>>{
+             {"appa_pcm", 4.8}, {"appb_pcm", 2.4}, {"tpsa_pcm", 3.9}, {"tpsb_pcm", 4.1}}) {
+        const QString error = pinNear(sim, node, volts);
+        QVERIFY2(error.isEmpty(), qPrintable(error));
+    }
+    QVERIFY(!sim.ecm().limp());
+    // Losing the PCM supply (fuel pump fuse 9 feeds its IG1 input) drops every VCC output.
+    QVERIFY(sim.injectFault("el_pump_f9", openCircuit())); sim.run(50);
+    QVERIFY(*sim.electrical().voltage("vcc3", "pcm_gnd") < .1);
+}
+
+void tst_HondaElectrical::sensorsFollowTheirCharacteristics()
+{
+    // With healthy wiring every wired sensor delivers its characteristic voltage to the PCM.
+    Simulation sim(hondaConfig());
+    testutil::startEngine(sim);
+    sim.driver().throttlePedal = .3; sim.run(3000);
+    QVERIFY(!sim.ecm().hasObdPack());
+    QVERIFY(!sim.ecm().dtcs().find(dtc::P0102));
+    QVERIFY(!sim.sensors().o2.config().fitted);
+    QCOMPARE(sim.electrical().sensorIds().size(), 8);
+    for (const QString &id : sim.electrical().sensorIds()) {
+        Sensor *s = sim.sensors().circuitSensor(id);
+        QVERIFY2(s && s->config().wired, qPrintable(id));
+        QVERIFY2(std::abs(s->voltage() - s->nominalVoltage()) < .03,
+            qPrintable(QStringLiteral("%1: %2 V at the PCM, %3 V nominal").arg(id).arg(s->voltage()).arg(s->nominalVoltage())));
+    }
+    // Documented idle values: MAP about 1.0 V (C11), MAF about 1.3 V (B31).
+    QVERIFY(sim.ecm().engineRunning());
+    sim.driver().throttlePedal = 0; sim.run(2000);
+    QString error = pinNear(sim, "map_pcm", 1.0, .06);
+    QVERIFY2(error.isEmpty(), qPrintable(error));
+    error = pinNear(sim, "maf_vg_pcm", 1.3, .1);
+    QVERIFY2(error.isEmpty(), qPrintable(error));
+    QVERIFY(std::abs(sim.ecm().manifoldPressureUsed() - 30.0) < 3.0);
+    QVERIFY(sim.ecm().dtcs().matching(DtcStatus::TestFailed).isEmpty());
+}
+
+void tst_HondaElectrical::sensorSolveTracksSlowDrift()
+{
+    ElectricalCircuit circuit(hondaConfig().profile()->document.value("electrical").toObject());
+    const QHash<QString, bool> controls{{"ignition", true}};
+    circuit.setSensorTargets({{"maf", 1.3}});
+    circuit.step(0, 12.6, controls);
+    const auto initial = circuit.sensorSignal("maf");
+    QVERIFY(initial);
+    for (int i = 1; i <= 500; ++i) {
+        circuit.setSensorTargets({{"maf", 1.3 + .00005 * i}});
+        circuit.step(i * 10, 12.6, controls);
+    }
+    const auto updated = circuit.sensorSignal("maf");
+    QVERIFY(updated);
+    QVERIFY(std::abs((*updated - *initial) - .025) < .001);
+}
+
+void tst_HondaElectrical::thermistorWithHighResistancePullup()
+{
+    auto definition = hondaConfig().profile()->document.value("electrical").toObject();
+    auto branches = definition.value("branches").toArray();
+    for (qsizetype i = 0; i < branches.size(); ++i) {
+        auto branch = branches.at(i).toObject();
+        if (branch.value("id") == QLatin1String("el_ect_pullup")) {
+            branch["ohms"] = 1e6;
+            branches[i] = branch;
+            break;
+        }
+    }
+    definition["branches"] = branches;
+    ElectricalCircuit circuit(definition);
+    circuit.setSensorTargets({{"ect", 4.0}});
+    circuit.step(0, 12.6, {{"ignition", true}});
+    const auto voltage = circuit.sensorSignal("ect");
+    QVERIFY(voltage);
+    QVERIFY(std::abs(*voltage - 4.0) < .03);
+}
+
+void tst_HondaElectrical::sharedSensorReturn()
+{
+    // SG2 (B34) returns ECT1 and IAT together: one open return reads both as cold (high).
+    Simulation sim(hondaConfig());
+    testutil::startEngine(sim); sim.run(3000);
+    QVERIFY(sim.injectFault("el_sg2_wire", openCircuit()));
+    sim.run(3000);
+    QVERIFY(sim.sensors().ect.voltage() > 4.92);
+    QVERIFY(sim.sensors().iat.voltage() > 4.92);
+    QVERIFY(sim.ecm().dtcs().testFailed(dtc::P0118));
+    QVERIFY(sim.ecm().dtcs().testFailed(dtc::P0113));
+    QCOMPARE(sim.ecm().coolantUsed(), 80.0);  // substitute values keep the engine driveable
+    QCOMPARE(sim.ecm().intakeAirUsed(), 20.0);
+    QVERIFY(!sim.ecm().dtcs().testFailed(dtc::P0108)); // SG1 is a separate return
+    QVERIFY(sim.vehicle().engineRunning());
+    // A short on the ECT1 signal instead reads hot (low voltage) and leaves the IAT alone.
+    sim.clearFault("el_sg2_wire");
+    QVERIFY(sim.injectFault("el_ect_wire", {FaultType::ShortToGround}));
+    sim.run(3000);
+    QVERIFY(sim.ecm().dtcs().testFailed(dtc::P0117));
+    QVERIFY(!sim.ecm().dtcs().testFailed(dtc::P0113));
+    sim.clearFault("el_ect_wire"); sim.run(3000);
+    QVERIFY(!sim.ecm().dtcs().testFailed(dtc::P0117));
+    QVERIFY(std::abs(sim.ecm().coolantUsed() - sim.vehicle().coolantTemp()) < 2.0);
+}
+
+void tst_HondaElectrical::throttleSupplyShort()
+{
+    // VCC3 (C12) feeds only the throttle body: a short loses both TP tracks, the throttle control
+    // switches off and the engine keeps idling on the closed plate. VCC1 (MAP) is unaffected.
+    Simulation sim(hondaConfig());
+    testutil::startEngine(sim); sim.run(2000);
+    QVERIFY(sim.injectFault("el_vcc3_wire", {FaultType::ShortToGround}));
+    sim.driver().throttlePedal = .5; sim.run(2000);
+    QVERIFY(*sim.electrical().voltage("vcc3", "pcm_gnd") < .1);
+    QVERIFY(sim.electrical().branchCurrent("el_vcc3") <= .05 + 1e-9); // current-limited output
+    QVERIFY(sim.ecm().dtcs().testFailed(dtc::P0122));
+    QVERIFY(sim.ecm().dtcs().testFailed(dtc::P0222));
+    QVERIFY(sim.ecm().throttleControlOff());
+    QCOMPARE(sim.vehicle().throttleCmd, 0.0);
+    QVERIFY(sim.vehicle().engineRunning());
+    QVERIFY(pinNear(sim, "vcc1", 5.0, .1).isEmpty());
+    QVERIFY(!sim.ecm().dtcs().testFailed(dtc::P0107));
+    // One track lost (open TP B signal): limp mode on track A, at most 25 % opening.
+    sim.clearFault("el_vcc3_wire"); sim.run(100);
+    QVERIFY(sim.injectFault("el_tpsb_wire", openCircuit()));
+    sim.driver().throttlePedal = 1.0; sim.run(2000);
+    QVERIFY(sim.ecm().dtcs().testFailed(dtc::P0222));
+    QVERIFY(!sim.ecm().throttleControlOff());
+    QVERIFY(sim.ecm().limp());
+    QVERIFY(std::abs(sim.vehicle().throttleCmd - .25) < 1e-9);
+}
+
+void tst_HondaElectrical::throttleCorrelationLatchesShutdown()
+{
+    Simulation sim(hondaConfig());
+    testutil::startEngine(sim);
+    sim.driver().throttlePedal = .6;
+    sim.run(500);
+    QVERIFY(sim.vehicle().throttleCmd > .5);
+    QVERIFY(sim.injectFault("el_tpsb_wire", {FaultType::Resistance, 300000, 0, true}));
+    QVERIFY(sim.runUntil([&] { return sim.ecm().throttleControlOff(); }, 1500));
+    QVERIFY(sim.ecm().dtcs().testFailed(dtc::P2135));
+    QVERIFY(!sim.ecm().dtcs().testFailed(dtc::P0222));
+    QVERIFY(!sim.ecm().dtcs().testFailed(dtc::P0223));
+    QVERIFY(sim.ecm().limp());
+    QVERIFY(!sim.runUntil([&] { return sim.vehicle().throttleCmd > 0.0; }, 2500));
+    QCOMPARE(sim.signal("EngineLimp"), 1.0);
+    const auto status = testutil::ask(sim, DiagId::EcmRequest, "22 10 03");
+    QCOMPARE(status.left(3), testutil::hex("62 10 03"));
+    QCOMPARE(status.size(), 4);
+    QVERIFY(status.at(3) & 0x02);
+    sim.clearFault("el_tpsb_wire");
+    QVERIFY(!sim.runUntil([&] { return sim.vehicle().throttleCmd > 0.0; }, 1000));
+    testutil::ignitionCycle(sim);
+    QVERIFY(!sim.ecm().throttleControlOff());
+    QVERIFY(sim.vehicle().throttleCmd > .5);
+}
+
+void tst_HondaElectrical::adaptationRequiresUsableFeedback()
+{
+    constexpr auto ecm = DiagId::EcmRequest;
+    Simulation sim(hondaConfig());
+    sim.driver().ignition = Ignition::On;
+    sim.run(600);
+    QCOMPARE(testutil::ask(sim, ecm, "10 03").left(2), testutil::hex("50 03"));
+    QVERIFY(sim.injectFault("el_vcc3_wire", {FaultType::ShortToGround}));
+    sim.run(500);
+    QCOMPARE(testutil::ask(sim, ecm, "31 01 02 01"), testutil::hex("7F 31 22"));
+    QCOMPARE(sim.vehicle().throttleCmd, 0.0);
+    sim.clearFault("el_vcc3_wire");
+    sim.run(500);
+
+    QCOMPARE(testutil::ask(sim, ecm, "31 01 02 01").left(5), testutil::hex("71 01 02 01 01"));
+    sim.run(150);
+    QVERIFY(sim.vehicle().throttleCmd > 0.1);
+    QVERIFY(sim.injectFault("el_vcc3_wire", {FaultType::ShortToGround}));
+    sim.run(50);
+    QVERIFY(!sim.ecm().adaptationRunning());
+    QCOMPARE(sim.vehicle().throttleCmd, 0.0);
+    sim.clearFault("el_vcc3_wire");
+    sim.run(500);
+
+    QCOMPARE(testutil::ask(sim, ecm, "31 01 02 01").left(5), testutil::hex("71 01 02 01 01"));
+    sim.run(150);
+    QVERIFY(sim.ecm().adaptationRunning());
+    QVERIFY(sim.injectFault("el_appa_wire", openCircuit()));
+    QVERIFY(sim.injectFault("el_appb_wire", openCircuit()));
+    sim.run(50);
+    QVERIFY(!sim.ecm().adaptationRunning());
+    QCOMPARE(sim.vehicle().throttleCmd, 0.0);
+    QCOMPARE(testutil::ask(sim, ecm, "31 03 02 01").left(5), testutil::hex("71 03 02 01 03"));
+    sim.clearFault("el_appa_wire");
+    sim.clearFault("el_appb_wire");
+    sim.run(500);
+
+    const Fault stuckReleased{FaultType::Stuck, 0, 0, true};
+    QVERIFY(sim.injectFault("app_a", stuckReleased));
+    QVERIFY(sim.injectFault("app_b", stuckReleased));
+    QCOMPARE(testutil::ask(sim, ecm, "31 01 02 01").left(5), testutil::hex("71 01 02 01 01"));
+    sim.driver().throttlePedal = .5;
+    sim.run(100);
+    QVERIFY(sim.ecm().pedalUsed() < .01);
+    QCOMPARE(testutil::ask(sim, ecm, "31 03 02 01").left(5), testutil::hex("71 03 02 01 03"));
+    QCOMPARE(sim.vehicle().throttleCmd, 0.0);
+}
+
+void tst_HondaElectrical::pedalTracks()
+{
+    Simulation sim(hondaConfig());
+    testutil::startEngine(sim); sim.run(2000);
+    sim.driver().throttlePedal = 1.0; sim.run(500);
+    QVERIFY(sim.vehicle().throttleCmd > .99);
+    // An open A signal reads the PCM pull-down (P2122); track B keeps the car driveable in limp.
+    QVERIFY(sim.injectFault("el_appa_wire", openCircuit()));
+    sim.run(1500);
+    QVERIFY(*sim.electrical().voltage("appa_pcm", "pcm_gnd") < .08);
+    QVERIFY(sim.ecm().dtcs().testFailed(dtc::P2122));
+    QVERIFY(sim.ecm().limp());
+    QVERIFY(std::abs(sim.vehicle().throttleCmd - .25) < 1e-9);
+    QVERIFY(sim.ecm().pedalUsed() > .95); // track B still reads the full pedal
+    // Both tracks lost: the request is ignored and the engine returns to idle.
+    QVERIFY(sim.injectFault("el_sg5_wire", openCircuit()));
+    sim.run(1500);
+    QVERIFY(sim.ecm().dtcs().testFailed(dtc::P2128)); // an open return floats to VCC5
+    QCOMPARE(sim.ecm().pedalUsed(), 0.0);
+    QCOMPARE(sim.vehicle().throttleCmd, 0.0);
+    QVERIFY(sim.vehicle().engineRunning());
+    sim.clearFault("el_appa_wire"); sim.clearFault("el_sg5_wire"); sim.run(1500);
+    QVERIFY(!sim.ecm().limp());
+    QVERIFY(sim.vehicle().throttleCmd > .99);
+}
+
+void tst_HondaElectrical::singlePedalTrack_data()
+{
+    QTest::addColumn<QString>("omitted");
+    QTest::newRow("only A") << QStringLiteral("app_b");
+    QTest::newRow("only B") << QStringLiteral("app_a");
+}
+
+void tst_HondaElectrical::singlePedalTrack()
+{
+    QFETCH(QString, omitted);
+    auto profile = hondaConfig().profile()->document;
+    auto circuit = profile.value("electrical").toObject();
+    auto sensors = circuit.value("sensors").toObject();
+    sensors.remove(omitted);
+    circuit["sensors"] = sensors;
+    QJsonArray branches;
+    for (const auto &value : circuit.value("branches").toArray()) {
+        if (value.toObject().value("sensor").toObject().value("id").toString() != omitted)
+            branches.append(value);
+    }
+    circuit["branches"] = branches;
+    profile["electrical"] = circuit;
+    QString error;
+    const auto parsed = VehicleProfile::parse(profile, VehicleKind::AutomaticCar, &error);
+    QVERIFY2(parsed, qPrintable(error));
+    VehicleConfig config;
+    config.setProfile(parsed);
+    Simulation sim(config);
+    sim.driver().ignition = Ignition::On;
+    sim.driver().throttlePedal = .75;
+    sim.run(1500);
+    QVERIFY(!sim.ecm().limp());
+    QVERIFY(sim.vehicle().throttleCmd > .74);
+
+    const auto remaining = omitted == QLatin1String("app_b") ? "el_appa_wire" : "el_appb_wire";
+    QVERIFY(sim.injectFault(QString::fromLatin1(remaining), openCircuit()));
+    sim.run(500);
+    QVERIFY(sim.ecm().limp());
+    QCOMPARE(sim.vehicle().throttleCmd, 0.0);
+}
+
+void tst_HondaElectrical::pedalCorrelation()
+{
+    // A corroded B signal connection: both tracks stay in range but disagree (P2138).
+    Simulation sim(hondaConfig());
+    testutil::startEngine(sim);
+    sim.driver().throttlePedal = .5; sim.run(2000);
+    QVERIFY(!sim.ecm().dtcs().testFailed(dtc::P2138));
+    QVERIFY(sim.injectFault("el_appb_wire", {FaultType::Resistance, 300000, 0, true}));
+    sim.run(1500);
+    QVERIFY(sim.ecm().dtcs().testFailed(dtc::P2138));
+    QVERIFY(!sim.ecm().dtcs().testFailed(dtc::P2127));
+    QVERIFY(sim.ecm().limp());
+    QVERIFY(sim.vehicle().throttleCmd <= .25 + 1e-9);
+
+    // A resistive B return lifts the pin above its calibrated endpoint but stays below 4.92 V.
+    sim.clearFault("el_appb_wire");
+    sim.driver().throttlePedal = 1.0;
+    sim.run(1000);
+    QVERIFY(!sim.ecm().dtcs().testFailed(dtc::P2138));
+    QVERIFY(sim.injectFault("el_sg5_wire", {FaultType::Resistance, 5000, 0, true}));
+    sim.run(1500);
+    QCOMPARE(sim.sensors().appB.value(), 100.0);
+    QVERIFY(!sim.ecm().dtcs().testFailed(dtc::P2128));
+    QVERIFY(sim.ecm().dtcs().testFailed(dtc::P2138));
+    QVERIFY(sim.ecm().limp());
+    QCOMPARE(sim.vehicle().throttleCmd, .25);
+}
+
+void tst_HondaElectrical::mapSensorCircuit()
+{
+    Simulation sim(hondaConfig());
+    sim.driver().ignition = Ignition::On; sim.run(500);
+    QVERIFY(std::abs(sim.ecm().manifoldPressureUsed() - 101.3) < 2.0); // key ON: barometric, about 3.0 V
+    testutil::startEngine(sim); sim.run(2000);
+    // An open SG1 return lets the sensor output float to VCC1 (P0108); the PCM substitutes.
+    QVERIFY(sim.injectFault("el_sg1_wire", openCircuit()));
+    sim.run(2500);
+    QVERIFY(*sim.electrical().voltage("map_pcm", "pcm_gnd") > 4.92);
+    QVERIFY(sim.ecm().dtcs().testFailed(dtc::P0108));
+    QCOMPARE(sim.ecm().manifoldPressureUsed(), VehicleModel::kBarometricKpa);
+    sim.clearFault("el_sg1_wire");
+    // An open VCC1 wire leaves the output at the PCM pull-down (P0107).
+    QVERIFY(sim.injectFault("el_vcc1_wire", openCircuit()));
+    sim.run(2500);
+    QVERIFY(*sim.electrical().voltage("map_pcm", "pcm_gnd") < .08);
+    QVERIFY(sim.ecm().dtcs().testFailed(dtc::P0107));
+    QVERIFY(sim.vehicle().engineRunning());
+}
+
+void tst_HondaElectrical::mafSupplyAndOutput()
+{
+    // The MAF is supplied from PGM-FI main relay 1 (YEL/BLK) and returns through VG- (B33).
+    Simulation sim(hondaObdConfig());
+    testutil::startEngine(sim); sim.run(3000);
+    QVERIFY(sim.electrical().branchCurrent("el_maf_heater") > .15);
+    QVERIFY(sim.ecm().dtcs().matching(DtcStatus::TestFailed).isEmpty());
+    QVERIFY(sim.injectFault("el_maf_ig_wire", openCircuit()));
+    sim.run(1500);
+    QVERIFY(*sim.electrical().voltage("maf_vg_pcm", "pcm_gnd") < .08);
+    QVERIFY(sim.ecm().dtcs().testFailed(dtc::P0102));
+    QVERIFY(sim.vehicle().engineRunning()); // speed-density substitute
+    sim.clearFault("el_maf_ig_wire");
+    QVERIFY(sim.injectFault("el_maf_ground", openCircuit()));
+    sim.run(1500);
+    QVERIFY(sim.electrical().branchCurrent("el_maf_heater") < 1e-6);
+    QVERIFY(sim.ecm().dtcs().testFailed(dtc::P0102));
+}
+
+void tst_HondaElectrical::wiredSensorsOfferElementFaultsOnly()
+{
+    // Wiring faults belong to the circuit branches; the sensor itself can still drift or stick.
+    Simulation sim(hondaConfig());
+    for (const char *id : {"ect", "iat", "map", "tps", "tps_b", "app_a", "app_b"}) {
+        const FaultTarget *target = sim.faultTarget(QString::fromLatin1(id));
+        QVERIFY2(target, id);
+        QVERIFY2(!target->faultTypes.contains(FaultType::OpenCircuit), id);
+        QVERIFY2(target->faultTypes.contains(FaultType::Offset), id);
+    }
+    // A sensor-element fault still travels through the wiring: an ECT offset of +40 degC.
+    sim.driver().ignition = Ignition::On; sim.run(500);
+    const double before = sim.sensors().ect.voltage();
+    QVERIFY(sim.injectFault("ect", {FaultType::Offset, 40, 0, true}));
+    sim.run(500);
+    QVERIFY(sim.sensors().ect.voltage() < before - .5);
+    QVERIFY(std::abs(sim.sensors().ect.value() - (sim.vehicle().coolantTemp() + 40)) < 2.0);
+}
+
+void tst_HondaElectrical::genericVehicleKeepsItsSensors()
+{
+    // Without a sourced circuit nothing is wired: no new sensors, codes or characteristics.
+    Simulation sim{VehicleConfig()};
+    QVERIFY(!sim.sensors().iat.config().fitted);
+    QVERIFY(!sim.sensors().tps.config().wired);
+    QVERIFY(sim.sensors().tps.config().curve.isEmpty());
+    QVERIFY(!sim.ecm().dtcs().find(dtc::P0107));
+    QVERIFY(!sim.ecm().dtcs().find(dtc::P2138));
+    QVERIFY(!sim.faultTarget(QStringLiteral("app_a")));
+}
+
 void tst_HondaElectrical::packagedLessons_data()
 {
     QTest::addColumn<QString>("file");
     for (const char *name : {"02-prime-and-ground-drop", "03-starting-and-pcm-ground", "04-pump-short-and-fuse", "05-charging-circuit",
-                             "06-charging-signals-and-eld", "07-battery-and-lighting-load"})
+                             "06-charging-signals-and-eld", "07-battery-and-lighting-load", "08-sensor-supplies-and-returns",
+                             "09-pedal-and-throttle-tracks"})
         QTest::newRow(name) << QString::fromLatin1(name) + QStringLiteral(".json");
 }
 

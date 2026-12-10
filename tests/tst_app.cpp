@@ -252,16 +252,23 @@ void tst_App::builtinLessonsFollowTheProfile()
     }
     smallTank[QStringLiteral("parameters")] = parameters;
     writeProfileAddon(root.path(), QStringLiteral("small-tank"), QStringLiteral("small-tank-car"), smallTank);
-    auto markersOnly = hondaProfile();
-    markersOnly[QStringLiteral("parameters")] = QJsonObject();
+    auto wiringOnly = hondaProfile();
+    wiringOnly[QStringLiteral("parameters")] = QJsonObject();
+    writeProfileAddon(root.path(), QStringLiteral("wiring-only"), QStringLiteral("wiring-only-car"), wiringOnly);
+    auto markersOnly = wiringOnly;
+    markersOnly.remove(QStringLiteral("electrical"));
     writeProfileAddon(root.path(), QStringLiteral("markers-only"), QStringLiteral("markers-only-car"), markersOnly);
 
     const QString wheelLesson = QStringLiteral(":/ecusim/scenarios/01_wheel_speed_sensor.json");
     const QString fuelLesson = QStringLiteral(":/ecusim/scenarios/18_fuel_sender_open.json");
+    const QString coolantLesson = QStringLiteral(":/ecusim/scenarios/02_coolant_sensor_open.json");
+    const QString throttleLesson = QStringLiteral(":/ecusim/scenarios/05_throttle_sensor_limp_home.json");
     AppController app;
     QVERIFY(app.waitForAddons());
     const QStringList generic = lessonPaths(app);
     QVERIFY(generic.contains(fuelLesson));
+    QVERIFY(generic.contains(coolantLesson));
+    QVERIFY(generic.contains(throttleLesson));
 
     // Markers only: the generic physics, so every lesson is offered at once.
     app.setVehicleId(QStringLiteral("markers-only-car"));
@@ -311,6 +318,16 @@ void tst_App::builtinLessonsFollowTheProfile()
     QVERIFY(app.lessonCheckPending());
     QVERIFY(app.runStartupScenario(wheelLesson));
     QCOMPARE(app.scenarioState(), QStringLiteral("running"));
+
+    // Even with stock parameters, the wired ECT and TPS need branch faults these lessons do not use.
+    app.setVehicleId(QStringLiteral("wiring-only-car"));
+    QVERIFY(app.lessonCheckPending());
+    QVERIFY(app.waitForLessonCheck());
+    QVERIFY(lessonPaths(app).contains(wheelLesson));
+    QVERIFY(!lessonPaths(app).contains(coolantLesson));
+    QVERIFY(!lessonPaths(app).contains(throttleLesson));
+    app.runScenario(throttleLesson);
+    QVERIFY(app.message().contains(QStringLiteral("written for the generic vehicle")));
 
     app.setVehicleId(QStringLiteral("sedan"));
     QVERIFY(!app.lessonCheckPending());

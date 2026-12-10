@@ -156,7 +156,9 @@ class AddonPackaging(unittest.TestCase):
                              # Same limits as tests/tst_vehicle_data.cpp: transport ranges, crank
                              # sensor overshoot, inherited idle thresholds, ABS coding, MAF range.
                              ("redlineRpm", 16000), ("peakTorqueNm", 1600), ("ckpMaxRpm", 7300),
-                             ("idleRpm", 1100), ("idleRpm", 1500), ("wheelRadiusM", .4), ("displacementL", 10)]:
+                             ("idleRpm", 1100), ("idleRpm", 1500), ("wheelRadiusM", .4), ("displacementL", 10),
+                             # The wired MAF characteristic (to 200 g/s) cannot measure 6 l at 7200 rpm.
+                             ("displacementL", 6)]:
             with self.subTest(field=field, value=value):
                 invalid = copy.deepcopy(profile)
                 record = dict(invalid["parameters"]["tankL"], value=value)
@@ -195,13 +197,17 @@ class AddonPackaging(unittest.TestCase):
 
     @staticmethod
     def _apply_case(profile, case):
+        def index(container, key):
+            # {"id": ...} selects an array element by its id.
+            if isinstance(key, dict):
+                return next(i for i, item in enumerate(container) if item.get("id") == key["id"])
+            return key
+
         invalid = copy.deepcopy(profile)
         parent = invalid
         for key in case["path"][:-1]:
-            if isinstance(key, dict):  # {"id": ...} selects an array element by its id
-                key = next(i for i, item in enumerate(parent) if item.get("id") == key["id"])
-            parent = parent[key]
-        parent[case["path"][-1]] = case["value"]
+            parent = parent[index(parent, key)]
+        parent[index(parent, case["path"][-1])] = case["value"]
         return invalid
 
     def test_electrical_cases_and_schema_agree(self):
@@ -235,6 +241,9 @@ class AddonPackaging(unittest.TestCase):
     def test_speed_and_fuel_limits_match_the_loader(self):
         """The same examples as tst_VehicleData::speedAndFuelStayWithinTheBus."""
         profile = json.loads((ROOT / "addons/honda-accord-cu2/profile.json").read_text(encoding="utf-8"))
+        # Without the circuit: the Honda's own MAF characteristic ends below the fast engine's air flow.
+        del profile["electrical"]
+        profile["profileVersion"] = 1
         validate = pack._profile_module.validate_profile
 
         def changed(ratios=None, **values):

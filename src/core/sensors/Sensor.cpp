@@ -1,5 +1,7 @@
 #include "sensors/Sensor.h"
 
+#include <QJsonArray>
+
 #include "vehicle/VehicleModel.h"
 #include "vehicle/VehicleParameters.h"
 
@@ -74,16 +76,41 @@ Sensor::Sensor(Config config)
 
 double Sensor::toVoltage(double phys) const
 {
+    const auto &c = m_config.curve;
+    if (c.size() >= 2) {
+        if (phys <= c.first().x()) return c.first().y();
+        for (qsizetype i = 1; i < c.size(); ++i)
+            if (phys <= c[i].x())
+                return c[i - 1].y() + (phys - c[i - 1].x()) / (c[i].x() - c[i - 1].x()) * (c[i].y() - c[i - 1].y());
+        return c.last().y();
+    }
     const double span = m_config.physMax - m_config.physMin;
     const double t = std::clamp((phys - m_config.physMin) / span, 0.0, 1.0);
     return m_config.voltsAtMin + t * (m_config.voltsAtMax - m_config.voltsAtMin);
 }
 
-double Sensor::toPhysical(double volts) const
+double Sensor::toPhysical(double volts, bool clamp) const
 {
+    const auto &c = m_config.curve;
+    if (c.size() >= 2) {
+        // Select the enclosing segment, or the nearest segment when outside the curve.
+        const bool rising = c.last().y() > c.first().y();
+        qsizetype i = 1;
+        while (i < c.size() - 1 && (rising ? volts > c[i].y() : volts < c[i].y()))
+            ++i;
+        const auto &low = c[i - 1], &high = c[i];
+        const double t = (volts - low.y()) / (high.y() - low.y());
+        return low.x() + (clamp ? std::clamp(t, 0.0, 1.0) : t) * (high.x() - low.x());
+    }
     const double span = m_config.voltsAtMax - m_config.voltsAtMin;
-    const double t = std::clamp((volts - m_config.voltsAtMin) / span, 0.0, 1.0);
-    return m_config.physMin + t * (m_config.physMax - m_config.physMin);
+    const double t = (volts - m_config.voltsAtMin) / span;
+    return m_config.physMin + (clamp ? std::clamp(t, 0.0, 1.0) : t) * (m_config.physMax - m_config.physMin);
+}
+
+void Sensor::setCircuitVoltage(double volts)
+{
+    m_voltage = std::clamp(volts, 0.0, 5.0); // the ADC input is clamped to its reference
+    m_value = toPhysical(m_voltage);
 }
 
 void Sensor::setFault(const Fault &fault)
@@ -165,6 +192,7 @@ void Sensor::update(double trueValue, qint64 nowMs)
         m_voltage = 5.0; // ADC input is clamped to the reference voltage
         break;
     }
+    m_nominal = m_voltage;
     m_value = toPhysical(m_voltage);
 }
 
@@ -213,6 +241,17 @@ SensorSet::SensorSet()
         QStringLiteral("ABS"), -780.0, 780.0, 0.5, 4.5, 0.0, false, QStringLiteral("Steering angle"), QStringLiteral("SAS"), false});
     yaw = Sensor({QStringLiteral("yaw"), QStringLiteral("Yaw rate sensor"), QStringLiteral("deg/s"), QStringLiteral("ABS"),
         -100.0, 100.0, 0.5, 4.5, 0.0, false, QStringLiteral("Yaw rate"), QStringLiteral("YAW"), false});
+    // Sourced-profile sensors: generic linear characteristics until a circuit supplies its own.
+    iat = Sensor({QStringLiteral("iat"), QStringLiteral("Intake air temperature sensor"), QStringLiteral("°C"),
+        QStringLiteral("ECM"), -40.0, 150.0, 4.5, 0.5, 5.0, false, QStringLiteral("Intake air"), QStringLiteral("IAT"), false});
+    map = Sensor({QStringLiteral("map"), QStringLiteral("Manifold absolute pressure sensor"), QStringLiteral("kPa"),
+        QStringLiteral("ECM"), 10.0, 120.0, 0.5, 4.5, 0.0, false, QStringLiteral("Manifold pressure"), QStringLiteral("MAP"), false});
+    tpsB = Sensor({QStringLiteral("tps_b"), QStringLiteral("Throttle position sensor B"), QStringLiteral("%"),
+        QStringLiteral("ECM"), 0.0, 100.0, 0.5, 4.5, 0.0, false, QStringLiteral("Throttle B"), QStringLiteral("TPS"), false});
+    appA = Sensor({QStringLiteral("app_a"), QStringLiteral("Accelerator pedal position sensor A"), QStringLiteral("%"),
+        QStringLiteral("ECM"), 0.0, 100.0, 0.5, 4.5, 0.0, false, QStringLiteral("Pedal A"), QStringLiteral("APP"), false});
+    appB = Sensor({QStringLiteral("app_b"), QStringLiteral("Accelerator pedal position sensor B"), QStringLiteral("%"),
+        QStringLiteral("ECM"), 0.0, 100.0, 0.5, 4.5, 0.0, false, QStringLiteral("Pedal B"), QStringLiteral("APP"), false});
     ckp = Sensor({QStringLiteral("ckp"), QStringLiteral("Crankshaft position sensor"), QStringLiteral("rpm"),
         QStringLiteral("ECM"), 0.0, 8000.0, 0.0, 0.0, 0.0, true, QStringLiteral("Crankshaft"), QStringLiteral("CKP")});
     // Rider switches: 0.5 V off, 4.5 V active through a resistor ladder, pull-up in the ECM, so
@@ -247,10 +286,14 @@ void SensorSet::update(const VehicleModel &vehicle, const DriverInputs &driver, 
         sas.update(vehicle.steeringWheelAngle() + vehicle.sasMountOffset, nowMs);
         yaw.update(vehicle.yawRate(), nowMs);
     }
-    if (maf.config().fitted) {
-        maf.update(vehicle.airMassGps(), nowMs);
-        o2.update(vehicle.o2SensorVolts(), nowMs);
-    }
+    if (maf.config().fitted) maf.update(vehicle.airMassGps(), nowMs);
+    if (o2.config().fitted) o2.update(vehicle.o2SensorVolts(), nowMs);
+    if (iat.config().fitted) iat.update(vehicle.intakeAirTemp(), nowMs);
+    if (map.config().fitted) map.update(vehicle.manifoldPressureKpa(), nowMs);
+    if (tpsB.config().fitted) tpsB.update(vehicle.throttlePos() * 100.0, nowMs);
+    const double pedal = std::clamp(driver.throttlePedal, 0.0, 1.0) * 100.0;
+    if (appA.config().fitted) appA.update(pedal, nowMs);
+    if (appB.config().fitted) appB.update(pedal, nowMs);
     if (riderControls()) {
         stand.update(driver.sideStand ? 1.0 : 0.0, nowMs);
         clutchSwitch.update(driver.clutch > DriverInputs::kClutchDisengaged ? 1.0 : 0.0, nowMs);
@@ -264,6 +307,37 @@ void SensorSet::fitEsc(bool fitted)
     for (Sensor *s : {&sas, &yaw}) {
         Sensor::Config c = s->config();
         c.fitted = fitted;
+        *s = Sensor(c);
+    }
+}
+
+Sensor *SensorSet::circuitSensor(const QString &id)
+{
+    if (id == QLatin1String("ect")) return &ect;
+    if (id == QLatin1String("iat")) return &iat;
+    if (id == QLatin1String("map")) return &map;
+    if (id == QLatin1String("maf")) return &maf;
+    if (id == QLatin1String("tps")) return &tps;
+    if (id == QLatin1String("tps_b")) return &tpsB;
+    if (id == QLatin1String("app_a")) return &appA;
+    if (id == QLatin1String("app_b")) return &appB;
+    return nullptr;
+}
+
+void SensorSet::fitCircuit(const QJsonObject &sensors)
+{
+    for (auto it = sensors.begin(); it != sensors.end(); ++it) {
+        Sensor *s = circuitSensor(it.key());
+        if (!s) continue;
+        Sensor::Config c = s->config();
+        c.fitted = c.wired = true;
+        c.curve.clear();
+        for (const auto &point : it.value().toObject().value(QLatin1String("curve")).toArray())
+            c.curve.append({point.toArray().at(0).toDouble(), point.toArray().at(1).toDouble()});
+        if (c.curve.size() >= 2) {
+            c.physMin = c.curve.first().x();
+            c.physMax = c.curve.last().x();
+        }
         *s = Sensor(c);
     }
 }
@@ -319,9 +393,8 @@ void SensorSet::fitEngineObd(bool fitted)
 QList<Sensor *> SensorSet::all()
 {
     // Table order: wheels, then the engine and transmission sensors.
-    QList<Sensor *> list{&wss[0], &wss[1], &wss[2], &wss[3], &ckp, &ect, &tps};
-    if (maf.config().fitted)
-        list << &maf << &o2;
+    QList<Sensor *> list{&wss[0], &wss[1], &wss[2], &wss[3], &ckp, &ect, &iat, &map,
+        &tps, &tpsB, &appA, &appB, &maf, &o2};
     if (sas.config().fitted)
         list << &sas << &yaw;
     list << &eop << &fls << &tft << &gearPos << &stand << &clutchSwitch << &stopSwitch << &tilt;

@@ -7,6 +7,7 @@
 
 #include <functional>
 #include <optional>
+#include <vector>
 
 namespace ecusim {
 
@@ -19,6 +20,12 @@ namespace ecusim {
 /// any source may be limited to maxA, where it becomes a constant-current source. Its EMF
 /// may drop to a low value while a sensed voltage is low (a regulator control input) or track a
 /// branch current linearly (a sensor output). Those dynamic values use the previous solution.
+///
+/// Sensor elements follow a plant value: a thermistor load against its PCM pull-up, the two
+/// halves of a potentiometer track, or an active sensor output (a source). The simulation sets
+/// each sensor's nominal pin voltage; the element is sized so a healthy circuit reproduces it,
+/// and wiring faults (open supply or return, shorts, a shared reference) then move the reading
+/// at the PCM as physics dictates. The "sensors" section names each sensor's PCM input.
 ///
 /// The battery is either an ideal reference at the supplied voltage or, with a "battery"
 /// section, an EMF behind its internal resistance, so load and charging currents move its
@@ -55,6 +62,13 @@ public:
     bool loadOpen(const QString &consumer) const;
     /// A named signal input (for example a PCM terminal) measured between its two nodes.
     std::optional<double> signal(const QString &name) const;
+    /// Sensors wired through the circuit, and the voltage at each one's PCM input.
+    QStringList sensorIds() const { return m_sensorIds; }
+    std::optional<double> sensorSignal(const QString &sensor) const;
+    /// Nominal pin voltages of the plant sensors; picked up at the next solve.
+    void setSensorTargets(const QHash<QString, double> &volts) { m_sensorTargets = volts; }
+    /// Sensor ids a circuit may wire.
+    static const QStringList &knownSensors();
     bool internalBattery() const { return m_batteryOhms > 0; }
     /// Battery terminal voltage and current leaving the positive post (negative while charging).
     std::optional<double> batteryTerminalV() const { return voltage(QStringLiteral("battery")); }
@@ -67,8 +81,12 @@ public:
 
 private:
     struct Branch {
-        QString id, name, kind, control;
-        int from = 0, to = 0, coil = -1, track = -1, senseP = -1, senseN = -1;
+        QString id, name, kind, control, sensor, role;
+        int from = 0, to = 0, coil = -1, track = -1, senseP = -1, senseN = -1, pullup = -1;
+        double sensorOhms = 0; ///< a sensor load's current resistance (0: use ohms)
+        // Kind and sensor role, resolved once: the solve loop runs every 10 ms.
+        bool isSwitch = false, isFuse = false, isRelay = false, isLoad = false, isSource = false;
+        bool roleOutput = false, roleThermistor = false, roleUpper = false;
         double ohms = 1, ratingA = 0, pullInA = .07, currentA = 0, volts = 0, emf = 0;
         double lowVolts = 0, belowV = 0, fullScaleA = 1, atZeroV = 0, atFullV = 0, maxA = 0;
         /// For a source: closed = conducting; active = energised and commanded (a relay whose
@@ -79,7 +97,7 @@ private:
     };
     int consumerBranch(const QString &consumer) const;
     double resistance(const Branch &branch) const;
-    void updateEmfs();
+    bool updateEmfs(bool force);
     QVariantMap branchState(int index) const;
     void solve(double batteryV);
     QJsonObject m_definition;
@@ -88,6 +106,16 @@ private:
     QList<Branch> m_branches;
     QList<std::optional<double>> m_volts;
     QHash<QString, bool> m_controls;
+    QHash<QString, double> m_sensorTargets;
+    std::vector<std::vector<double>> m_conductance, m_system; ///< solve work buffers
+    std::vector<double> m_injected;
+    /// Named measurement points and consumer bindings, resolved to node and branch indices once.
+    struct Pair { int positive = -1, negative = -1; };
+    struct Consumer { Pair nodes; int load = -1; double minimumV = 0, minimumA = 0; };
+    QHash<QString, Pair> m_signals, m_sensorInputs;
+    QHash<QString, Consumer> m_consumers;
+    QStringList m_sensorIds;
+    std::optional<double> voltage(const Pair &pair) const;
     qint64 m_lastMs = -100;
     int m_primeMs = 2000;
     double m_batteryOhms = 0, m_capacityAh = 0, m_initialSoc = 1, m_batteryEmf = 0;

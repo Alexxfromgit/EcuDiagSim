@@ -7,6 +7,10 @@ namespace ecusim {
 namespace {
 /// TCM_Status.TransTemp "not available": raw 0xFF (offset -40 degC), see resources/dbc/vehicle.dbc.
 constexpr double kTransTempNotAvailable = 215.0;
+/// Circuit-range checks. Generic sensors use a 0.2 / 4.8 V window. Sensors wired through a
+/// sourced circuit use 0.08 / 4.92 V (estimated), outside their documented 0.1-4.8 V ranges.
+bool rangeLow(const Sensor &s) { return s.voltage() < (s.config().wired ? 0.08 : 0.2); }
+bool rangeHigh(const Sensor &s) { return s.voltage() > (s.config().wired ? 4.92 : 4.8); }
 } // namespace
 
 quint8 crc8J1850(const QByteArray &data)
@@ -46,6 +50,16 @@ Ecm::Ecm(SimContext &ctx)
         d.define(dtcDef(P1297, 30, true));
         d.define(dtcDef(P1298, 30, true));
     }
+    // Sensors read through a vehicle circuit: Honda circuit codes (repair manual DTC table).
+    const auto circuitWired = [](const Sensor &s) { return s.config().wired; };
+    if (circuitWired(ctx.sensors.map)) { d.define(dtcDef(P0107, 20, true)); d.define(dtcDef(P0108, 20, true)); }
+    if (circuitWired(ctx.sensors.iat)) { d.define(dtcDef(P0112, 20, true)); d.define(dtcDef(P0113, 20, true)); }
+    if (circuitWired(ctx.sensors.tpsB)) {
+        d.define(dtcDef(P0222, 20, true)); d.define(dtcDef(P0223, 20, true)); d.define(dtcDef(P2135, 50, true));
+    }
+    if (circuitWired(ctx.sensors.appA)) { d.define(dtcDef(P2122, 20, true)); d.define(dtcDef(P2123, 20, true)); }
+    if (circuitWired(ctx.sensors.appB)) { d.define(dtcDef(P2127, 20, true)); d.define(dtcDef(P2128, 20, true)); }
+    if (circuitWired(ctx.sensors.appA) && circuitWired(ctx.sensors.appB)) d.define(dtcDef(P2138, 50, true));
     if (!ctx.config.manual()) d.define(dtcDef(P0700, 3, true));
     d.define(dtcDef(P2176, 20, true));
     d.define(dtcDef(P0462, 20, true));
@@ -149,6 +163,30 @@ Ecm::Ecm(SimContext &ctx)
         if (wired.altCWired)
             s.addDid(0x1033, [this, millivolts] { return millivolts(m_ctx.vehicle.chargingSignals.altC.value_or(0.0)); });
     }
+    {
+        // Wired sensor inputs: pin voltages, and the generic OBD values they feed.
+        const auto pin = [this](const Sensor SensorSet::*member) {
+            return [this, member] { return encU16(std::max(0.0, (m_ctx.sensors.*member).voltage()) * 1000.0); };
+        };
+        const auto &sn = ctx.sensors;
+        if (sn.iat.config().wired) {
+            s.addDid(0x1035, pin(&SensorSet::iat));
+            s.addObdPid(0x0F, [this] { return encU8(m_iat + 40.0); });
+        }
+        if (sn.map.config().wired) {
+            s.addDid(0x1036, pin(&SensorSet::map));
+            s.addObdPid(0x0B, [this] { return encU8(m_mapKpa); });
+        }
+        if (sn.tpsB.config().wired) s.addDid(0x1037, pin(&SensorSet::tpsB));
+        if (sn.appA.config().wired) {
+            s.addDid(0x1038, pin(&SensorSet::appA));
+            s.addObdPid(0x49, [this] { return encU8(m_ctx.sensors.appA.voltage() / 5.0 * 255.0); });
+        }
+        if (sn.appB.config().wired) {
+            s.addDid(0x1039, pin(&SensorSet::appB));
+            s.addObdPid(0x4A, [this] { return encU8(m_ctx.sensors.appB.voltage() / 5.0 * 255.0); });
+        }
+    }
     s.addDid(0x1004, [this] {
         QByteArray a = encU8(m_throttleAdapted ? 1 : 0);
         a.append(encU16(m_learnedClosedVolts * 1000.0));
@@ -164,7 +202,8 @@ Ecm::Ecm(SimContext &ctx)
             return Nrc::RequestSequenceError;
         // Ignition on, engine stopped, foot off the pedal, vehicle at rest.
         const bool moving = !rxTimedOut(msg::AbsStatus) && rx(msg::AbsStatus, QStringLiteral("VehicleSpeed")) > 1.0;
-        if (m_running || m_rpm > 50.0 || m_ctx.driver.throttlePedal > 0.02 || moving)
+        if (m_running || m_rpm > 50.0 || m_ctx.driver.throttlePedal > 0.02 || moving
+            || m_throttleOff || !m_pedalFeedbackUsable)
             return Nrc::ConditionsNotCorrect;
         m_learn = Learn::Running;
         m_learnStartMs = now();
@@ -307,9 +346,8 @@ void Ecm::mixtureControl10ms()
     const Sensor &maf = m_ctx.sensors.maf;
 
     // --- air: the meter, checked against a speed-density model from rpm and throttle ---------
-    const double mafVolts = maf.voltage();
-    const bool mafLow = mafVolts < 0.2;
-    const bool mafHigh = mafVolts > 4.8;
+    const bool mafLow = rangeLow(maf);
+    const bool mafHigh = rangeHigh(maf);
     dtcs().report(P0102, mafLow);
     dtcs().report(P0103, mafHigh);
     const double modelled = m_ctx.vehicle.expectedAirGps(m_rpm, m_throttlePct / 100.0);
@@ -528,9 +566,8 @@ void Ecm::task10ms()
         m_runMs += 10;
 
     // --- throttle -------------------------------------------------------------
-    const double tpsVolts = sensors.tps.voltage();
-    const bool tpsLow = tpsVolts < 0.2;
-    const bool tpsHigh = tpsVolts > 4.8;
+    const bool tpsLow = rangeLow(sensors.tps);
+    const bool tpsHigh = rangeHigh(sensors.tps);
     dtcs().report(P0122, tpsLow);
     dtcs().report(P0123, tpsHigh);
     const double commandedPct = v.throttleCmd * 100.0;
@@ -538,20 +575,71 @@ void Ecm::task10ms()
         dtcs().report(P0121, std::abs(sensors.tps.value() - commandedPct) > 20.0);
     const bool tpsFault = tpsLow || tpsHigh || dtcs().testFailed(P0121) || dtcs().testFailed(P0122)
         || dtcs().testFailed(P0123);
+    // A wired second track (Honda TP sensor B): either track keeps the throttle controllable in
+    // limp mode; with both lost, or the two disagreeing, the throttle control is switched off.
+    // Which reactions the PCM applies is not documented; these are simulator estimates.
+    const Sensor &tpsB = sensors.tpsB;
+    bool tpsBFault = false;
+    m_throttleOff = false;
+    if (tpsB.config().wired) {
+        const bool low = rangeLow(tpsB), high = rangeHigh(tpsB);
+        dtcs().report(P0222, low);
+        dtcs().report(P0223, high);
+        // Agreement at the forced closed position cannot prove the fault has cleared.
+        if (m_throttleCorrelationLatched || (!tpsLow && !tpsHigh && !low && !high))
+            dtcs().report(P2135, m_throttleCorrelationLatched
+                || std::abs(sensors.tps.unclampedValue() - tpsB.unclampedValue()) > 10.0);
+        m_throttleCorrelationLatched = m_throttleCorrelationLatched || dtcs().testFailed(P2135);
+        tpsBFault = low || high || dtcs().testFailed(P0222) || dtcs().testFailed(P0223);
+        m_throttleOff = (tpsFault && tpsBFault) || m_throttleCorrelationLatched;
+    }
+
+    // --- accelerator pedal: the driver's request, from its sensors where they are wired --------
+    double pedal = std::clamp(driver.throttlePedal, 0.0, 1.0);
+    bool pedalLimp = false;
+    m_pedalFeedbackUsable = true;
+    const Sensor &appA = sensors.appA, &appB = sensors.appB;
+    if (appA.config().wired || appB.config().wired) {
+        const auto track = [this](const Sensor &s, quint32 lowCode, quint32 highCode) {
+            if (!s.config().wired) return false;
+            const bool low = rangeLow(s), high = rangeHigh(s);
+            dtcs().report(lowCode, low);
+            dtcs().report(highCode, high);
+            return !low && !high && !dtcs().testFailed(lowCode) && !dtcs().testFailed(highCode);
+        };
+        const bool aOk = track(appA, P2122, P2123), bOk = track(appB, P2127, P2128);
+        if (aOk && bOk)
+            dtcs().report(P2138, std::abs(appA.unclampedValue() - appB.unclampedValue()) > 10.0);
+        const bool disagree = appA.config().wired && appB.config().wired && dtcs().testFailed(P2138);
+        // One good track, or two that disagree (take the lower), drive in limp mode; with no
+        // usable track the request is ignored (idle). Simulator estimates, as above.
+        if (aOk && bOk && !disagree) pedal = appA.value() / 100.0;
+        else if (aOk && bOk) pedal = std::min(appA.value(), appB.value()) / 100.0;
+        else if (aOk || bOk) pedal = (aOk ? appA : appB).value() / 100.0;
+        else pedal = 0.0;
+        pedal = std::clamp(pedal, 0.0, 1.0);
+        pedalLimp = (appA.config().wired && !aOk) || (appB.config().wired && !bOk) || disagree;
+        m_pedalFeedbackUsable = (aOk || bOk) && !disagree;
+    }
+    m_pedal = pedal;
 
     // Limp home: without a trustworthy throttle feedback the opening is limited.
     // A throttle body whose closed position is unknown cannot be trusted at idle either.
     dtcs().report(P2176, !m_throttleAdapted);
-    m_limp = tpsFault || !m_throttleAdapted;
-    const double pedal = std::clamp(driver.throttlePedal, 0.0, 1.0);
-    if (m_learn == Learn::Running)
-        runAdaptation(pedal);
-    else
-        v.throttleCmd = m_limp ? std::min(pedal, 0.25) : pedal;
+    m_limp = m_throttleOff || tpsFault || tpsBFault || pedalLimp || !m_throttleAdapted;
+    if (m_learn == Learn::Running) {
+        if (m_throttleOff || !m_pedalFeedbackUsable)
+            abortAdaptation();
+        else
+            runAdaptation(std::max(pedal, driver.throttlePedal));
+    } else {
+        v.throttleCmd = m_throttleOff ? 0.0 : m_limp ? std::min(pedal, 0.25) : pedal;
+    }
     // Stability control asks for less torque while it fights an understeering car.
     if (!rxTimedOut(msg::AbsChassis) && rx(msg::AbsChassis, QStringLiteral("EscActive")) > 0.5)
         v.throttleCmd = std::min(v.throttleCmd, 0.1);
-    m_throttlePct = tpsFault ? v.throttleCmd * 100.0 : sensors.tps.value();
+    m_throttlePct = !tpsFault ? sensors.tps.value()
+        : tpsB.config().wired && !tpsBFault ? tpsB.value() : v.throttleCmd * 100.0;
     if (m_obdPack)
         mixtureControl10ms();
 
@@ -567,9 +655,8 @@ void Ecm::task100ms()
     auto &sensors = m_ctx.sensors;
 
     // --- coolant temperature ----------------------------------------------
-    const double volts = sensors.ect.voltage();
-    const bool high = volts > 4.8; // open circuit: the pull-up wins
-    const bool low = volts < 0.2;  // short to ground
+    const bool high = rangeHigh(sensors.ect); // open circuit: the pull-up wins
+    const bool low = rangeLow(sensors.ect);   // short to ground
     dtcs().report(P0118, high);
     dtcs().report(P0117, low);
     const double raw = sensors.ect.value();
@@ -591,6 +678,22 @@ void Ecm::task100ms()
     m_coolant = ectFault ? 80.0 : raw; // substitute value keeps the engine driveable
     dtcs().report(P0217, m_coolant > 118.0);
     m_coolantWarn = m_coolant > 112.0;
+
+    // --- intake air temperature and manifold pressure (wired sensor inputs) ----
+    if (sensors.iat.config().wired) {
+        const bool iatLow = rangeLow(sensors.iat), iatHigh = rangeHigh(sensors.iat);
+        dtcs().report(P0112, iatLow);
+        dtcs().report(P0113, iatHigh);
+        const bool fault = iatLow || iatHigh || dtcs().testFailed(P0112) || dtcs().testFailed(P0113);
+        m_iat = fault ? 20.0 : sensors.iat.value(); // substitute: a mild intake temperature
+    }
+    if (sensors.map.config().wired) {
+        const bool mapLow = rangeLow(sensors.map), mapHigh = rangeHigh(sensors.map);
+        dtcs().report(P0107, mapLow);
+        dtcs().report(P0108, mapHigh);
+        const bool fault = mapLow || mapHigh || dtcs().testFailed(P0107) || dtcs().testFailed(P0108);
+        m_mapKpa = fault ? VehicleModel::kBarometricKpa : sensors.map.value();
+    }
 
     // --- supply voltage and TCM lamp request --------------------------------
     if (m_running)
