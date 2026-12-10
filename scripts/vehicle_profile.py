@@ -209,7 +209,9 @@ def validate_electrical(circuit, evidence):
                 or (b["kind"] == "relay" and kinds.get(b["coil"]) == "source"), "Unknown relay or source coil")
         require("track" not in b or b["track"]["branch"] in kinds, "Unknown tracked branch")
     require(isinstance(consumers, dict) and bool(consumers)
-            and set(consumers) <= {"ECM", "TCM", "starter", "fuel_pump", "alternator"}, "Invalid circuit consumers")
+            and set(consumers) <= {"ECM", "TCM", "starter", "fuel_pump", "alternator", "low_beam_left",
+                                   "low_beam_right", "high_beam_left", "high_beam_right", "parking"},
+            "Invalid circuit consumers")
     for name, c in consumers.items():
         # The alternator binding observes a source's output; every other binding observes a load.
         load_kind = "source" if name == "alternator" else "load"

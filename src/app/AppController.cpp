@@ -666,6 +666,8 @@ QString AppController::vehicleProfileJson() const
 QVariantMap AppController::vehicle() const
 {
     const VehicleModel &v = m_sim->vehicle();
+    const Bcm &bcm = m_sim->bcm();
+    const bool lowLeftBulbOpen = bcm.lowLeftBulbOpen();
     QVariantMap transmittedFrames;
     for (auto it = m_vehicleFrameCounts.cbegin(); it != m_vehicleFrameCounts.cend(); ++it)
         transmittedFrames.insert(it.key(), QVariant::fromValue(it.value()));
@@ -678,7 +680,7 @@ QVariantMap AppController::vehicle() const
     const QVariantMap componentCircuits{{QStringLiteral("airbag_driver"), squibCircuit(0)},
         {QStringLiteral("airbag_passenger"), squibCircuit(1)},
         {QStringLiteral("belt_switch"), v.beltSwitchOpen ? QStringLiteral("open") : QStringLiteral("ok")},
-        {QStringLiteral("bulb_low_left"), v.bulbLowLeftOpen ? QStringLiteral("open") : QStringLiteral("ok")}};
+        {QStringLiteral("bulb_low_left"), lowLeftBulbOpen ? QStringLiteral("open") : QStringLiteral("ok")}};
     return {{QStringLiteral("id"), m_vehicleId}, {QStringLiteral("simulation"), simulation()},
         {QStringLiteral("name"), vehicleName()},
         {QStringLiteral("lengthM"), v.params().lengthM},
@@ -721,13 +723,16 @@ QVariantMap AppController::vehicle() const
         {QStringLiteral("reversing"), m_sim->driver().ignition != Ignition::Off && m_sim->driver().selector == Selector::R},
         {QStringLiteral("transmittedFrames"), transmittedFrames},
         {QStringLiteral("componentCircuits"), componentCircuits},
-        // exterior lamps as the BCM really drives them (dark when the BCM has no supply)
-        {QStringLiteral("lowBeam"), m_sim->bcm().lowBeamOn()},
-        {QStringLiteral("highBeam"), m_sim->bcm().highBeamOn()},
-        {QStringLiteral("parkLamps"), m_sim->bcm().parkLampsOn()},
-        {QStringLiteral("turnLeftLamp"), m_sim->bcm().turnLeftLampOn()},
-        {QStringLiteral("turnRightLamp"), m_sim->bcm().turnRightLampOn()},
-        {QStringLiteral("bulbLowLeftOpen"), v.bulbLowLeftOpen},
+        {QStringLiteral("lowBeam"), bcm.lowBeamOn()},
+        {QStringLiteral("highBeam"), bcm.highBeamOn()},
+        {QStringLiteral("lowBeamLeft"), bcm.lowLeftLampOn()},
+        {QStringLiteral("lowBeamRight"), bcm.lowRightLampOn()},
+        {QStringLiteral("highBeamLeft"), bcm.highLeftLampOn()},
+        {QStringLiteral("highBeamRight"), bcm.highRightLampOn()},
+        {QStringLiteral("parkLamps"), bcm.parkingLampsLit()},
+        {QStringLiteral("turnLeftLamp"), bcm.turnLeftLampOn()},
+        {QStringLiteral("turnRightLamp"), bcm.turnRightLampOn()},
+        {QStringLiteral("bulbLowLeftOpen"), lowLeftBulbOpen},
         {QStringLiteral("locked"), m_sim->bcm().doorsLocked()},
         {QStringLiteral("doorsLocked"), m_sim->bcm().doorsLocked()},
         {QStringLiteral("busLoad"), m_sim->bus().busLoad()},

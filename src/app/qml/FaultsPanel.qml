@@ -321,9 +321,11 @@ Panel {
                 Text {
                     objectName: "electricalBatteryState"
                     readonly property var battery: App.electricalBattery
-                    visible: battery.terminalV !== undefined
-                    text: visible ? "BATTERY  " + battery.terminalV.toFixed(2) + " V  ·  " + Math.round(battery.soc * 100) + " % charged  ·  "
-                                    + (battery.currentA < -0.05 ? "charging " + (-battery.currentA).toFixed(1) + " A"
+                    visible: typeof battery.soc === "number"
+                    text: visible ? "BATTERY  " + (typeof battery.terminalV === "number" ? battery.terminalV.toFixed(2) + " V" : "— V")
+                                    + "  ·  " + Math.round(battery.soc * 100) + " % charged  ·  "
+                                    + (typeof battery.currentA !== "number" ? "current unavailable"
+                                       : battery.currentA < -0.05 ? "charging " + (-battery.currentA).toFixed(1) + " A"
                                        : battery.currentA > 0.05 ? "discharging " + battery.currentA.toFixed(1) + " A" : "no current")
                                   : ""
                     color: Theme.text; font { family: Theme.mono; pixelSize: 12 }

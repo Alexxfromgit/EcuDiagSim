@@ -40,7 +40,10 @@ private slots:
     void chargingCircuit();
     void alternatorStaysOpenWithEngineStopped();
     void batterySagsWhileCrankingAndRecovers();
+    void depletedBatteryStopsDischargingAndRecharges();
     void headlampsLoadTheBatteryAndAlternator();
+    void lampsFollowBcmOutputs();
+    void bulbFaultsAffectCurrentAndMonitoring();
     void pcmTerminalsMatchTheTerminalTable();
     void chargeLampFollowsAlternatorL();
     void openLWireHidesTheChargeLamp();
@@ -309,6 +312,34 @@ void tst_HondaElectrical::batterySagsWhileCrankingAndRecovers()
     QVERIFY(sim.battery()->polarizationV() > 0.3);
 }
 
+void tst_HondaElectrical::depletedBatteryStopsDischargingAndRecharges()
+{
+    LeadAcidBattery battery(1, .05);
+    const QJsonArray branches{
+        QJsonObject{{"id", "el_lamp"}, {"kind", "load"}, {"from", "battery"}, {"to", "ground"}, {"ohms", 3.3}},
+        QJsonObject{{"id", "el_charger"}, {"kind", "source"}, {"from", "battery"}, {"to", "ground"},
+            {"ohms", .05}, {"volts", 14.5}, {"control", "alternator"}, {"maxA", 10}, {"rectifier", true}}};
+    ElectricalCircuit circuit({{"nodes", QJsonObject{{"battery", "B"}, {"ground", "G"}}},
+        {"branches", branches}, {"battery", QJsonObject{{"ohms", .01}}}});
+    circuit.step(0, battery.emf(), {});
+    QVERIFY(circuit.branchCurrent("el_lamp") > 3.0);
+    QVERIFY(circuit.batteryCurrentA().value_or(0.0) > 3.0);
+    battery.step(60.0, circuit.batteryCurrentA().value_or(0.0));
+    QCOMPARE(battery.soc(), 0.0);
+
+    circuit.step(60000, battery.emf(), {}, battery.depleted());
+    QCOMPARE(circuit.branchCurrent("el_lamp"), 0.0);
+    QCOMPARE(circuit.batteryCurrentA(), std::optional(0.0));
+    circuit.step(61000, battery.emf(), {{"alternator", true}}, battery.depleted());
+    QVERIFY(circuit.batteryCurrentA().value_or(0.0) < -1.0);
+    battery.step(1.0, circuit.batteryCurrentA().value_or(0.0));
+    QVERIFY(battery.soc() > 0.0);
+
+    circuit.step(62000, battery.emf(), {}, battery.depleted());
+    QVERIFY(circuit.batteryCurrentA().value_or(0.0) > 3.0);
+    QVERIFY(circuit.branchCurrent("el_lamp") > 3.0);
+}
+
 void tst_HondaElectrical::headlampsLoadTheBatteryAndAlternator()
 {
     Simulation sim(hondaConfig());
@@ -331,6 +362,80 @@ void tst_HondaElectrical::headlampsLoadTheBatteryAndAlternator()
     QVERIFY(sim.electrical().branchCurrent("el_alternator") > altLight + 10); // the alternator takes the load
     QVERIFY(*sim.vehicle().chargingSignals.altF < altfLight - 0.2);         // FR duty rises
     QVERIFY(sim.vehicle().batteryVoltage() > 13.5);
+}
+
+void tst_HondaElectrical::lampsFollowBcmOutputs()
+{
+    Simulation sim(hondaConfig());
+    sim.driver().ignition = Ignition::On;
+    sim.driver().highBeam = true;
+    sim.run(100);
+    const auto &circuit = sim.electrical();
+    QVERIFY(circuit.branchCurrent("el_hl_hi_l") > 3.0);
+    QVERIFY(circuit.branchCurrent("el_hl_hi_r") > 3.0);
+    QVERIFY(std::abs(circuit.branchCurrent("el_hl_lo_l")) < 1e-6);
+
+    using testutil::ask;
+    using testutil::hex;
+    testutil::unlockEcu(sim, DiagId::BcmRequest);
+    QCOMPARE(ask(sim, DiagId::BcmRequest, "2F 40 10 03 01").left(4), hex("6F 40 10 03"));
+    sim.run(25);
+    QVERIFY(sim.bcm().lowLeftLampOn() && sim.bcm().lowRightLampOn());
+    QVERIFY(circuit.branchCurrent("el_hl_lo_l") > 3.0);
+    QVERIFY(circuit.branchCurrent("el_hl_lo_r") > 3.0);
+    QVERIFY(circuit.branchCurrent("el_park_lamps") > 1.0);
+    QCOMPARE(ask(sim, DiagId::BcmRequest, "2F 40 10 00").left(4), hex("6F 40 10 00"));
+    sim.run(25);
+    QVERIFY(std::abs(circuit.branchCurrent("el_hl_lo_l")) < 1e-6);
+    QVERIFY(std::abs(circuit.branchCurrent("el_park_lamps")) < 1e-6);
+
+    sim.driver().headlamps = 2;
+    sim.run(25);
+    QVERIFY(sim.injectFault("bcm", {FaultType::PowerLoss}));
+    sim.run(25);
+    for (const char *id : {"el_hl_lo_l", "el_hl_lo_r", "el_hl_hi_l", "el_hl_hi_r", "el_park_lamps"})
+        QVERIFY(std::abs(circuit.branchCurrent(id)) < 1e-6);
+    QVERIFY(!sim.bcm().highLeftLampOn() && !sim.bcm().parkingLampsLit());
+    sim.clearFault("bcm");
+    sim.run(25);
+    QVERIFY(circuit.branchCurrent("el_hl_lo_l") > 3.0);
+    QVERIFY(circuit.branchCurrent("el_hl_hi_l") > 3.0);
+}
+
+void tst_HondaElectrical::bulbFaultsAffectCurrentAndMonitoring()
+{
+    Simulation sim(hondaConfig());
+    sim.driver().ignition = Ignition::On;
+    sim.driver().headlamps = 2;
+    sim.run(500);
+    const auto &circuit = sim.electrical();
+    const auto &bcm = sim.bcm();
+    QVERIFY(bcm.lowLeftLampOn());
+    QVERIFY(!bcm.dtcs().testFailed(dtc::B1601));
+
+    QVERIFY(sim.injectFault("el_hl_lo_l", openCircuit()));
+    sim.run(600);
+    QCOMPARE(circuit.branchCurrent("el_hl_lo_l"), 0.0);
+    QVERIFY(!bcm.lowLeftLampOn() && bcm.lowRightLampOn());
+    QVERIFY(bcm.dtcs().testFailed(dtc::B1601));
+    QVERIFY(sim.injectFault("bulb_low_left", {FaultType::Failure}));
+    sim.clearFault("el_hl_lo_l");
+    sim.run(600);
+    QCOMPARE(circuit.branchCurrent("el_hl_lo_l"), 0.0);
+    QVERIFY(!bcm.lowLeftLampOn() && bcm.lowRightLampOn());
+    QVERIFY(bcm.dtcs().testFailed(dtc::B1601));
+    sim.clearFault("bulb_low_left");
+    sim.run(600);
+    QVERIFY(circuit.branchCurrent("el_hl_lo_l") > 3.0);
+    QVERIFY(bcm.lowLeftLampOn());
+    QVERIFY(!bcm.dtcs().testFailed(dtc::B1601));
+
+    QVERIFY(sim.injectFault("el_hl_lo_l", openCircuit()));
+    QVERIFY(sim.injectFault("bulb_low_left", {FaultType::Failure}));
+    sim.clearFault("bulb_low_left");
+    sim.run(25);
+    QCOMPARE(circuit.branchCurrent("el_hl_lo_l"), 0.0);
+    QVERIFY(bcm.lowLeftBulbOpen());
 }
 
 void tst_HondaElectrical::pcmTerminalsMatchTheTerminalTable()
@@ -470,6 +575,14 @@ void tst_HondaElectrical::alternatorOutputIsLimited()
     circuit.step(0, 11.0, {});
     QCOMPARE(circuit.branchCurrent("el_src"), 100.0);           // constant-current at the cap
     QVERIFY(std::abs(*circuit.voltage("out") - 11.8) < .01);     // 11 V + 100 A x 8 mOhm
+    QVERIFY(circuit.setFault("el_cable", openCircuit()));
+    circuit.step(1, 11.0, {});
+    QVERIFY(circuit.voltage("out"));
+    QVERIFY(std::abs(*circuit.voltage("out") - 14.5) < .01);
+    QVERIFY(std::abs(circuit.branchCurrent("el_src")) < 1e-6);
+    circuit.repair("el_cable");
+    circuit.step(2, 11.0, {});
+    QCOMPARE(circuit.branchCurrent("el_src"), 100.0);
     circuit.step(20, 14.2, {});
     QVERIFY(std::abs(circuit.branchCurrent("el_src") - .3 / .0194) < .01); // back to a voltage source
     circuit.step(40, 15.0, {});

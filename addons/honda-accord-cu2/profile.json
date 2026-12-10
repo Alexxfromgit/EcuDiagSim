@@ -1612,6 +1612,41 @@
         "minimumV": 1,
         "load": "el_alternator",
         "minimumA": 0.05
+      },
+      "low_beam_left": {
+        "positive": "hl_lo_l",
+        "negative": "body_ground",
+        "minimumV": 1,
+        "load": "el_hl_lo_l",
+        "minimumA": 0.1
+      },
+      "low_beam_right": {
+        "positive": "hl_lo_r",
+        "negative": "body_ground",
+        "minimumV": 1,
+        "load": "el_hl_lo_r",
+        "minimumA": 0.1
+      },
+      "high_beam_left": {
+        "positive": "hl_hi_l",
+        "negative": "body_ground",
+        "minimumV": 1,
+        "load": "el_hl_hi_l",
+        "minimumA": 0.1
+      },
+      "high_beam_right": {
+        "positive": "hl_hi_r",
+        "negative": "body_ground",
+        "minimumV": 1,
+        "load": "el_hl_hi_r",
+        "minimumA": 0.1
+      },
+      "parking": {
+        "positive": "park",
+        "negative": "body_ground",
+        "minimumV": 1,
+        "load": "el_park_lamps",
+        "minimumA": 0.1
       }
     },
     "primeMs": 2000,

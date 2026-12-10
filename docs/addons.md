@@ -192,11 +192,15 @@ be a source, following its active state; `normallyClosed` inverts a relay contac
 `always`, `ignition`, `start`, `park_neutral`, `pump`, `alternator`, `parking`, `low_beam` and
 `high_beam`. An optional `battery` section (`ohms`, `capacityAh`, `initialSoc`) replaces the ideal
 battery with an EMF behind its internal resistance whose state of charge and polarization evolve
-with the circuit current; the result becomes the vehicle's battery voltage. Optional `signals`
+with the circuit current. A depleted battery stops supplying current and can still accept charge.
+The circuit determines the vehicle's battery voltage. Optional `signals`
 (`eld`, `alt_l`, `alt_f`, `alt_c`) name node pairs the engine controller reads as charging-system
 inputs, which enables its charge-lamp request and ELD codes P1297/P1298.
-Consumers (`ECM`, `TCM`, `starter`, `fuel_pump`, `alternator`) bind both terminals, a matching branch
-(a load, or the source for `alternator`) and minimum voltage/current; unbound consumers retain the
+Consumers bind both terminals, a matching branch and minimum voltage/current. `ECM`, `TCM`,
+`starter` and `fuel_pump` bind to loads, while `alternator` binds to a source. Optional lighting
+consumers (`low_beam_left`, `low_beam_right`, `high_beam_left`, `high_beam_right`, `parking`)
+bind lamp loads. The BCM drives the lighting controls and the circuit determines which lamps
+light and whether a commanded left low beam draws current. Unbound consumers retain the
 original training behavior. See the published schema and Honda
 profile for the contract. Application/package validation additionally checks node references,
 unique branch IDs, relay/load references and consumer terminal consistency. These are local DC

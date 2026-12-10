@@ -133,11 +133,13 @@ runs the schema over every case to keep those marks honest:
 - `battery`: the battery node becomes an EMF behind its internal resistance. The simulation owns
   a lead-acid state (state of charge and a polarization voltage whose resistance rises steeply as
   the battery fills) and feeds the solved terminal voltage back as the vehicle's battery voltage.
+  At zero usable charge the battery can only accept current.
 - Sources may select `lowVolts` while a sensed voltage is low, or `track` a branch current
   linearly. Relays may follow a source's active state and may be normally closed.
 - `signals` name PCM input node pairs; the ECM reads them, requests the charge lamp over CAN
   (`ECM_Status.ChargeWarnReq/Valid`) and runs P1297/P1298. DIDs 0x1030-0x1034 expose the readings.
-- Lighting controls (`parking`, `low_beam`, `high_beam`) follow the driver's light switch.
+- Lighting controls (`parking`, `low_beam`, `high_beam`) follow the BCM outputs, including diagnostic
+  overrides. Solved lamp current drives the diagram and the left low-beam fault monitor (B1601).
 - Drift of the battery EMF and dynamic sources is solved at the 10 ms cadence; switch, control and
   fault changes still re-solve immediately.
 

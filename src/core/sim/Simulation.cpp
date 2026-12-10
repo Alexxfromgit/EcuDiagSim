@@ -29,7 +29,7 @@ Simulation::Simulation(const VehicleConfig &config)
     m_vehicle.chargingSignals.altLWired = wired.contains(QStringLiteral("alt_l"));
     m_vehicle.chargingSignals.altFWired = wired.contains(QStringLiteral("alt_f"));
     m_vehicle.chargingSignals.altCWired = wired.contains(QStringLiteral("alt_c"));
-    m_ctx = std::make_unique<SimContext>(SimContext{m_bus, m_dbc, m_vehicle, m_driver, m_sensors, m_config});
+    m_ctx = std::make_unique<SimContext>(SimContext{m_bus, m_dbc, m_vehicle, m_driver, m_sensors, m_config, m_electrical});
     m_abs = std::make_unique<AbsEcu>(*m_ctx);
     m_ecm = std::make_unique<Ecm>(*m_ctx);
     if (m_config.kind() == VehicleKind::AutomaticCar)
@@ -138,19 +138,22 @@ void Simulation::updateElectrical()
     // A loss of the common PCM supply disables both existing logical training controllers.
     const bool pump = ignition && (nowMs() < m_primeUntilMs || m_vehicle.engineRpm() > 50.0)
         && !m_ecm->powerFault() && m_ecm->fuelPumpPermitted() && m_vehicle.runAllowed;
+    // Integrate the preceding interval before solving the circuit at the new state of charge.
+    if (m_battery)
+        m_battery->step(static_cast<double>(kStepUs) / 1e6, m_electrical.batteryCurrentA().value_or(0.0));
     // With a battery model the circuit sees its EMF and returns the terminal voltage under load;
     // otherwise the plant's generic voltage is an ideal reference.
     const double source = m_battery ? m_battery->emf() : m_vehicle.batteryVoltage();
-    const bool lowBeam = m_driver.headlamps >= 2;
+    const bool bcmPowered = !m_bcm->powerFault();
+    const bool batteryDepleted = m_battery && m_battery->depleted();
     m_electrical.step(nowMs(), source, {{"ignition", ignition},
         {"start", m_driver.ignition == Ignition::Start}, // ST stays live while the key is held
         {"park_neutral", m_driver.selector == Selector::P || m_driver.selector == Selector::N}, {"pump", pump},
         {"alternator", m_vehicle.engineRunning() && !m_vehicle.alternatorFailed},
-        {"parking", m_driver.headlamps >= 1}, {"low_beam", lowBeam}, {"high_beam", lowBeam && m_driver.highBeam}});
-    if (m_battery) {
-        m_battery->step(static_cast<double>(kStepUs) / 1e6, m_electrical.batteryCurrentA().value_or(0.0));
-        m_vehicle.circuitBatteryVoltage = m_electrical.batteryTerminalV().value_or(m_battery->emf());
-    }
+        {"parking", bcmPowered && m_bcm->parkLampsOn()}, {"low_beam", bcmPowered && m_bcm->lowBeamOn()},
+        {"high_beam", bcmPowered && m_bcm->highBeamOn()}}, batteryDepleted);
+    if (m_battery)
+        m_vehicle.circuitBatteryVoltage = m_electrical.batteryTerminalV().value_or(batteryDepleted ? 0.0 : source);
     auto &inputs = m_vehicle.chargingSignals;
     inputs.eld = m_electrical.signal(QStringLiteral("eld"));
     inputs.altL = m_electrical.signal(QStringLiteral("alt_l"));
@@ -277,6 +280,7 @@ void Simulation::applyFault(const QString &id, const Fault &fault)
         m_vehicle.coolingFailed = on;
     } else if (id == QLatin1String("bulb_low_left")) {
         m_vehicle.bulbLowLeftOpen = on;
+        m_electrical.setLoadOpen(QStringLiteral("low_beam_left"), on);
     } else if (id == QLatin1String("intake_leak")) {
         m_vehicle.vacuumLeakGps = on ? 1.2 : 0.0; // a cracked hose: about half the idle air again
     } else if (id == QLatin1String("ignition_coils")) {

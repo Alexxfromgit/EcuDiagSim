@@ -352,24 +352,6 @@ void tst_Scenarios::faultTargetsAreConsistent()
     QVERIFY(!sim.injectFault(QStringLiteral("alternator"), {FaultType::OpenCircuit}));
 }
 
-namespace {
-/// Extended session and security access, as the scan tool does it.
-void unlockEcu(Simulation &sim, quint32 requestId)
-{
-    QCOMPARE(ask(sim, requestId, "10 03").left(2), hex("50 03"));
-    const QByteArray seed = ask(sim, requestId, "27 01");
-    QCOMPARE(seed.size(), 6);
-    quint32 s = 0;
-    for (int i = 2; i < 6; ++i)
-        s = (s << 8) | static_cast<quint8>(seed[i]);
-    const quint32 key = securityKeyFromSeed(s);
-    QByteArray request = hex("27 02");
-    for (int shift = 24; shift >= 0; shift -= 8)
-        request.append(static_cast<char>((key >> shift) & 0xFF));
-    QCOMPARE(exchange(sim, requestId, request).responses.value(0).data, hex("67 02"));
-}
-} // namespace
-
 // A replaced module loses its coding; writing it ends the fault, Repair restores the old module,
 // and a custom coding is not touched by unrelated faults on the same control unit.
 void tst_Scenarios::replacedPartsAndCoding()

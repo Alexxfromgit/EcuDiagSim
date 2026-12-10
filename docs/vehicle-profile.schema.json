@@ -336,7 +336,12 @@
               "TCM",
               "starter",
               "fuel_pump",
-              "alternator"
+              "alternator",
+              "low_beam_left",
+              "low_beam_right",
+              "high_beam_left",
+              "high_beam_right",
+              "parking"
             ]
           },
           "additionalProperties": {
