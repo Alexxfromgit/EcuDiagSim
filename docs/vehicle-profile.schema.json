@@ -341,7 +341,9 @@
               "low_beam_right",
               "high_beam_left",
               "high_beam_right",
-              "parking"
+              "parking",
+              "parking_right",
+              "parking_rear"
             ]
           },
           "additionalProperties": {

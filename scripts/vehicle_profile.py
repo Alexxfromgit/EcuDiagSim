@@ -13,6 +13,9 @@ MAX_PROFILE_AIR_GPS = 500
 # kMaxProfileSpeedKph and kMaxProfileFuelLph: within the 400 km/h wheel speed sensors and CAN FuelRate.
 MAX_PROFILE_SPEED_KPH = 380
 MAX_PROFILE_FUEL_LPH = 640
+# Wired sensor defaults from Sensor::Config.
+DEFAULT_SENSOR_LOW_V = 0.08
+DEFAULT_SENSOR_HIGH_V = 4.92
 
 
 def max_geared_speed_kph(p):
@@ -207,7 +210,7 @@ def validate_electrical(circuit, evidence):
                     and {"positive", "negative", "evidence"} <= set(s)
                     <= {"positive", "negative", "curve", "lowV", "highV", "evidence"}
                     and all(k not in s or (number(s[k]) and 0 <= s[k] <= 5) for k in ("lowV", "highV"))
-                    and s.get("lowV", 0) < s.get("highV", 5)
+                    and s.get("lowV", DEFAULT_SENSOR_LOW_V) < s.get("highV", DEFAULT_SENSOR_HIGH_V)
                     and isinstance(s["positive"], str) and s["positive"] in nodes
                     and isinstance(s["negative"], str) and s["negative"] in nodes and s["positive"] != s["negative"]
                     and evidence(s["evidence"]) and ("curve" not in s or curve(s["curve"])),
@@ -279,7 +282,8 @@ def validate_electrical(circuit, evidence):
                     "Potentiometer needs matched upper and lower halves sharing a wiper")
     require(isinstance(consumers, dict) and bool(consumers)
             and set(consumers) <= {"ECM", "TCM", "starter", "fuel_pump", "alternator", "low_beam_left",
-                                   "low_beam_right", "high_beam_left", "high_beam_right", "parking"},
+                                   "low_beam_right", "high_beam_left", "high_beam_right", "parking",
+                                   "parking_right", "parking_rear"},
             "Invalid circuit consumers")
     for name, c in consumers.items():
         # The alternator binding observes a source's output; every other binding observes a load.

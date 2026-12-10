@@ -494,17 +494,24 @@ void tst_HondaElectrical::lampsFollowBcmOutputs()
     QVERIFY(sim.bcm().lowLeftLampOn() && sim.bcm().lowRightLampOn());
     QVERIFY(circuit.branchCurrent("el_hl_lo_l") > 3.0);
     QVERIFY(circuit.branchCurrent("el_hl_lo_r") > 3.0);
-    QVERIFY(circuit.branchCurrent("el_park_lamps") > 1.0);
+    QVERIFY(circuit.branchCurrent("el_park_lamps") > .3);
+    QVERIFY(circuit.branchCurrent("el_park_r") > .3);
+    QVERIFY(circuit.branchCurrent("el_rear_lamps") > 1.0);
+    QVERIFY(sim.bcm().parkingLeftLampOn() && sim.bcm().parkingRightLampOn() && sim.bcm().tailLampsOn());
     QCOMPARE(ask(sim, DiagId::BcmRequest, "2F 40 10 00").left(4), hex("6F 40 10 00"));
     sim.run(25);
     QVERIFY(std::abs(circuit.branchCurrent("el_hl_lo_l")) < 1e-6);
-    QVERIFY(std::abs(circuit.branchCurrent("el_park_lamps")) < 1e-6);
+    // The high beams still load the ground straps. The small voltage difference
+    // between G302 and G901 can drive a residual current through the shared lamp feed.
+    for (const char *id : {"el_park_lamps", "el_park_r", "el_rear_lamps"})
+        QVERIFY2(std::abs(circuit.branchCurrent(id)) < .01, id);
+    QVERIFY(!sim.bcm().parkingLampsLit());
 
     sim.driver().headlamps = 2;
     sim.run(25);
     QVERIFY(sim.injectFault("bcm", {FaultType::PowerLoss}));
     sim.run(25);
-    for (const char *id : {"el_hl_lo_l", "el_hl_lo_r", "el_hl_hi_l", "el_hl_hi_r", "el_park_lamps"})
+    for (const char *id : {"el_hl_lo_l", "el_hl_lo_r", "el_hl_hi_l", "el_hl_hi_r", "el_park_lamps", "el_park_r", "el_rear_lamps"})
         QVERIFY(std::abs(circuit.branchCurrent(id)) < 1e-6);
     QVERIFY(!sim.bcm().highLeftLampOn() && !sim.bcm().parkingLampsLit());
     sim.clearFault("bcm");
@@ -1174,13 +1181,25 @@ void tst_HondaElectrical::lampFusesAndGrounds()
     sim.driver().ignition = Ignition::On; sim.driver().headlamps = 2; sim.run(200);
     for (const char *load : {"el_hl_lo_l", "el_hl_lo_r", "el_park_lamps", "el_park_r", "el_rear_lamps"})
         QVERIFY2(sim.electrical().branchCurrent(load) > .3, load);
+    QVERIFY(sim.electrical().supplied("low_beam_left"));
+    QVERIFY(sim.electrical().supplied("low_beam_right"));
     // An open G302 kills the left headlight and left position light only.
     QVERIFY(sim.injectFault("el_g302", openCircuit())); sim.run(50);
+    QVERIFY(!sim.electrical().supplied("low_beam_left"));
+    QVERIFY(sim.electrical().supplied("low_beam_right"));
     QVERIFY(sim.electrical().branchCurrent("el_hl_lo_l") < .01);
     QVERIFY(sim.electrical().branchCurrent("el_park_lamps") < .01);
     QVERIFY(sim.electrical().branchCurrent("el_hl_lo_r") > 3);
     QVERIFY(sim.electrical().branchCurrent("el_rear_lamps") > 1); // G901 returns the rear lamps
+    QVERIFY(!sim.bcm().parkingLeftLampOn());
+    QVERIFY(sim.bcm().parkingRightLampOn());
+    QVERIFY(sim.bcm().tailLampsOn());
     sim.clearFault("el_g302"); sim.run(50);
+    QVERIFY(sim.injectFault("el_g901", openCircuit())); sim.run(50);
+    QVERIFY(sim.bcm().parkingLeftLampOn());
+    QVERIFY(sim.bcm().parkingRightLampOn());
+    QVERIFY(!sim.bcm().tailLampsOn());
+    sim.clearFault("el_g901"); sim.run(50);
     // A short on the left low-beam feed blows No.30 (15 A) alone; the high beam stays available.
     QVERIFY(sim.injectFault("el_hl_lo_l_drv", {FaultType::ShortToGround})); sim.run(50);
     QCOMPARE(sim.electrical().blownFuses(), QStringList{QStringLiteral("el_dr_f30")});

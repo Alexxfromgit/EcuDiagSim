@@ -929,5 +929,89 @@
     ],
     "value": 0.1,
     "schemaRejects": false
+  },
+  {
+    "name": "sensor low threshold above the default high threshold",
+    "path": [
+      "electrical",
+      "sensors",
+      "map"
+    ],
+    "value": {
+      "positive": "map_pcm",
+      "negative": "pcm_gnd",
+      "evidence": {
+        "value": "MAP terminal C11",
+        "status": "documented",
+        "source": "esm",
+        "locator": "ESM ECM/PCM Inputs and Outputs",
+        "note": "MAP input at C11."
+      },
+      "lowV": 4.95
+    },
+    "schemaRejects": false
+  },
+  {
+    "name": "sensor high threshold below the default low threshold",
+    "path": [
+      "electrical",
+      "sensors",
+      "map"
+    ],
+    "value": {
+      "positive": "map_pcm",
+      "negative": "pcm_gnd",
+      "evidence": {
+        "value": "MAP terminal C11",
+        "status": "documented",
+        "source": "esm",
+        "locator": "ESM ECM/PCM Inputs and Outputs",
+        "note": "MAP input at C11."
+      },
+      "highV": 0.04
+    },
+    "schemaRejects": false
+  },
+  {
+    "name": "sensor low threshold equal to the default high threshold",
+    "path": [
+      "electrical",
+      "sensors",
+      "map"
+    ],
+    "value": {
+      "positive": "map_pcm",
+      "negative": "pcm_gnd",
+      "evidence": {
+        "value": "MAP terminal C11",
+        "status": "documented",
+        "source": "esm",
+        "locator": "ESM ECM/PCM Inputs and Outputs",
+        "note": "MAP input at C11."
+      },
+      "lowV": 4.92
+    },
+    "schemaRejects": false
+  },
+  {
+    "name": "sensor high threshold equal to the default low threshold",
+    "path": [
+      "electrical",
+      "sensors",
+      "map"
+    ],
+    "value": {
+      "positive": "map_pcm",
+      "negative": "pcm_gnd",
+      "evidence": {
+        "value": "MAP terminal C11",
+        "status": "documented",
+        "source": "esm",
+        "locator": "ESM ECM/PCM Inputs and Outputs",
+        "note": "MAP input at C11."
+      },
+      "highV": 0.08
+    },
+    "schemaRejects": false
   }
 ]
