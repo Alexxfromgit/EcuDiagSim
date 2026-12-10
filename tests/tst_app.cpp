@@ -244,7 +244,8 @@ void tst_App::builtinLessonsFollowTheProfile()
     auto smallTank = hondaProfile();
     auto parameters = smallTank.value(QStringLiteral("parameters")).toObject();
     const auto evidence = parameters.value(QStringLiteral("tankL")).toObject();
-    for (const auto &[name, value] : {std::pair{"tankL", 30.0}, std::pair{"startFuelL", 20.0}}) {
+    for (const auto &[name, value] : {std::pair{"tankL", 30.0}, std::pair{"startFuelL", 20.0},
+                                     std::pair{"lowFuelL", 5.0}, std::pair{"reverseRatio", 0.0}}) {
         auto record = evidence;
         record[QStringLiteral("value")] = value;
         parameters[QLatin1String(name)] = record;
@@ -274,6 +275,10 @@ void tst_App::builtinLessonsFollowTheProfile()
     // Changed physics: no built-in lesson until it is known to pass on this profile.
     QSignalSpy listChanged(&app, &AppController::scenariosChanged);
     app.setVehicleId(QStringLiteral("small-tank-car"));
+    QVERIFY(!app.reverseGear());
+    app.setSelector(static_cast<int>(Selector::R));
+    QCOMPARE(app.selector(), static_cast<int>(Selector::P));
+    QCOMPARE(app.vehicle().value(QStringLiteral("lowFuelThreshold")).toDouble(), 5.0);
     QVERIFY(app.lessonCheckPending());
     QVERIFY(!lessonPaths(app).contains(wheelLesson));
     app.runScenario(wheelLesson);
@@ -300,6 +305,12 @@ void tst_App::builtinLessonsFollowTheProfile()
     QCOMPARE(app.scenarioName(), app.scenarios().first().toMap().value(QStringLiteral("name")).toString());
     QVERIFY(!app.runStartupScenario(QStringLiteral("999")));
     QVERIFY(app.message().contains(QStringLiteral("No lesson number 999")));
+
+    app.setVehicleId(QStringLiteral("markers-only-car"));
+    app.setVehicleId(QStringLiteral("small-tank-car"));
+    QVERIFY(app.lessonCheckPending());
+    QVERIFY(app.runStartupScenario(wheelLesson));
+    QCOMPARE(app.scenarioState(), QStringLiteral("running"));
 
     app.setVehicleId(QStringLiteral("sedan"));
     QVERIFY(!app.lessonCheckPending());

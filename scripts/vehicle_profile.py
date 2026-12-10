@@ -17,8 +17,10 @@ MAX_PROFILE_FUEL_LPH = 640
 
 def max_geared_speed_kph(p):
     """VehicleParameters.h maxGearedSpeedKph: the tallest gear, forward or reverse (0: none), at the rev limiter."""
-    tallest = min([p["ratios"][-1]] + ([p["reverseRatio"]] if p["reverseRatio"] > 0 else []))
-    return (p["redlineRpm"] + REV_LIMITER_OVERSHOOT_RPM) / 60.0 / (tallest * p["finalDrive"]) \
+    tallest = p["ratios"][-1]
+    if p["reverseRatio"] > 0:
+        tallest = min(tallest, p["reverseRatio"])
+    return (p["redlineRpm"] + REV_LIMITER_OVERSHOOT_RPM) / 60.0 / p["finalDrive"] / tallest \
         * 2.0 * math.pi * p["wheelRadiusM"] * 3.6
 
 
@@ -43,7 +45,7 @@ def text(value):
 
 
 def number(value):
-    return type(value) in (int, float) and math.isfinite(value)
+    return type(value) is int or (type(value) is float and math.isfinite(value))
 
 
 def validate_profile(profile, simulation):
@@ -52,7 +54,8 @@ def validate_profile(profile, simulation):
         if not condition:
             raise ValueError(message)
 
-    require(profile.get("profileVersion") in (1, 2) and type(profile.get("profileVersion")) is int
+    version = profile.get("profileVersion")
+    require(number(version) and version in (1, 2)
             and profile.get("simulation") == simulation and text(profile.get("summary")),
             "Invalid profile version, simulation or summary")
     require(set(profile) <= {"profileVersion", "simulation", "summary", "sources", "parameters", "markers", "modelRotationDeg", "electrical"},
@@ -129,7 +132,7 @@ def validate_profile(profile, simulation):
         require(isinstance(value, list) and len(value) == 3
                 and all(number(v) and abs(v) <= 20 for v in value), f"Invalid marker coordinates: {key}")
     if "electrical" in profile:
-        require(profile["profileVersion"] == 2 and simulation == "automatic-car",
+        require(version == 2 and simulation == "automatic-car",
                 "Electrical circuits require profile version 2 and an automatic car")
         validate_electrical(profile["electrical"], record)
 
