@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { register } from "node:module";
 import { targetsFromSnapshot, visibleTargets, connectionsFromSnapshot, connectionStatus,
     shouldAnimateFlow, locations, SelectionGesture } from "../resources/vehicle-viewer/vehicle-state.js";
 import { createVehicleNetwork } from "../resources/vehicle-viewer/vehicle-network.js";
@@ -351,11 +352,7 @@ test("add-on model attribution tolerates any JSON in glTF extras", async () => {
 // Review finding: a profile model was scaled to its length, but the camera kept framing a 4.8 m car.
 test("profile model framing follows the normalized model", async () => {
     // GLTFLoader imports the bare specifier "three", which the page maps with an import map.
-    const three = new URL("../resources/vehicle-viewer/vendor/three.module.min.js", import.meta.url).href;
-    const nodeModule = await import("node:module");
-    if (nodeModule.registerHooks) nodeModule.registerHooks({ resolve: (specifier, context, next) => next(specifier === "three" ? three : specifier, context) });
-    else nodeModule.register("data:text/javascript," + encodeURIComponent(
-        `export const resolve = (specifier, context, next) => next(specifier === "three" ? ${JSON.stringify(three)} : specifier, context);`));
+    register(new URL("./vehicle-viewer-loader.mjs", import.meta.url));
     const { createProfileVehicle, fitModelDistance } = await import("../resources/vehicle-viewer/profile-model.js");
     // One triangle 2 m wide, 1 m high and 4 m long, in a self-contained GLB.
     const bin = Buffer.from(new Float32Array([-1, 0, -2, 1, 1, -2, 0, .5, 2]).buffer);
