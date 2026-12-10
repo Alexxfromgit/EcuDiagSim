@@ -32,7 +32,7 @@
       "minProperties": 1,
       "maxProperties": 64,
       "propertyNames": {
-        "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$"
+        "$ref": "#/$defs/identifier"
       },
       "additionalProperties": {
         "type": "object",
@@ -250,7 +250,7 @@
       "type": "object",
       "maxProperties": 128,
       "propertyNames": {
-        "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$"
+        "$ref": "#/$defs/identifier"
       },
       "additionalProperties": {
         "$ref": "#/$defs/evidence",
@@ -285,6 +285,10 @@
     }
   },
   "$defs": {
+    "identifier": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9_-]{0,63}(?![\\s\\S])"
+    },
     "evidence": {
       "type": "object",
       "required": [
@@ -305,8 +309,7 @@
           ]
         },
         "source": {
-          "type": "string",
-          "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$"
+          "$ref": "#/$defs/identifier"
         },
         "locator": {
           "type": "string",

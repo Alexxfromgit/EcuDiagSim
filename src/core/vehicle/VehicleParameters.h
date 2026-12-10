@@ -116,7 +116,8 @@ constexpr double maxGearedSpeedKph(const VehicleParameters &p)
     double tallest = p.ratios[static_cast<size_t>(p.gearCount)];
     if (p.reverseRatio > 0.0)
         tallest = std::min(tallest, p.reverseRatio);
-    return (p.redlineRpm + kRevLimiterOvershootRpm) / 60.0 / (tallest * p.finalDrive) * 2.0 * std::numbers::pi * p.wheelRadiusM * 3.6;
+    // Divide separately: a positive but tiny reverse ratio can underflow when multiplied.
+    return (p.redlineRpm + kRevLimiterOvershootRpm) / 60.0 / p.finalDrive / tallest * 2.0 * std::numbers::pi * p.wheelRadiusM * 3.6;
 }
 
 /// Limits a profile must keep so healthy readings fit their sensors and CAN signals (with margin):
@@ -162,10 +163,13 @@ inline constexpr VehicleParameters kMotorcycleParameters{
 /// A shift the gearbox can make in one go. The selection range itself (reverse fitted, 0..6) is
 /// checked by the caller. A sequential gearbox moves one position per lever stroke in the order
 /// 1-N-2-3-4-5-6: neutral sits between first and second, so 1->2 and 2->1 are single strokes too.
+/// A fitted reverse gear on a sequential gearbox is engaged separately, from neutral.
 constexpr bool shiftReachable(const VehicleParameters &p, int from, int to)
 {
     if (!p.sequentialGearbox || from == to)
         return true;
+    if (from < 0 || to < 0)
+        return p.reverseRatio > 0.0 && (from == 0 || to == 0);
     const auto position = [](int gear) { return gear == 1 ? 0 : gear == 0 ? 1 : gear; };
     const int step = position(to) - position(from);
     return step == 1 || step == -1 || (from >= 1 && from <= 2 && to >= 1 && to <= 2);

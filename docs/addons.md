@@ -162,7 +162,9 @@ must stay below the inherited idle-hold speed (and so below the overrun fuel cut
 displacement and redline may demand at most 500 g/s of air, for which the MAF range is fitted with
 25 % headroom. The tallest gear at the rev limiter, the top forward gear or a taller reverse
 gear, may reach at most 380 km/h (the wheel speed sensors measure up to 400 km/h), and full load at any engine speed may burn at most 640 l/h (CAN `FuelRate`
-carries 655.35 l/h). Text limits count Unicode characters, and IDs must match the whole pattern.
+carries 655.35 l/h). A `reverseRatio` of zero removes reverse. On a sequential gearbox with
+reverse fitted, it is selected from neutral at a standstill with the clutch disengaged.
+Text limits count Unicode characters, and IDs must match the whole pattern.
 The current plant still uses a torque parabola and generic control logic; numeric overrides do
 not establish OEM calibration or diagnostic compatibility.
 

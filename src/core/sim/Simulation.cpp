@@ -90,6 +90,9 @@ void Simulation::step()
 {
     const qint64 ms = nowMs();
 
+    if (m_driver.selector == Selector::R && m_vehicle.params().reverseRatio <= 0.0)
+        m_driver.selector = Selector::N;
+
     if (m_startRequestUntilMs >= 0) {
         const bool done = m_vehicle.engineRunning() || ms >= m_startRequestUntilMs
             || m_driver.ignition == Ignition::Off;

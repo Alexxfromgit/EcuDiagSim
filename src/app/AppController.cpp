@@ -8,7 +8,6 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
-#include <QCoreApplication>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -177,13 +176,12 @@ bool AppController::runStartupScenario(const QString &value, int timeoutMs)
 {
     bool isNumber = false;
     const int number = value.toInt(&isNumber);
+    // Numbered selections use the final list. Explicit bundled paths need the same check.
+    if ((isNumber || isBuiltinLesson(value)) && !waitForLessonCheck(timeoutMs)) {
+        setMessage(QStringLiteral("The lessons for this vehicle are still being checked; choose one in the Lessons tab."));
+        return false;
+    }
     if (isNumber) {
-        // A number picks from the list as the Lessons tab shows it, which for a profiled vehicle
-        // is final only once the built-in lessons have been checked.
-        if (!waitForLessonCheck(timeoutMs)) {
-            setMessage(QStringLiteral("The lessons for this vehicle are still being checked; choose one in the Lessons tab."));
-            return false;
-        }
         const QVariantList list = scenarios();
         if (number < 1 || number > list.size()) {
             setMessage(QStringLiteral("No lesson number %1: %2 lessons are available for %3.")
@@ -199,10 +197,19 @@ bool AppController::runStartupScenario(const QString &value, int timeoutMs)
 
 bool AppController::waitForLessonCheck(int timeoutMs)
 {
-    QElapsedTimer timer;
-    timer.start();
-    while (m_lessonCheckPending && timer.elapsed() < timeoutMs)
-        QCoreApplication::processEvents(QEventLoop::AllEvents, 50);
+    if (!m_lessonCheckPending || timeoutMs <= 0)
+        return !m_lessonCheckPending;
+
+    QEventLoop loop;
+    QTimer deadline;
+    deadline.setSingleShot(true);
+    connect(&deadline, &QTimer::timeout, &loop, &QEventLoop::quit);
+    connect(this, &AppController::scenariosChanged, &loop, [&] {
+        if (!m_lessonCheckPending)
+            loop.quit();
+    });
+    deadline.start(timeoutMs);
+    loop.exec(QEventLoop::ExcludeUserInputEvents);
     return !m_lessonCheckPending;
 }
 
@@ -460,8 +467,10 @@ void AppController::setBrake(double percent)
 
 void AppController::setSelector(int position)
 {
-    if (manualTransmission()) return;
-    m_sim->driver().selector = static_cast<Selector>(std::clamp(position, 0, 3));
+    const auto selector = static_cast<Selector>(std::clamp(position, 0, 3));
+    if (manualTransmission() || (selector == Selector::R && !reverseGear()))
+        return;
+    m_sim->driver().selector = selector;
     emit inputsChanged();
 }
 
@@ -685,6 +694,7 @@ QVariantMap AppController::vehicle() const
         {QStringLiteral("brake"), m_sim->driver().brakePedal},
         {QStringLiteral("parkBrake"), v.parkBrakeApplied()},
         {QStringLiteral("fuel"), v.fuelLevel()},
+        {QStringLiteral("lowFuelThreshold"), v.params().lowFuelL},
         {QStringLiteral("fuelRate"), v.fuelRateLph()},
         {QStringLiteral("oilPressure"), v.oilPressureBar()},
         {QStringLiteral("airbagFired"), QVariantList{v.airbagFired[0], v.airbagFired[1]}},

@@ -17,8 +17,10 @@ MAX_PROFILE_FUEL_LPH = 640
 
 def max_geared_speed_kph(p):
     """VehicleParameters.h maxGearedSpeedKph: the tallest gear, forward or reverse (0: none), at the rev limiter."""
-    tallest = min([p["ratios"][-1]] + ([p["reverseRatio"]] if p["reverseRatio"] > 0 else []))
-    return (p["redlineRpm"] + REV_LIMITER_OVERSHOOT_RPM) / 60.0 / (tallest * p["finalDrive"]) \
+    tallest = p["ratios"][-1]
+    if p["reverseRatio"] > 0:
+        tallest = min(tallest, p["reverseRatio"])
+    return (p["redlineRpm"] + REV_LIMITER_OVERSHOOT_RPM) / 60.0 / p["finalDrive"] / tallest \
         * 2.0 * math.pi * p["wheelRadiusM"] * 3.6
 
 
@@ -43,7 +45,7 @@ def text(value):
 
 
 def number(value):
-    return type(value) in (int, float) and math.isfinite(value)
+    return type(value) is int or (type(value) is float and math.isfinite(value))
 
 
 def validate_profile(profile, simulation):
@@ -52,7 +54,8 @@ def validate_profile(profile, simulation):
         if not condition:
             raise ValueError(message)
 
-    require(profile.get("profileVersion") == 1 and type(profile.get("profileVersion")) is int
+    version = profile.get("profileVersion")
+    require(number(version) and version == 1
             and profile.get("simulation") == simulation and text(profile.get("summary")),
             "Invalid profile version, simulation or summary")
     require(set(profile) <= {"profileVersion", "simulation", "summary", "sources", "parameters", "markers", "modelRotationDeg"},

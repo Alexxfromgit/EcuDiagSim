@@ -245,12 +245,15 @@ void ScenarioRunner::execute(const QJsonObject &step)
         m_sim.vehicle().setTransTemp(75.0);
         act(QStringLiteral("Engine and transmission at operating temperature"));
     } else if (action == QLatin1String("selector")) {
-        const int index = static_cast<int>(QStringLiteral("PRND").indexOf(value.toString().toUpper()));
+        const QString position = value.toString().toUpper();
+        const int index = position.size() == 1 ? static_cast<int>(QStringLiteral("PRND").indexOf(position)) : -1;
         if (index < 0) {
             fail(QStringLiteral("Unknown selector position '%1'").arg(value.toString()));
+        } else if (static_cast<Selector>(index) == Selector::R && m_sim.vehicle().params().reverseRatio <= 0.0) {
+            fail(QStringLiteral("Reverse is unavailable on this vehicle."));
         } else {
             driver.selector = static_cast<Selector>(index);
-            act(QStringLiteral("Selector %1").arg(value.toString().toUpper()));
+            act(QStringLiteral("Selector %1").arg(position));
         }
     } else if (action == QLatin1String("manualGear")) {
         const int gear = value.toInt();

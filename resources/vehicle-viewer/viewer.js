@@ -1,6 +1,6 @@
 import * as THREE from "./vendor/three.module.min.js";
 import { OrbitControls } from "./vendor/OrbitControls.js";
-import { createProfileVehicle, disposeObject } from "./profile-model.js";
+import { createProfileVehicle, disposeObject, fitModelDistance } from "./profile-model.js";
 import { createVehicle } from "./vehicle-model.js";
 import { createVehicleNetwork } from "./vehicle-network.js";
 import { isMotorcycle, targetsFromSnapshot, visibleTargets, shouldAnimateFlow, systemColors, SelectionGesture } from "./vehicle-state.js";
@@ -217,45 +217,26 @@ class VehicleViewer {
 
     cameraPreset(preset) {
         this.framed = preset;
-        this.fitStage();
-        this.controls.target.set(0, .62, 0);
+        const bounds = this.vehicle.bounds ?? [.96, 1.42, 2.5];
+        this.controls.target.set(0, this.vehicle.loaded ? bounds[1] / 2 : .62, 0);
         const directions = { perspective: [-5.4, 2.9, -5.8], top: [0, 9, .001], front: [0, 1.7, -7.6], rear: [4.9, 2.4, 6.3], side: [-8, 1.8, 0] };
         const direction = new THREE.Vector3(...(directions[preset] ?? directions.perspective)).normalize();
-        this.camera.position.copy(this.controls.target).addScaledVector(direction, this.fitDistance(direction));
+        const distance = Math.max(this.controls.minDistance, fitModelDistance(this.camera, this.controls.target, direction, bounds));
+        this.fitStage(bounds, distance);
+        this.camera.position.copy(this.controls.target).addScaledVector(direction, distance);
         this.controls.update(); this.invalidate();
     }
 
     // Zoom limit, fog, far plane and shadow area follow the vehicle's size; the generic vehicles keep
     // the original 16 m zoom-out and 3.4 m shadow area, a longer add-on model gets proportionally more.
-    fitStage() {
-        const [halfWidth, height, halfLength] = this.vehicle.bounds ?? [.96, 1.42, 2.5];
-        const maxDistance = Math.max(16, Math.hypot(halfWidth, height, halfLength) * 5);
+    fitStage([halfWidth, height, halfLength], distance) {
+        const maxDistance = Math.max(16, Math.hypot(halfWidth, height, halfLength) * 5, distance * 1.1);
         this.controls.maxDistance = maxDistance;
         this.scene.fog.density = .035 * 16 / maxDistance;
         this.camera.far = Math.max(80, maxDistance * 3); this.camera.updateProjectionMatrix();
         const shadow = Math.max(3.4, Math.hypot(halfWidth, halfLength) + .6);
         Object.assign(this.key.shadow.camera, { left: -shadow, right: shadow, top: shadow, bottom: -shadow, far: Math.max(16, shadow * 4) });
         this.key.shadow.camera.updateProjectionMatrix();
-    }
-
-    // Distance at which the whole car fills the panel with a margin, for any aspect ratio.
-    fitDistance(direction) {
-        const corners = [];
-        const [halfWidth, height, halfLength] = this.vehicle.bounds ?? [.96, 1.42, 2.5];
-        for (const x of [-halfWidth, halfWidth]) for (const y of [0, height]) for (const z of [-halfLength, halfLength]) corners.push(new THREE.Vector3(x, y, z));
-        const camera = this.camera.clone(), target = this.controls.target, point = new THREE.Vector3();
-        let distance = 7;
-        for (let i = 0; i < 5; i++) {
-            camera.position.copy(target).addScaledVector(direction, distance);
-            camera.lookAt(target); camera.updateMatrixWorld();
-            let extent = 0;
-            for (const corner of corners) {
-                point.copy(corner).project(camera);
-                extent = Math.max(extent, Math.abs(point.x), Math.abs(point.y));
-            }
-            distance *= Math.max(.5, Math.min(2, extent / .9));
-        }
-        return THREE.MathUtils.clamp(distance, this.controls.minDistance, this.controls.maxDistance);
     }
 
     resize() {

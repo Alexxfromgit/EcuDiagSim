@@ -136,16 +136,17 @@ class AddonPackaging(unittest.TestCase):
     def test_vehicle_profiles(self):
         profile = json.loads((ROOT / "addons/honda-accord-cu2/profile.json").read_text(encoding="utf-8"))
         manifest = copy.deepcopy(self.manifest)
-        manifest["schemaVersion"] = 2
+        manifest["schemaVersion"] = 2.0  # matches the runtime's JSON numeric comparison
         manifest["vehicles"][0]["profile"] = "profile.json"
         # The base fixture is a motorcycle; use a matching Honda automatic vehicle.
         manifest["vehicles"][0]["simulation"] = "automatic-car"
         manifest["vehicles"][0]["lessons"] = []
         (self.source / "addon.json").write_text(json.dumps(manifest), encoding="utf-8")
         profile_path = self.source / "profile.json"
+        profile["profileVersion"] = 1.0
         profile_path.write_text(json.dumps(profile), encoding="utf-8")
         pack.validate(self.source)
-        for field, value in [("tankL", -1), ("displacementL", True), ("firmware", 1),
+        for field, value in [("tankL", -1), ("displacementL", True), ("massKg", 10**400), ("firmware", 1),
                              ("tankL", 20), ("redlineRpm", 4000),
                              ("ratios", [7, 6, 5, 4, 3, 2, 1]), ("ratios", [3, 3, 1]), ("ratios", [3, 0]),
                              # Same limits as tests/tst_vehicle_data.cpp: transport ranges, crank
@@ -177,8 +178,13 @@ class AddonPackaging(unittest.TestCase):
         for name, (minimum, maximum) in pack._profile_module.RULES.items():
             value_schema = schema["properties"]["parameters"]["properties"][name]["properties"]["value"]
             self.assertEqual((value_schema["minimum"], value_schema["maximum"]), (minimum, maximum))
-        for change in ({"sources": None}, {"modelRotationDeg": {"value": [0, 0, 361]}}):
+        for change in ({"sources": None}, {"modelRotationDeg": {"value": [0, 0, 361]}},
+                       {"sources": {"bad\n": {"title": "Manual", "reference": "p. 1"}}},
+                       {"markers": {"bad\n": profile["markers"]["ecm"]}},
+                       {"markers": {"ecm": {"source": profile["markers"]["ecm"]["source"] + "\n"}}}):
             invalid = merge_patch(profile, change)
+            with self.assertRaises(jsonschema.ValidationError):
+                jsonschema.validate(invalid, schema)
             with self.assertRaises(ValueError):
                 pack._profile_module.validate_profile(invalid, "automatic-car")
 
@@ -200,6 +206,7 @@ class AddonPackaging(unittest.TestCase):
         validate(changed(redlineRpm=6000, peakTorqueNm=1500, peakTorqueRpm=4000, torqueSpanRpm=25000), "automatic-car")
         for name, invalid in (("speed", changed([1.0], finalDrive=3.2, **fast)),
                               ("speed", changed(finalDrive=10, reverseRatio=0.5, **fast)),
+                              ("speed", changed([15], finalDrive=0.5, reverseRatio=5e-324)),
                               ("fuel", changed(finalDrive=10, peakTorqueNm=1500, peakTorqueRpm=9000, torqueSpanRpm=25000, **fast))):
             with self.subTest(name), self.assertRaisesRegex(ValueError, name):
                 validate(invalid, "automatic-car")
