@@ -834,20 +834,22 @@ QVariantList AppController::faultTargets() const
 QVariantList AppController::activeFaults() const
 {
     QVariantList list;
+    auto blownFuses = m_sim->electrical().blownFuses();
     for (const ActiveFault &f : m_sim->activeFaults()) {
         const FaultTarget *t = m_sim->faultTarget(f.targetId);
         QString detail;
         if (f.fault.hasP1)
             detail = QString::number(f.fault.p1);
+        if (blownFuses.removeOne(f.targetId)) {
+            if (!detail.isEmpty()) detail += QStringLiteral(" · ");
+            detail += QStringLiteral("Fuse blown. Replace after repairing the short");
+        }
         list.append(QVariantMap{{QStringLiteral("targetId"), f.targetId},
             {QStringLiteral("target"), t ? t->name : f.targetId},
             {QStringLiteral("type"), faultTypeLabel(f.fault.type)},
             {QStringLiteral("detail"), detail}});
     }
-    for (const QString &id : m_sim->electrical().blownFuses()) {
-        bool injected = false;
-        for (const auto &fault : m_sim->activeFaults()) injected |= fault.targetId == id;
-        if (injected) continue;
+    for (const QString &id : blownFuses) {
         const auto *target = m_sim->faultTarget(id);
         list.append(QVariantMap{{"targetId", id}, {"target", target ? target->name : id},
             {"type", QStringLiteral("Fuse blown")}, {"detail", QStringLiteral("Replace after repairing the short")}});

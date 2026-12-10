@@ -146,13 +146,17 @@ def validate_electrical(circuit, evidence):
         return number(v) and low <= v <= high
 
     identifier = re.compile(r"[a-z][a-z0-9_]{0,63}\Z")
-    require(isinstance(circuit, dict) and set(circuit) == {"nodes", "branches", "consumers", "primeMs", "evidence"},
+    required = {"nodes", "branches", "consumers", "primeMs", "evidence"}
+    require(isinstance(circuit, dict) and required <= set(circuit) <= required | {"shortReturn"},
             "Invalid circuit sections")
     require(bounded(circuit["primeMs"], 0, 10000) and int(circuit["primeMs"]) == circuit["primeMs"]
             and evidence(circuit["evidence"]), "Invalid circuit timing/evidence")
     nodes, branches, consumers = circuit["nodes"], circuit["branches"], circuit["consumers"]
     require(isinstance(nodes, dict) and 2 <= len(nodes) <= 48 and {"battery", "ground"} <= set(nodes)
             and all(identifier.fullmatch(k) and label(v) for k, v in nodes.items()), "Invalid circuit nodes")
+    short_return = circuit.get("shortReturn", "ground")
+    require(isinstance(short_return, str) and short_return in nodes and short_return != "battery",
+            "Invalid circuit short return")
     require(isinstance(branches, list) and 1 <= len(branches) <= 96, "Invalid circuit branches")
     kinds = {}
     for b in branches:

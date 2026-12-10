@@ -338,6 +338,14 @@
             "$ref": "#/$defs/electricalConsumer"
           }
         },
+        "shortReturn": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]{0,63}$",
+          "not": {
+            "const": "battery"
+          },
+          "default": "ground"
+        },
         "primeMs": {
           "type": "integer",
           "minimum": 0,

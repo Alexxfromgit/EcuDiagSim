@@ -53,7 +53,7 @@ separately; Honda diagnostic protocol fidelity is not established.
 
 ## Starting and PGM-FI electrical chapter (0.2.0)
 
-The version-2 profile defines 23 named nodes and 29 resistor branches. A bounded nodal solver
+The version-2 profile defines 24 named nodes and 30 resistor branches. A bounded nodal solver
 resolves switches, separate relay coils/contacts, shared grounds, load voltage/current and
 latched fuse clearing. Islands without a voltage reference remain unknown. Version-1 profiles
 and vehicles without a circuit preserve their existing behavior; an older loader rejects v2.
@@ -61,25 +61,32 @@ C++ and Python reject the same malformed definitions using shared conformance mu
 
 | Extracted circuit | Visually checked source |
 | --- | --- |
-| Main 100 A / IG MAIN 50 A, ST, starter relay, P/N return G501, direct starter B feed | Repair PDF 467, printed 464, K24Z starting sheet 4 |
-| FI MAIN 17 (15 A), PGM-FI relay 1 / main supply | Repair PDF 494, sheet 8-11 |
-| Cabin ACG 7 (15 A), pump fuse 9 (20 A), relay 2, inertia cutoff, pump pins 2/4 and G603 | Repair PDF 495, printed 479, sheet 8-12 |
-| PCM C44/C48 logic returns to G101 | Repair PDF 486, sheet 8-3 |
+| Main 100 A / IG MAIN 50 A, ST, starter relay, P/N return to the shared G101 eyelet, direct starter B feed | Repair PDF 467, printed 464, K24Z starting sheet 4 |
+| FI MAIN 17 (15 A) feeds the coil and contact of PGM-FI relay 1 | Repair PDF 494, sheet 8-11 |
+| Cabin fuse 9 (20 A) feeds PCM C10 IG1 and the pump through the inertia cutoff, then relay 2, pump pins 2/4 and G603 | Repair PDF 495, printed 479, sheet 8-12 |
+| PCM C44/C48 ground leads join the P/N return at engine-harness ground G101 | Repair PDF 486, sheet 8-3 |
 | PCM A16 low-side drive: key-on first 2 seconds, then high; low while running | Repair PDF 229, printed 228, terminal table |
 
-The pump control also respects the existing training SRS fuel cutoff. The physical PCM feed
-powers both logical ECM/TCM training nodes. Plant cranking and running depend on circuit supply
-and load current, so an open motor winding cannot run merely because its connector has voltage.
+PCM C10 wakes the PCM through its local ground leads and the G101 eyelet. A7 then pulls
+relay 1's coil return low. With ignition off, A7 reads near battery voltage through the coil
+and the ECM and TCM sleep. A fault at the G101 eyelet removes the starter relay return and
+PCM ground together. A fault on either individual lead interrupts only that lead's circuit.
+
+After the two-second prime, the pump command requires a measured crank signal. It also
+respects the existing training SRS fuel cutoff. The physical PCM feed powers both logical
+ECM/TCM training nodes. Plant cranking and running depend on supply voltage and load current.
 
 The Faults panel exposes branch faults, current, voltage drop and a two-probe virtual meter.
 Blown fuses appear in the active fault list, including when a lesson or single-step operation
 triggers clearing. Repairing a short leaves the fuse open until it is replaced. The viewer
-shows circuit readings and evidence beside estimated assembly locations; it invents no wire
-routing for these branches. Additional lessons verify prime/ground drop, starter return versus
-PCM ground loss, and pump short/fuse replacement.
+shows circuit readings and evidence beside estimated assembly locations. Additional lessons
+verify prime and ground drop, separate lead faults and the common G101 eyelet, and a short
+that blows fuse 9 after relay 2 releases. Ground shorts return through the chassis and the
+negative battery cable.
 
 Known limits: all resistances, load thresholds, relay pickup and instantaneous selective fuse
-clearing are estimates. The graph uses the plant battery voltage without feeding load current
+clearing are estimates. When relay feedback prevents a steady solution, the solver holds
+unstable contacts open as needed for the current solve. The graph uses the plant battery voltage without feeding load current
 back into battery/charging physics. Main-relay wake logic is functional, not firmware. Motor
 inrush/back EMF, fuel-pressure decay, inertia-switch crash mechanics, sensor reference rails,
 charging circuits and physical module diagnostic identity remain future work.

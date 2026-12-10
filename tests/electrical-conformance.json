@@ -42,6 +42,30 @@
     "value": "unknown"
   },
   {
+    "name": "unknown short return",
+    "path": [
+      "electrical",
+      "shortReturn"
+    ],
+    "value": "missing"
+  },
+  {
+    "name": "battery positive as short return",
+    "path": [
+      "electrical",
+      "shortReturn"
+    ],
+    "value": "battery"
+  },
+  {
+    "name": "non-string short return",
+    "path": [
+      "electrical",
+      "shortReturn"
+    ],
+    "value": 1
+  },
+  {
     "name": "zero resistance",
     "path": [
       "electrical",

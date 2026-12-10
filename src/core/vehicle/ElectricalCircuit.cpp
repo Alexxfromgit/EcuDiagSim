@@ -1,5 +1,6 @@
 #include "vehicle/ElectricalCircuit.h"
 
+#include <QByteArray>
 #include <QJsonArray>
 #include <QRegularExpression>
 #include <QSet>
@@ -34,7 +35,7 @@ bool ElectricalCircuit::validate(const QJsonObject &json,
     const std::function<bool(const QJsonObject &)> &evidence, QString *error)
 {
     const auto fail = [&](const QString &s) { if (error) *error = s; return false; };
-    if (!keys(json, {"nodes", "branches", "consumers", "primeMs", "evidence"})
+    if (!keys(json, {"nodes", "branches", "consumers", "primeMs", "evidence", "shortReturn"})
         || !json.value("nodes").isObject() || !json.value("branches").isArray()
         || !json.value("consumers").isObject() || !number(json.value("primeMs"), 0, 10000)
         || std::floor(json.value("primeMs").toDouble()) != json.value("primeMs").toDouble()
@@ -46,6 +47,11 @@ bool ElectricalCircuit::validate(const QJsonObject &json,
         return fail(QStringLiteral("Circuit needs battery/ground and at most 48 nodes."));
     for (auto it = nodes.begin(); it != nodes.end(); ++it)
         if (!id.match(it.key()).hasMatch() || !label(it.value())) return fail(QStringLiteral("Invalid circuit node."));
+    if (json.contains("shortReturn")) {
+        const auto node = json.value("shortReturn").toString();
+        if (node == "battery" || !nodes.contains(node))
+            return fail(QStringLiteral("Invalid circuit short return."));
+    }
     const auto branches = json.value("branches").toArray();
     if (branches.isEmpty() || branches.size() > 96) return fail(QStringLiteral("Circuit needs 1-96 branches."));
     QHash<QString, QString> kinds;
@@ -123,6 +129,7 @@ void ElectricalCircuit::solve(double batteryV)
     // Work per connected island. An island attached only to a source still has a known
     // potential; an isolated island remains floating, with no artificial grounding resistor.
     const int count = static_cast<int>(m_nodes.size()), battery = m_nodeIndex.value("battery"), ground = m_nodeIndex.value("ground");
+    const int shortReturn = m_nodeIndex.value(m_definition.value("shortReturn").toString(), ground);
     std::vector<std::vector<double>> g(static_cast<size_t>(count), std::vector<double>(static_cast<size_t>(count), 0));
     const auto link = [&](int a, int b, double conductance) {
         g[a][a] += conductance; g[b][b] += conductance; g[a][b] -= conductance; g[b][a] -= conductance;
@@ -130,7 +137,7 @@ void ElectricalCircuit::solve(double batteryV)
     for (const auto &b : m_branches) {
         const double r = resistance(b);
         if (r > 0) link(b.from, b.to, 1.0 / r);
-        if (b.fault.type == FaultType::ShortToGround) link(b.to, ground, 100.0); // estimated 10 mOhm fault
+        if (b.fault.type == FaultType::ShortToGround) link(b.to, shortReturn, 100.0); // estimated 10 mOhm fault
     }
     m_volts.fill(std::nullopt); m_volts[battery] = batteryV; m_volts[ground] = 0;
     QSet<int> seen;
@@ -176,17 +183,46 @@ void ElectricalCircuit::step(qint64 nowMs, double batteryV, const QHash<QString,
     m_snapshotValid = false;
     m_controls = controls; m_lastMs = nowMs; m_dirty = false;
     for (auto &b : m_branches) if (b.kind == "switch") b.closed = b.control == "always" || controls.value(b.control);
-    // Resolve relay pickup and fuse isolation to a fixed point. The limit bounds malformed
-    // feedback networks; a non-settling network fails de-energized rather than using stale power.
-    bool settled = false;
-    for (int pass = 0; pass < 32; ++pass) {
+    QList<Branch *> relays;
+    QByteArray relayState;
+    for (auto &b : m_branches) {
+        if (b.kind != "relay") continue;
+        relays.append(&b);
+        relayState.append(b.closed);
+    }
+    QSet<qsizetype> heldOpen;
+    QList<QByteArray> history;
+    const auto maxPasses = std::max<qsizetype>(32, 2 * relays.size());
+    const auto applyRelayState = [&] {
+        for (qsizetype i = 0; i < relays.size(); ++i)
+            relays[i]->closed = relayState[i] != 0;
+    };
+
+    // Each trip isolates a fuse. Each repeated cycle holds one of its changing contacts
+    // open for this step, then lets the rest of the circuit settle again.
+    for (;;) {
         solve(batteryV);
-        bool changed = false;
-        for (auto &b : m_branches) if (b.kind == "relay") {
-            const bool closed = std::abs(m_branches[b.coil].currentA) >= b.pullInA;
-            if (closed != b.closed) { b.closed = closed; changed = true; }
+        auto next = relayState;
+        for (qsizetype i = 0; i < relays.size(); ++i) {
+            const auto &relay = *relays[i];
+            next[i] = !heldOpen.contains(i) && std::abs(m_branches[relay.coil].currentA) >= relay.pullInA;
         }
-        if (changed) continue;
+        if (next != relayState) {
+            history.append(relayState);
+            const auto cycleStart = history.indexOf(next);
+            if (cycleStart >= 0 || history.size() >= maxPasses) {
+                const auto &first = cycleStart >= 0 ? history[cycleStart] : relayState;
+                const auto &second = cycleStart >= 0 ? history[cycleStart + 1] : next;
+                qsizetype changing = 0;
+                while (first[changing] == second[changing]) ++changing;
+                heldOpen.insert(changing);
+                next[changing] = 0;
+                history.clear();
+            }
+            relayState = next;
+            applyRelayState();
+            continue;
+        }
         // Simplified selective clearing: highest multiple of twice the rating first.
         // This is explicitly not an OEM time/current fuse curve.
         int trip = -1; double multiple = 1;
@@ -196,10 +232,11 @@ void ElectricalCircuit::step(qint64 nowMs, double batteryV, const QHash<QString,
                 trip = i; multiple = std::abs(b.currentA) / (2 * b.ratingA);
             }
         }
-        if (trip >= 0) { m_branches[trip].blown = true; continue; }
-        settled = true; break;
+        if (trip < 0) break;
+        m_branches[trip].blown = true;
+        history.clear();
+        heldOpen.clear();
     }
-    if (!settled) { m_volts.fill(std::nullopt); for (auto &b : m_branches) b.currentA = 0; }
 }
 
 QList<FaultType> ElectricalCircuit::faultTypes(const QString &id) const

@@ -196,6 +196,21 @@ void tst_App::vehicleDataSurvivesRebuilds()
     app.clearFault(QStringLiteral("el_inertia_switch"));
     app.clearFault(QStringLiteral("el_pump_f9")); app.step(20);
     QVERIFY(app.activeFaults().isEmpty());
+    QVERIFY(app.injectFault(QStringLiteral("el_pump_f9"), QStringLiteral("resistance"), QStringLiteral("0.01"), {}));
+    QVERIFY(app.injectFault(QStringLiteral("el_inertia_switch"), QStringLiteral("short_gnd"), {}, {}));
+    app.step(20);
+    int fuseRows = 0;
+    for (const auto &fault : app.activeFaults()) {
+        const auto item = fault.toMap();
+        if (item.value(QStringLiteral("targetId")) == QStringLiteral("el_pump_f9")) {
+            ++fuseRows;
+            QCOMPARE(item.value(QStringLiteral("type")).toString(), faultTypeLabel(FaultType::Resistance));
+            const auto detail = item.value(QStringLiteral("detail")).toString();
+            QVERIFY(detail.contains(QStringLiteral("0.01")));
+            QVERIFY(detail.contains(QStringLiteral("Fuse blown")));
+        }
+    }
+    QCOMPARE(fuseRows, 1);
     app.reset();
     check();
     app.setEquipment({QStringLiteral("srs")});

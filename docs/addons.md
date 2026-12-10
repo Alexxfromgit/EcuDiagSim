@@ -181,7 +181,9 @@ packager also supports schema-2 packages for the existing platform installers.
 
 Profile version 2 optionally adds `electrical` for automatic cars: 2–48 named nodes including
 `battery` and `ground`, 1–96 branches (`wire`, `switch`, `fuse`, `relay`, `load`), consumer bindings
-and pump `primeMs`. Branches require source evidence and bounded resistance. Relay coils refer
+and pump `primeMs`. Optional `shortReturn` names the node used for shorts to ground, typically the
+chassis side of the battery return cable. It defaults to `ground`. Branches require source evidence
+and bounded resistance. Relay coils refer
 to load branches. Consumers bind both terminals, a matching load branch and minimum voltage/current;
 unbound consumers retain the original training behavior. See the published schema and Honda
 profile for the contract. Application/package validation additionally checks node references,

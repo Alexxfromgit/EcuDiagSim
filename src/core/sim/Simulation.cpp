@@ -128,12 +128,17 @@ void Simulation::updateElectrical()
     m_electricalIgnition = ignition;
     // Timing is documented; residual pressure and the pickup thresholds remain approximations.
     // A loss of the common PCM supply disables both existing logical training controllers.
-    const bool pump = ignition && (nowMs() < m_primeUntilMs || m_vehicle.engineRpm() > 50.0)
+    const auto &ckp = m_sensors.ckp;
+    const bool crankSignal = ckp.circuit() == CircuitState::Ok && ckp.value() > 50.0;
+    const bool pump = ignition && (nowMs() < m_primeUntilMs || crankSignal)
         && !m_ecm->powerFault() && m_ecm->fuelPumpPermitted() && m_vehicle.runAllowed;
     m_electrical.step(nowMs(), m_vehicle.batteryVoltage(), {{"ignition", ignition},
         {"start", m_driver.ignition == Ignition::Start && !m_vehicle.engineRunning()},
         {"park_neutral", m_driver.selector == Selector::P || m_driver.selector == Selector::N}, {"pump", pump}});
-    for (Ecu *e : ecus()) e->setCircuitSupply(m_electrical.supplied(e->identity().name));
+    for (Ecu *e : ecus()) {
+        const auto &identity = e->identity();
+        e->setCircuitSupply((!ignition && !identity.alwaysPowered) || m_electrical.supplied(identity.name));
+    }
     m_vehicle.starterSupplyAvailable = m_electrical.supplied(QStringLiteral("starter"));
     m_vehicle.fuelPumpAvailable = m_electrical.supplied(QStringLiteral("fuel_pump"));
 }
@@ -315,7 +320,10 @@ bool Simulation::injectFault(const QString &targetId, const Fault &fault)
         return false;
     if (fault.type == FaultType::Resistance && fault.hasP1
         && (!std::isfinite(fault.p1) || fault.p1 < 0 || fault.p1 > 1e6)) return false;
-    clearFault(targetId);
+    if (m_electrical.contains(targetId))
+        m_activeFaults.removeIf([&](const ActiveFault &active) { return active.targetId == targetId; });
+    else
+        clearFault(targetId);
     applyFault(targetId, fault);
     m_activeFaults.append({targetId, fault});
     return true;

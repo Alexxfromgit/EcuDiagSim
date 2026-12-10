@@ -459,29 +459,31 @@
     "note": "Correct the source GLB up axis and reversed heading before scaling. Euler XYZ degrees; visually checked with the model front aligned to -Z."
   },
   "electrical": {
+    "shortReturn": "body_ground",
     "nodes": {
       "battery": "Battery positive",
       "ground": "Battery negative (reference)",
       "body_ground": "Body ground",
       "engine_ground": "Engine / starter case",
       "main100": "Under-bonnet main feed after No.1 100 A",
-      "ig50": "Ignition feed after No.3-1 IG MAIN 50 A",
-      "ig1": "Ignition IG1 output",
-      "st": "Ignition ST / yellow wire",
-      "st_coil_return": "Starter relay coil return",
-      "g501": "P/N switch ground G501",
-      "starter_s": "Starter terminal S",
+      "ig50": "Ignition switch BAT after No.3-1 IG MAIN 50 A (WHT)",
+      "ig1": "Ignition IG1 output (BLU, C5)",
+      "st": "Ignition ST output (YEL, C2)",
+      "st_coil_return": "Starter relay coil return (F3 LT GRN / BLU/WHT)",
+      "pn_return": "P/N switch pin 10 (BLK)",
+      "g101": "Engine harness ground G101",
+      "pcm_gnd": "PCM grounds C44 LG1 / C48 LG2 (BRN/YEL)",
+      "starter_s": "Starter terminal S (BLK/WHT, F33)",
       "starter_b": "Starter terminal B",
       "starter_motor": "Starter motor after solenoid contact",
-      "acg": "Cabin No.7 ACG 15 A / PCM C10",
-      "main_coil_return": "PGM-FI main relay 1 coil return",
-      "fi17": "Under-bonnet No.17 FI MAIN 15 A",
-      "pgm_main": "PGM-FI main relay 1 output / PCM A9",
-      "g101": "PCM ground G101",
-      "pump_f9": "Cabin No.9 FUEL PUMP 20 A",
-      "a16": "PCM A16 pump relay low-side control",
-      "pump_relay_out": "PGM-FI relay 2 output / red wire",
-      "pump_pin2": "Fuel pump pin 2 / pink wire",
+      "acg": "Cabin No.7 ACG 15 A output (alternator feed)",
+      "main_coil_return": "PGM-FI main relay 1 coil / PCM A7 MRLY (RED/BLK)",
+      "fi17": "Under-bonnet No.17 FI MAIN 15 A output (WHT/RED)",
+      "pgm_main": "PGM-FI main relay 1 output / PCM A9 IGP (YEL/BLK)",
+      "pump_f9": "Cabin No.9 FUEL PUMP 20 A output (YEL, F2) / PCM C10 IG1",
+      "a16": "PGM-FI main relay 2 coil / PCM A16 IMOFPR (GRY/BLK)",
+      "inertia_out": "Inertia switch pin 3 / relay 2 input (RED, N16)",
+      "pump_pin2": "Relay 2 output / fuel pump pin 2 (PNK, D10)",
       "g603": "Fuel pump pin 4 / ground G603"
     },
     "branches": [
@@ -596,9 +598,9 @@
       },
       {
         "id": "el_pn_switch",
-        "name": "P/N range switch starter contact",
+        "name": "P/N range switch starter contact (pins 4-10)",
         "from": "st_coil_return",
-        "to": "g501",
+        "to": "pn_return",
         "kind": "switch",
         "ohms": 0.01,
         "evidence": {
@@ -611,10 +613,10 @@
         "control": "park_neutral"
       },
       {
-        "id": "el_g501",
-        "name": "Starter range-switch ground G501",
-        "from": "g501",
-        "to": "body_ground",
+        "id": "el_pn_ground",
+        "name": "P/N switch ground lead (BLK) to G101",
+        "from": "pn_return",
+        "to": "g101",
         "kind": "wire",
         "ohms": 0.01,
         "evidence": {
@@ -622,7 +624,7 @@
           "status": "derived",
           "source": "repair",
           "locator": "Printed 464 / PDF 467, K24Z sheet 4 (AT path)",
-          "note": "Connectivity follows the cited sheet; branch resistance and any relay pickup value are estimated, not measured Honda specifications."
+          "note": "The sheet labels this return G101, not an under-dash G5xx ground. Connectivity follows the cited sheet; branch resistance and any relay pickup value are estimated, not measured Honda specifications."
         }
       },
       {
@@ -711,35 +713,50 @@
         "to": "acg",
         "kind": "fuse",
         "ohms": 0.01,
+        "ratingA": 15,
         "evidence": {
           "value": "functional circuit extraction",
           "status": "derived",
           "source": "repair",
-          "locator": "Printed 479 / PDF 495, K24Z sheet 8-12",
-          "note": "Connectivity follows the cited sheet; branch resistance and any relay pickup value are estimated, not measured Honda specifications."
-        },
-        "ratingA": 15
+          "locator": "Printed 463 / PDF 465, K24Z charging sheet 2; Printed 479 / PDF 495, sheet 8-12 legend",
+          "note": "IG1-fed alternator (ACG) supply. Rated 15 A on the fuse legends and charging sheet; the two DTC-table rows (PDF 224, 226) print 10 A, a conflict noted here; the same BLK/RED circuit also feeds other IG1 loads that are not modelled. Connectivity follows the cited sheet; branch resistance and any pickup value are estimated, not measured Honda specifications."
+        }
       },
       {
         "id": "el_pcm_standby",
-        "name": "PCM C10 ignition supply load",
-        "from": "acg",
-        "to": "g101",
+        "name": "PCM C10 IG1 wake input",
+        "from": "pump_f9",
+        "to": "pcm_gnd",
         "kind": "load",
-        "ohms": 50,
+        "ohms": 1000,
         "evidence": {
           "value": "functional circuit extraction",
           "status": "derived",
           "source": "repair",
           "locator": "Printed 479 / PDF 495, K24Z sheet 8-12",
-          "note": "Standby/wake load approximates the C10 IG1 input. Connectivity follows the cited sheet; branch resistance and any relay pickup value are estimated, not measured Honda specifications."
+          "note": "High-impedance input represented as a 1 kOhm sense load. Connectivity follows the cited sheet; branch resistance and any relay pickup value are estimated, not measured Honda specifications."
+        }
+      },
+      {
+        "id": "el_g101",
+        "name": "Engine harness ground G101",
+        "from": "g101",
+        "to": "engine_ground",
+        "kind": "wire",
+        "ohms": 0.005,
+        "evidence": {
+          "value": "functional circuit extraction",
+          "status": "derived",
+          "source": "repair",
+          "locator": "Printed 400 / PDF 401, K24Z3 engine bay; printed 399 / PDF 400; Printed 474 / PDF 486, K24Z sheet 8-3",
+          "note": "Shared by the P/N starter return and the PCM LG1/LG2 grounds: one open eyelet causes both no-crank and loss of PCM power. Connectivity follows the cited sheet; branch resistance and any relay pickup value are estimated, not measured Honda specifications."
         }
       },
       {
         "id": "el_pcm_ground",
-        "name": "PCM shared ground G101",
-        "from": "g101",
-        "to": "body_ground",
+        "name": "PCM ground leads C44/C48 (BRN/YEL) to G101",
+        "from": "pcm_gnd",
+        "to": "g101",
         "kind": "wire",
         "ohms": 0.01,
         "evidence": {
@@ -747,13 +764,13 @@
           "status": "derived",
           "source": "repair",
           "locator": "Printed 474 / PDF 486, K24Z sheet 8-3",
-          "note": "Lumped PCM grounds. The drawing identifies C44/C48 LG1/LG2 at G101; internal paths are abstracted. Connectivity follows the cited sheet; branch resistance and any relay pickup value are estimated, not measured Honda specifications."
+          "note": "LG1/LG2 and the sensor returns are spliced before G101; internal PCM ground paths are lumped. Connectivity follows the cited sheet; branch resistance and any relay pickup value are estimated, not measured Honda specifications."
         }
       },
       {
         "id": "el_main_coil",
         "name": "PGM-FI main relay 1 coil",
-        "from": "acg",
+        "from": "fi17",
         "to": "main_coil_return",
         "kind": "load",
         "ohms": 80,
@@ -761,25 +778,26 @@
           "value": "functional circuit extraction",
           "status": "derived",
           "source": "repair",
-          "locator": "Printed 478 / PDF 494, K24Z sheet 8-11",
-          "note": "C10/IG1-controlled relay actuation is represented functionally. Connectivity follows the cited sheet; branch resistance and any relay pickup value are estimated, not measured Honda specifications."
+          "locator": "Printed 478 / PDF 494, K24Z sheet 8-11; Printed 228 / PDF 229, PCM terminal table",
+          "note": "Coil is fed from FI MAIN 17, so PCM A7 reads battery voltage with the ignition OFF. Connectivity follows the cited sheet; branch resistance and any relay pickup value are estimated, not measured Honda specifications."
         }
       },
       {
         "id": "el_main_driver",
-        "name": "PCM A7 main-relay low-side driver",
+        "name": "PCM A7 MRLY low-side driver",
         "from": "main_coil_return",
-        "to": "g101",
-        "kind": "switch",
+        "to": "pcm_gnd",
+        "kind": "relay",
         "ohms": 0.01,
         "evidence": {
           "value": "functional circuit extraction",
           "status": "derived",
           "source": "repair",
-          "locator": "Printed 478 / PDF 494, K24Z sheet 8-11",
-          "note": "Connectivity follows the cited sheet; branch resistance and any relay pickup value are estimated, not measured Honda specifications."
+          "locator": "Printed 228 / PDF 229, PCM terminal table",
+          "note": "Represented as a sense switch that conducts while C10 IG1 is powered and the PCM is grounded; A7 is about 0 V with ignition ON. Connectivity follows the cited sheet; branch resistance and any relay pickup value are estimated, not measured Honda specifications."
         },
-        "control": "ignition"
+        "coil": "el_pcm_standby",
+        "pullInA": 0.005
       },
       {
         "id": "el_fi_main_f17",
@@ -816,16 +834,16 @@
       },
       {
         "id": "el_pcm_load",
-        "name": "PCM A9 main supply load",
+        "name": "PCM A9 IGP main supply load",
         "from": "pgm_main",
-        "to": "g101",
+        "to": "pcm_gnd",
         "kind": "load",
         "ohms": 15,
         "evidence": {
           "value": "functional circuit extraction",
           "status": "derived",
           "source": "repair",
-          "locator": "Printed 228 / PDF 229, PCM A9 test",
+          "locator": "Printed 228 / PDF 229, PCM terminal table",
           "note": "Both training ECM and TCM share this circuit supply; PCM load current is estimated. Connectivity follows the cited sheet; branch resistance and any relay pickup value are estimated, not measured Honda specifications."
         }
       },
@@ -847,7 +865,7 @@
       },
       {
         "id": "el_pump_coil",
-        "name": "PGM-FI main relay 2 coil",
+        "name": "PGM-FI main relay 2 coil (F31-F22)",
         "from": "pgm_main",
         "to": "a16",
         "kind": "load",
@@ -862,25 +880,25 @@
       },
       {
         "id": "el_a16_driver",
-        "name": "PCM A16 fuel-pump relay driver",
+        "name": "PCM A16 IMOFPR fuel-pump relay driver",
         "from": "a16",
-        "to": "g101",
+        "to": "pcm_gnd",
         "kind": "switch",
         "ohms": 0.01,
         "evidence": {
           "value": "functional circuit extraction",
           "status": "derived",
           "source": "repair",
-          "locator": "Printed 228 / PDF 229, A16 test; PDF 495 sheet 8-12",
-          "note": "Low-side drive is active for 2 seconds at key-on and while cranking/running. Connectivity follows the cited sheet; branch resistance and any relay pickup value are estimated, not measured Honda specifications."
+          "locator": "Printed 228 / PDF 229, PCM terminal table; Printed 479 / PDF 495, K24Z sheet 8-12",
+          "note": "Low-side drive is active for 2 seconds at key-on and while the engine turns. Connectivity follows the cited sheet; branch resistance and any relay pickup value are estimated, not measured Honda specifications."
         },
         "control": "pump"
       },
       {
         "id": "el_pump_relay",
-        "name": "PGM-FI main relay 2 contact",
-        "from": "pump_f9",
-        "to": "pump_relay_out",
+        "name": "PGM-FI main relay 2 contact (N16-D10)",
+        "from": "inertia_out",
+        "to": "pump_pin2",
         "kind": "relay",
         "ohms": 0.01,
         "evidence": {
@@ -895,9 +913,9 @@
       },
       {
         "id": "el_inertia_switch",
-        "name": "Fuel inertia cutoff switch",
-        "from": "pump_relay_out",
-        "to": "pump_pin2",
+        "name": "Fuel inertia cutoff switch (pins 1-3)",
+        "from": "pump_f9",
+        "to": "inertia_out",
         "kind": "wire",
         "ohms": 0.02,
         "evidence": {
@@ -905,7 +923,7 @@
           "status": "derived",
           "source": "repair",
           "locator": "Printed 479 / PDF 495, K24Z sheet 8-12",
-          "note": "Normally closed switch and connecting harness are lumped; an open represents a tripped/unplugged switch. Connectivity follows the cited sheet; branch resistance and any relay pickup value are estimated, not measured Honda specifications."
+          "note": "Normally closed, upstream of relay 2: an open switch removes pump feed but not PCM C10 IG1. Connectivity follows the cited sheet; branch resistance and any relay pickup value are estimated, not measured Honda specifications."
         }
       },
       {
@@ -942,14 +960,14 @@
     "consumers": {
       "ECM": {
         "positive": "pgm_main",
-        "negative": "g101",
+        "negative": "pcm_gnd",
         "minimumV": 9,
         "load": "el_pcm_load",
         "minimumA": 0.1
       },
       "TCM": {
         "positive": "pgm_main",
-        "negative": "g101",
+        "negative": "pcm_gnd",
         "minimumV": 9,
         "load": "el_pcm_load",
         "minimumA": 0.1

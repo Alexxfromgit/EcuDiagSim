@@ -26,6 +26,10 @@ class tst_HondaElectrical : public QObject
     Q_OBJECT
 private slots:
     void primeAndCranking();
+    void mainRelayFollowsIgnitionSupply();
+    void pumpUsesMeasuredCrankAfterPrime();
+    void chassisShortCannotBypassBatteryCable();
+    void relayChatterPreservesOtherReadings();
     void pumpFaults_data();
     void pumpFaults();
     void starterFaults_data();
@@ -65,10 +69,80 @@ void tst_HondaElectrical::primeAndCranking()
     QVERIFY(sim.electrical().supplied("fuel_pump"));
 }
 
+void tst_HondaElectrical::mainRelayFollowsIgnitionSupply()
+{
+    Simulation sim(hondaConfig());
+    sim.run(20);
+    const auto offVoltage = sim.electrical().voltage("main_coil_return");
+    QVERIFY(offVoltage && *offVoltage > 11);
+    QVERIFY(!sim.ecm().awake() && !sim.tcm().awake());
+    QVERIFY(!sim.ecm().powerFault() && !sim.tcm().powerFault());
+    QVERIFY(sim.injectFault("ecm", {FaultType::PowerLoss}));
+    sim.run(20);
+    QVERIFY(sim.ecm().powerFault());
+    sim.clearFault("ecm");
+
+    QVERIFY(sim.injectFault("el_acg_f7", openCircuit()));
+    sim.driver().ignition = Ignition::On;
+    sim.run(20);
+    const auto onVoltage = sim.electrical().voltage("main_coil_return", "pcm_gnd");
+    QVERIFY(onVoltage && std::abs(*onVoltage) < .1);
+    QVERIFY(sim.ecm().awake() && sim.tcm().awake());
+    QVERIFY(sim.electrical().supplied("fuel_pump"));
+}
+
+void tst_HondaElectrical::pumpUsesMeasuredCrankAfterPrime()
+{
+    Simulation sim(hondaConfig());
+    QVERIFY(sim.injectFault("ckp", openCircuit()));
+    sim.driver().ignition = Ignition::On;
+    sim.run(100);
+    QVERIFY(sim.electrical().supplied("fuel_pump"));
+    sim.run(2200);
+    sim.requestEngineStart();
+    sim.run(200);
+    QVERIFY(sim.vehicle().starterEngaged());
+    QVERIFY(sim.vehicle().engineRpm() > 50);
+    QCOMPARE(sim.sensors().ckp.value(), 0.0);
+    const auto a16 = sim.electrical().voltage("a16");
+    QVERIFY(a16 && *a16 > 11);
+    QVERIFY(!sim.electrical().supplied("fuel_pump"));
+}
+
+void tst_HondaElectrical::chassisShortCannotBypassBatteryCable()
+{
+    Simulation sim(hondaConfig());
+    QVERIFY(sim.injectFault("el_battery_ground", openCircuit()));
+    QVERIFY(sim.injectFault("el_g603", {FaultType::ShortToGround}));
+    sim.requestEngineStart();
+    sim.run(200);
+    QVERIFY(!sim.vehicle().starterEngaged());
+    QVERIFY(!sim.electrical().supplied("fuel_pump"));
+    QVERIFY(!sim.ecm().awake() && !sim.tcm().awake());
+    const auto chassis = sim.electrical().voltage("body_ground");
+    QVERIFY(chassis && *chassis > 11);
+}
+
+void tst_HondaElectrical::relayChatterPreservesOtherReadings()
+{
+    Simulation sim(hondaConfig());
+    QVERIFY(sim.injectFault("el_engine_ground", {FaultType::Resistance, .3, 0, true}));
+    sim.requestEngineStart();
+    sim.run(200);
+    const auto battery = sim.electrical().voltage("battery");
+    QVERIFY(battery && *battery > 11);
+    QVERIFY(!sim.vehicle().starterEngaged());
+    QVERIFY(sim.ecm().awake() && sim.tcm().awake());
+    QVERIFY(sim.electrical().supplied("fuel_pump"));
+    sim.clearFault("el_engine_ground");
+    sim.run(200);
+    QVERIFY(sim.vehicle().starterEngaged());
+}
+
 void tst_HondaElectrical::pumpFaults_data()
 {
     QTest::addColumn<QString>("target");
-    for (const char *id : {"el_pump_f9", "el_g603", "el_inertia_switch", "el_pump_coil", "el_fuel_pump"})
+    for (const char *id : {"el_g603", "el_inertia_switch", "el_pump_coil", "el_fuel_pump"})
         QTest::newRow(id) << QString::fromLatin1(id);
 }
 void tst_HondaElectrical::pumpFaults()
@@ -92,7 +166,7 @@ void tst_HondaElectrical::pumpFaults()
 void tst_HondaElectrical::starterFaults_data()
 {
     QTest::addColumn<QString>("target");
-    for (const char *id : {"el_g501", "el_starter_relay", "el_starter_coil", "el_starter_motor", "el_engine_ground", "el_st_switch"})
+    for (const char *id : {"el_pn_ground", "el_pn_switch", "el_starter_relay", "el_starter_coil", "el_starter_motor", "el_st_switch"})
         QTest::newRow(id) << QString::fromLatin1(id);
 }
 void tst_HondaElectrical::starterFaults()
@@ -145,16 +219,24 @@ void tst_HondaElectrical::sharedPcmGroundDisablesBothLogicalControllers()
 void tst_HondaElectrical::shortBlowsFuseAndRepairNeedsReplacement()
 {
     Simulation sim(hondaConfig());
-    sim.driver().ignition = Ignition::On; sim.run(100);
+    sim.driver().ignition = Ignition::On; sim.run(2300);
+    QVERIFY(!sim.electrical().supplied("fuel_pump"));
     QVERIFY(sim.injectFault("el_inertia_switch", {FaultType::ShortToGround}));
     sim.run(20);
     QVERIFY(sim.electrical().blownFuses().contains("el_pump_f9"));
-    QVERIFY(sim.ecm().awake());
+    QVERIFY(!sim.ecm().awake() && !sim.tcm().awake());
     sim.clearFault("el_inertia_switch"); sim.run(20);
+    QVERIFY(sim.injectFault("el_pump_f9", {FaultType::Resistance, .05, 0, true}));
+    QVERIFY(sim.injectFault("el_pump_f9", openCircuit()));
+    QCOMPARE(sim.activeFaults().size(), 1);
+    QCOMPARE(sim.activeFaults().first().fault.type, FaultType::OpenCircuit);
+    sim.run(20);
     QVERIFY(!sim.electrical().supplied("fuel_pump"));
     QVERIFY(sim.electrical().blownFuses().contains("el_pump_f9"));
     sim.clearFault("el_pump_f9"); sim.run(20);
     QVERIFY(sim.electrical().blownFuses().isEmpty());
+    QVERIFY(sim.ecm().awake() && sim.tcm().awake());
+    sim.requestEngineStart(); sim.run(200);
     QVERIFY(sim.electrical().supplied("fuel_pump"));
 }
 
@@ -252,9 +334,10 @@ void tst_HondaElectrical::supplyFaults_data()
 {
     QTest::addColumn<QString>("target");
     QTest::addColumn<bool>("cranks");
-    for (const char *id : {"el_main_100", "el_ig_main_50", "el_battery_ground"})
+    for (const char *id : {"el_main_100", "el_ig_main_50", "el_battery_ground", "el_g101", "el_engine_ground"})
         QTest::newRow(id) << QString::fromLatin1(id) << false;
-    for (const char *id : {"el_acg_f7", "el_fi_main_f17", "el_main_relay", "el_main_coil", "el_pcm_ground", "el_pcm_load"})
+    for (const char *id : {"el_pump_f9", "el_pcm_standby", "el_main_driver", "el_fi_main_f17", "el_main_relay",
+                           "el_main_coil", "el_pcm_ground", "el_pcm_load"})
         QTest::newRow(id) << QString::fromLatin1(id) << true;
 }
 
