@@ -1,7 +1,7 @@
 {
   "profileVersion": 2,
   "simulation": "automatic-car",
-  "summary": "Honda starting, PGM-FI, charging, headlamp and engine-sensor circuits with a battery model, a 2-second fuel prime, a shared G101 ground, PCM charging inputs (ALTL, ALTC, ALTF, ELD) and the PCM 5 V sensor supplies and returns (MAP, ECT1, ECT2, IAT, MAF, two throttle and two pedal tracks), the crankshaft position sensor and the oil pressure switch. Connectivity and terminal voltages are sourced; resistances, battery data, sensor characteristics between documented points, relay pickup and fuse clearing are estimates. Other diagnostics remain generic.",
+  "summary": "Honda starting, PGM-FI, charging, headlamp and engine-sensor circuits with a battery model, a 2-second fuel prime, a shared G101 ground, PCM charging inputs (ALTL, ALTC, ALTF, ELD) and the PCM 5 V sensor supplies and returns (MAP, ECT1, ECT2, IAT, MAF, two throttle and two pedal tracks), the crankshaft, camshaft and knock sensors, the oil pressure switch, the ETCS control relay and throttle actuator, and the A/F and secondary HO2S heaters. Connectivity and terminal voltages are sourced; resistances, battery data, sensor characteristics between documented points, relay pickup and fuse clearing are estimates. Other diagnostics remain generic.",
   "sources": {
     "owners": {
       "title": "Honda Accord owner manual, Russian edition (2008 PDF)",
@@ -965,7 +965,36 @@
       "opsw": "Engine oil pressure switch terminal",
       "ect2_pcm": "PCM A34 ECT2 input (YEL/RED)",
       "ect2_s": "ECT sensor 2 pin 1",
-      "sg6": "ECT sensor 2 pin 2 / PCM A10 SG6 (BLK)"
+      "sg6": "ECT sensor 2 pin 2 / PCM A10 SG6 (BLK)",
+      "f18": "No.18 DBW fuse output (BLU/RED to ETCS control relay pin 1)",
+      "etcs_coil_ret": "ETCS control relay pin 3, coil return (WHT)",
+      "a21_pcm": "PCM A21 ETCSRLY (WHT)",
+      "etcs_out": "ETCS control relay pin 2 output (BLU)",
+      "ig1etcs_pcm": "PCM C1 IG1ETCS (YEL/GRN)",
+      "pgm_etcs": "PCM C2 PGM ETCS power ground (BLK)",
+      "etcsm_n_pcm": "PCM C3 ETCSM- (GRN/YEL)",
+      "etcsm_p_pcm": "PCM C4 ETCSM+ (BLU/RED)",
+      "tb_m5": "Throttle body 6P pin 5 (actuator)",
+      "tb_m6": "Throttle body 6P pin 6 (actuator)",
+      "cmpa_ig": "CMP sensor A pin 3 supply (BLK/YEL, fuse No.7)",
+      "cmpa_gnd": "CMP sensor A pin 2 ground (BRN/YEL)",
+      "cmpa_sig": "CMP sensor A pin 1 signal",
+      "cmpa_pcm": "PCM C45 CMPA (BLU/WHT)",
+      "cmpb_ig": "CMP sensor B pin 3 supply (YEL/BLK, PGM-FI main relay 1)",
+      "cmpb_gnd": "CMP sensor B pin 2 ground (BRN/YEL)",
+      "cmpb_sig": "CMP sensor B pin 1 signal",
+      "cmpb_pcm": "PCM C31 CMPB (GRN)",
+      "ks_pcm": "PCM C46 KS (RED/BLU, shielded)",
+      "ks_s": "Knock sensor pin 1",
+      "f14": "No.14 FI SUB fuse output (GRN)",
+      "sub_coil_ret": "PGM-FI subrelay coil return / PCM A22 SUBRLY (RED/YEL)",
+      "afh_supply": "PGM-FI subrelay output to A/F sensor pin 3 (WHT, WHT/BLK)",
+      "afh_ret": "A/F sensor pin 4 heater return (GRN)",
+      "afh_pcm": "PCM C9 AFSHTC (GRN)",
+      "ho2s_ig": "Secondary HO2S pin 4 heater supply (BLK/YEL, fuse No.7)",
+      "ho2s_ret": "Secondary HO2S pin 3 heater return (BLK/WHT)",
+      "ho2sh_pcm": "PCM B4 SO2SHTC (BLK/WHT)",
+      "pcm_pg": "PCM PG1/PG2 power ground (B10/B1, BLK)"
     },
     "branches": [
       {
@@ -3160,6 +3189,688 @@
           "locator": "ESM Cooling System Component Location Index (K24Z); ESM wiring diagram sheet 12, ECM/PCM (K24Z3 engine)",
           "note": "NTC thermistor at the radiator outlet; sized by the simulation against its pull-up."
         }
+      },
+      {
+        "id": "el_dbw_f18",
+        "name": "Under-bonnet No.18 DBW (THROTTLE ACTUATOR CONTROL) fuse (15 A)",
+        "from": "main100",
+        "to": "f18",
+        "kind": "fuse",
+        "ohms": 0.01,
+        "ratingA": 15,
+        "evidence": {
+          "value": "functional circuit extraction",
+          "status": "documented",
+          "source": "esm",
+          "locator": "ESM Fuse to Components Index - under-hood fuse/relay box, fuse 18; ESM wiring diagram sheet 1, under-hood fuse/relay box (LHD)",
+          "note": "No. 18 (15 A) feeds the ETCS control relay contact (relay 4P pin 1, +B) and through it PCM C1 IG1ETCS. Fuse resistance is an estimate."
+        }
+      },
+      {
+        "id": "el_etcs_coil",
+        "name": "ETCS control relay coil (pins 4-3, YEL/BLK from PGM-FI main relay 1)",
+        "from": "pgm_main",
+        "to": "etcs_coil_ret",
+        "kind": "load",
+        "ohms": 80,
+        "evidence": {
+          "value": "functional circuit extraction",
+          "status": "derived",
+          "source": "esm",
+          "locator": "ESM wiring diagram sheet 1, under-hood fuse/relay box (LHD); ESM DTC Troubleshooting P1659 (K24Z)",
+          "note": "Relay pin 4 (IGP) is on the PGM-FI main relay 1 output that also feeds PCM A9; the coil returns to PCM A21. The 80 Ohm coil is an estimate."
+        }
+      },
+      {
+        "id": "el_etcsrly_wire",
+        "name": "ETCSRLY wire relay pin 3 to PCM A21 (WHT)",
+        "from": "etcs_coil_ret",
+        "to": "a21_pcm",
+        "kind": "wire",
+        "ohms": 0.02,
+        "evidence": {
+          "value": "functional circuit extraction",
+          "status": "documented",
+          "source": "esm",
+          "locator": "ESM wiring diagram sheet 12, ECM/PCM (K24Z3 engine); ESM DTC Troubleshooting P1659 (K24Z) and P1658",
+          "note": "A21 drives the relay low; a short to ground here energises the relay without the PCM (P1658). Harness resistance is an estimate, not a measured Honda specification."
+        }
+      },
+      {
+        "id": "el_etcs_driver",
+        "name": "PCM A21 ETCSRLY low-side relay driver",
+        "from": "a21_pcm",
+        "to": "pcm_gnd",
+        "kind": "switch",
+        "ohms": 0.01,
+        "control": "etcs_relay",
+        "evidence": {
+          "value": "functional circuit extraction",
+          "status": "derived",
+          "source": "esm",
+          "locator": "ESM ECM/PCM Inputs and Outputs (49P), A21; ESM DTC Troubleshooting P1659 (K24Z)",
+          "note": "A21 reads about 0 V with the ignition ON: the PCM energises the relay. A released key-on check before that (100 ms) is a simulator estimate standing in for the PCM's relay test."
+        }
+      },
+      {
+        "id": "el_etcs_relay",
+        "name": "ETCS control relay contact (pins 1-2)",
+        "from": "f18",
+        "to": "etcs_out",
+        "kind": "relay",
+        "ohms": 0.01,
+        "coil": "el_etcs_coil",
+        "pullInA": 0.07,
+        "evidence": {
+          "value": "functional circuit extraction",
+          "status": "derived",
+          "source": "esm",
+          "locator": "ESM wiring diagram sheet 1, under-hood fuse/relay box (LHD); ESM DTC Troubleshooting P1659 (K24Z)",
+          "note": "Pin 1 +B from fuse 18, pin 2 IG1ETCS to the PCM. Contact resistance and pickup current are estimates."
+        }
+      },
+      {
+        "id": "el_ig1etcs_wire",
+        "name": "IG1ETCS wire relay pin 2 to PCM C1 (BLU, YEL/GRN)",
+        "from": "etcs_out",
+        "to": "ig1etcs_pcm",
+        "kind": "wire",
+        "ohms": 0.02,
+        "evidence": {
+          "value": "functional circuit extraction",
+          "status": "documented",
+          "source": "esm",
+          "locator": "ESM wiring diagram sheet 1, under-hood fuse/relay box (LHD); ESM wiring diagram sheet 12, ECM/PCM (K24Z3 engine); ESM DTC Troubleshooting P1659 (K24Z)",
+          "note": "BLU from the relay box becomes YEL/GRN at PCM C1 (VBETCS/IG1ETCS). Harness resistance is an estimate, not a measured Honda specification."
+        }
+      },
+      {
+        "id": "el_ig1etcs_input",
+        "name": "PCM C1 IG1ETCS input and actuator driver supply",
+        "from": "ig1etcs_pcm",
+        "to": "pgm_etcs",
+        "kind": "load",
+        "ohms": 1000,
+        "evidence": {
+          "value": "functional circuit extraction",
+          "status": "derived",
+          "source": "esm",
+          "locator": "ESM ECM/PCM Inputs and Outputs (49P), C1/C2",
+          "note": "C1 reads battery voltage with the ignition ON. The input is modelled as a 1 kOhm load that also gates the actuator driver; the value is an estimate."
+        }
+      },
+      {
+        "id": "el_pgm_etcs_ground",
+        "name": "PCM C2 PGM ETCS power ground (BLK) to G101",
+        "from": "pgm_etcs",
+        "to": "g101",
+        "kind": "wire",
+        "ohms": 0.01,
+        "evidence": {
+          "value": "functional circuit extraction",
+          "status": "documented",
+          "source": "esm",
+          "locator": "ESM wiring diagram sheet 12, ECM/PCM (K24Z3 engine); ESM ECM/PCM Inputs and Outputs (49P), C2",
+          "note": "C2 joins PG1/PG2 at G101. Harness resistance is an estimate, not a measured Honda specification."
+        }
+      },
+      {
+        "id": "el_etcs_drive",
+        "name": "PCM throttle actuator H-bridge, opening drive at C3",
+        "from": "etcsm_n_pcm",
+        "to": "pgm_etcs",
+        "kind": "source",
+        "ohms": 0.1,
+        "volts": 2.0,
+        "control": "throttle_drive",
+        "powerSupply": {
+          "positive": "ig1etcs_pcm",
+          "negative": "pgm_etcs"
+        },
+        "coil": "el_ig1etcs_input",
+        "pullInA": 0.005,
+        "maxA": 10,
+        "evidence": {
+          "value": "functional circuit extraction",
+          "status": "estimated",
+          "source": "esm",
+          "locator": "ESM ECM/PCM Inputs and Outputs (49P), C3/C4",
+          "note": "C3 reads about 0 V with the pedal released and about 2.0 V pressed, C4 about 0 V: the opening drive is an averaged 2.0 V source at C3, scaled by the PCM's drive level (10 % holding plus the throttle command). The modeled drive draws its power through C1 and returns it through C2. Internal resistance, holding level and the 10 A limit are estimates."
+        }
+      },
+      {
+        "id": "el_etcs_low_side",
+        "name": "PCM H-bridge low side at C4",
+        "from": "etcsm_p_pcm",
+        "to": "pgm_etcs",
+        "kind": "load",
+        "ohms": 0.1,
+        "evidence": {
+          "value": "functional circuit extraction",
+          "status": "estimated",
+          "source": "esm",
+          "locator": "ESM ECM/PCM Inputs and Outputs (49P), C4",
+          "note": "C4 reads about 0 V in both pedal positions. The 0.1 Ohm low side and comparing its current with the drive current to detect a grounded lead are simulator estimates."
+        }
+      },
+      {
+        "id": "el_etcsm_n_wire",
+        "name": "ETCSM- wire PCM C3 to throttle body pin 5 (GRN/YEL)",
+        "from": "etcsm_n_pcm",
+        "to": "tb_m5",
+        "kind": "wire",
+        "ohms": 0.02,
+        "evidence": {
+          "value": "functional circuit extraction",
+          "status": "documented",
+          "source": "esm",
+          "locator": "ESM wiring diagram sheet 12, ECM/PCM (K24Z3 engine); ESM DTC Troubleshooting P2118 (K24Z)",
+          "note": "P2118 troubleshooting checks pins 5 and 6 for shorts to each other and to body ground. Harness resistance is an estimate, not a measured Honda specification."
+        }
+      },
+      {
+        "id": "el_throttle_actuator",
+        "name": "Throttle actuator motor (throttle body pins 5-6)",
+        "from": "tb_m5",
+        "to": "tb_m6",
+        "kind": "load",
+        "ohms": 1.5,
+        "evidence": {
+          "value": "functional circuit extraction",
+          "status": "estimated",
+          "source": "esm",
+          "locator": "ESM DTC Troubleshooting P2118 (K24Z), step 12",
+          "note": "The ESM replaces the throttle body when pins 5-6 measure about 1.0 Ohm or less with the throttle closed, so a healthy actuator reads more; 1.5 Ohm is an estimate."
+        }
+      },
+      {
+        "id": "el_etcsm_p_wire",
+        "name": "ETCSM+ wire throttle body pin 6 to PCM C4 (BLU/RED)",
+        "from": "tb_m6",
+        "to": "etcsm_p_pcm",
+        "kind": "wire",
+        "ohms": 0.02,
+        "evidence": {
+          "value": "functional circuit extraction",
+          "status": "documented",
+          "source": "esm",
+          "locator": "ESM wiring diagram sheet 12, ECM/PCM (K24Z3 engine); ESM DTC Troubleshooting P2101 (K24Z)",
+          "note": "P2101 troubleshooting checks continuity C3-C4 through the actuator. Harness resistance is an estimate, not a measured Honda specification."
+        }
+      },
+      {
+        "id": "el_cmpa_ig_wire",
+        "name": "CMP sensor A supply from fuse No.7 ACG (BLK/YEL)",
+        "from": "acg",
+        "to": "cmpa_ig",
+        "kind": "wire",
+        "ohms": 0.02,
+        "evidence": {
+          "value": "functional circuit extraction",
+          "status": "documented",
+          "source": "esm",
+          "locator": "ESM wiring diagram sheet 12, ECM/PCM (K24Z3 engine); ESM DTC Troubleshooting P0340 (K24Z)",
+          "note": "CMP A pin 3 reads battery voltage from the No. 7 ACG (15 A) fuse, unlike CMP B and the CKP sensor. Harness resistance is an estimate, not a measured Honda specification."
+        }
+      },
+      {
+        "id": "el_cmpa_supply",
+        "name": "CMP sensor A electronics (supply load)",
+        "from": "cmpa_ig",
+        "to": "cmpa_gnd",
+        "kind": "load",
+        "ohms": 1200,
+        "evidence": {
+          "value": "functional circuit extraction",
+          "status": "estimated",
+          "source": "esm",
+          "locator": "ESM wiring diagram sheet 12, ECM/PCM (K24Z3 engine); ESM DTC Troubleshooting P0340 (K24Z)",
+          "note": "Hall-type sensor supply; the 10 mA draw is an estimate. The output switches only while the sensor is supplied."
+        }
+      },
+      {
+        "id": "el_cmpa_ground",
+        "name": "CMP sensor A ground (BRN/YEL to the logic ground splice)",
+        "from": "pcm_gnd",
+        "to": "cmpa_gnd",
+        "kind": "wire",
+        "ohms": 0.02,
+        "evidence": {
+          "value": "functional circuit extraction",
+          "status": "documented",
+          "source": "esm",
+          "locator": "ESM wiring diagram sheet 12, ECM/PCM (K24Z3 engine); ESM DTC Troubleshooting P0340 (K24Z)",
+          "note": "CMP A pin 2 BRN/YEL joins the logic ground (C44/C48, G101). Harness resistance is an estimate, not a measured Honda specification."
+        }
+      },
+      {
+        "id": "el_cmpa_output",
+        "name": "CMP sensor A output stage (pulse train average)",
+        "from": "cmpa_sig",
+        "to": "cmpa_gnd",
+        "kind": "source",
+        "ohms": 100,
+        "volts": 2.5,
+        "control": "always",
+        "coil": "el_cmpa_supply",
+        "pullInA": 0.005,
+        "sensor": {
+          "id": "cmp_a",
+          "role": "output"
+        },
+        "evidence": {
+          "value": "functional circuit extraction",
+          "status": "estimated",
+          "source": "esm",
+          "locator": "ESM ECM/PCM Inputs and Outputs (49P), C45; ESM wiring diagram sheet 12, ECM/PCM (K24Z3 engine); ESM DTC Troubleshooting P0340 (K24Z)",
+          "note": "C45 shows pulses with the engine running. The pulse train is represented by its average (2.5 V while the engine turns); output resistance and supply threshold are estimates."
+        }
+      },
+      {
+        "id": "el_cmpa_wire",
+        "name": "CMP A signal C45 to sensor pin 1 (BLU/WHT)",
+        "from": "cmpa_pcm",
+        "to": "cmpa_sig",
+        "kind": "wire",
+        "ohms": 0.02,
+        "evidence": {
+          "value": "functional circuit extraction",
+          "status": "documented",
+          "source": "esm",
+          "locator": "ESM wiring diagram sheet 12, ECM/PCM (K24Z3 engine); ESM DTC Troubleshooting P0340 (K24Z)",
+          "note": "Signal wire BLU/WHT. Harness resistance is an estimate, not a measured Honda specification."
+        }
+      },
+      {
+        "id": "el_cmpa_pullup",
+        "name": "PCM C45 CMPA input pull-up",
+        "from": "pcm_5v",
+        "to": "cmpa_pcm",
+        "kind": "load",
+        "ohms": 2200,
+        "evidence": {
+          "value": "functional circuit extraction",
+          "status": "derived",
+          "source": "esm",
+          "locator": "ESM wiring diagram sheet 12, ECM/PCM (K24Z3 engine); ESM DTC Troubleshooting P0340 (K24Z)",
+          "note": "With the sensor disconnected and the ignition ON its pin 1 reads about 5 V (the ESM test): a pull-up in the PCM. The 2.2 kOhm value is an estimate."
+        }
+      },
+      {
+        "id": "el_cmpb_ig_wire",
+        "name": "CMP sensor B supply from PGM-FI main relay 1 (YEL/BLK)",
+        "from": "pgm_main",
+        "to": "cmpb_ig",
+        "kind": "wire",
+        "ohms": 0.02,
+        "evidence": {
+          "value": "functional circuit extraction",
+          "status": "documented",
+          "source": "esm",
+          "locator": "ESM wiring diagram sheet 12, ECM/PCM (K24Z3 engine); ESM DTC Troubleshooting P0365 (K24Z)",
+          "note": "CMP B pin 3 is on the PGM-FI main relay 1 output (fuse 17), like the CKP sensor. Harness resistance is an estimate, not a measured Honda specification."
+        }
+      },
+      {
+        "id": "el_cmpb_supply",
+        "name": "CMP sensor B electronics (supply load)",
+        "from": "cmpb_ig",
+        "to": "cmpb_gnd",
+        "kind": "load",
+        "ohms": 1200,
+        "evidence": {
+          "value": "functional circuit extraction",
+          "status": "estimated",
+          "source": "esm",
+          "locator": "ESM wiring diagram sheet 12, ECM/PCM (K24Z3 engine); ESM DTC Troubleshooting P0365 (K24Z)",
+          "note": "Hall-type sensor supply; the 10 mA draw is an estimate. The output switches only while the sensor is supplied."
+        }
+      },
+      {
+        "id": "el_cmpb_ground",
+        "name": "CMP sensor B ground (BRN/YEL to the logic ground splice)",
+        "from": "pcm_gnd",
+        "to": "cmpb_gnd",
+        "kind": "wire",
+        "ohms": 0.02,
+        "evidence": {
+          "value": "functional circuit extraction",
+          "status": "documented",
+          "source": "esm",
+          "locator": "ESM wiring diagram sheet 12, ECM/PCM (K24Z3 engine); ESM DTC Troubleshooting P0365 (K24Z)",
+          "note": "CMP B pin 2 BRN/YEL joins the logic ground (C44/C48, G101). Harness resistance is an estimate, not a measured Honda specification."
+        }
+      },
+      {
+        "id": "el_cmpb_output",
+        "name": "CMP sensor B output stage (pulse train average)",
+        "from": "cmpb_sig",
+        "to": "cmpb_gnd",
+        "kind": "source",
+        "ohms": 100,
+        "volts": 2.5,
+        "control": "always",
+        "coil": "el_cmpb_supply",
+        "pullInA": 0.005,
+        "sensor": {
+          "id": "cmp_b",
+          "role": "output"
+        },
+        "evidence": {
+          "value": "functional circuit extraction",
+          "status": "estimated",
+          "source": "esm",
+          "locator": "ESM ECM/PCM Inputs and Outputs (49P), C31; ESM wiring diagram sheet 12, ECM/PCM (K24Z3 engine); ESM DTC Troubleshooting P0365 (K24Z)",
+          "note": "C31 shows pulses with the engine running. The pulse train is represented by its average (2.5 V while the engine turns); output resistance and supply threshold are estimates."
+        }
+      },
+      {
+        "id": "el_cmpb_wire",
+        "name": "CMP B signal C31 to sensor pin 1 (GRN)",
+        "from": "cmpb_pcm",
+        "to": "cmpb_sig",
+        "kind": "wire",
+        "ohms": 0.02,
+        "evidence": {
+          "value": "functional circuit extraction",
+          "status": "documented",
+          "source": "esm",
+          "locator": "ESM wiring diagram sheet 12, ECM/PCM (K24Z3 engine); ESM DTC Troubleshooting P0365 (K24Z)",
+          "note": "Signal wire GRN. Harness resistance is an estimate, not a measured Honda specification."
+        }
+      },
+      {
+        "id": "el_cmpb_pullup",
+        "name": "PCM C31 CMPB input pull-up",
+        "from": "pcm_5v",
+        "to": "cmpb_pcm",
+        "kind": "load",
+        "ohms": 2200,
+        "evidence": {
+          "value": "functional circuit extraction",
+          "status": "derived",
+          "source": "esm",
+          "locator": "ESM wiring diagram sheet 12, ECM/PCM (K24Z3 engine); ESM DTC Troubleshooting P0365 (K24Z)",
+          "note": "With the sensor disconnected and the ignition ON its pin 1 reads about 5 V (the ESM test): a pull-up in the PCM. The 2.2 kOhm value is an estimate."
+        }
+      },
+      {
+        "id": "el_ks_pullup",
+        "name": "PCM C46 knock sensor input bias",
+        "from": "pcm_5v",
+        "to": "ks_pcm",
+        "kind": "load",
+        "ohms": 47000,
+        "evidence": {
+          "value": "functional circuit extraction",
+          "status": "estimated",
+          "source": "esm",
+          "locator": "ESM wiring diagram sheet 12, ECM/PCM (K24Z3 engine); ESM DTC Troubleshooting P0325 (K24Z)",
+          "note": "The PCM checks C46 for shorts to ground; a bias that an open circuit pulls high is assumed. The 47 kOhm value is an estimate."
+        }
+      },
+      {
+        "id": "el_ks_wire",
+        "name": "Knock sensor signal C46 to sensor pin 1 (RED/BLU, shielded)",
+        "from": "ks_pcm",
+        "to": "ks_s",
+        "kind": "wire",
+        "ohms": 0.02,
+        "evidence": {
+          "value": "functional circuit extraction",
+          "status": "documented",
+          "source": "esm",
+          "locator": "ESM wiring diagram sheet 12, ECM/PCM (K24Z3 engine); ESM DTC Troubleshooting P0325 (K24Z)",
+          "note": "RED/BLU inside a shield grounded to the logic ground (the shield is not modelled). Harness resistance is an estimate, not a measured Honda specification."
+        }
+      },
+      {
+        "id": "el_ks_output",
+        "name": "Knock sensor element (signal while the engine turns)",
+        "from": "ks_s",
+        "to": "engine_ground",
+        "kind": "source",
+        "ohms": 1000,
+        "volts": 2.5,
+        "control": "always",
+        "sensor": {
+          "id": "ks",
+          "role": "output"
+        },
+        "evidence": {
+          "value": "functional circuit extraction",
+          "status": "estimated",
+          "source": "esm",
+          "locator": "ESM ECM/PCM Inputs and Outputs (49P), C46; ESM DTC Troubleshooting P0325 (K24Z)",
+          "note": "A piezo element bolted to the block (case ground). Its vibration signal is represented by an average 2.5 V level while the engine turns, so wiring faults show at C46; level and resistance are estimates."
+        }
+      },
+      {
+        "id": "el_fi_sub_f14",
+        "name": "Under-bonnet No.14 FI SUB fuse (15 A)",
+        "from": "eld_bus",
+        "to": "f14",
+        "kind": "fuse",
+        "ohms": 0.01,
+        "ratingA": 15,
+        "evidence": {
+          "value": "functional circuit extraction",
+          "status": "documented",
+          "source": "esm",
+          "locator": "ESM Fuse to Components Index - under-hood fuse/relay box, fuse 14; ESM wiring diagram sheet 1, under-hood fuse/relay box (LHD)",
+          "note": "No. 14 (15 A) feeds the PGM-FI subrelay coil and contact (A/F sensor heater, PCM SUBRLY). Fuse resistance is an estimate."
+        }
+      },
+      {
+        "id": "el_sub_coil",
+        "name": "PGM-FI subrelay coil (GRN to RED/YEL)",
+        "from": "f14",
+        "to": "sub_coil_ret",
+        "kind": "load",
+        "ohms": 80,
+        "evidence": {
+          "value": "functional circuit extraction",
+          "status": "derived",
+          "source": "esm",
+          "locator": "ESM wiring diagram sheet 1, under-hood fuse/relay box (LHD); ESM DTC Troubleshooting P0135 (K24Z)",
+          "note": "Coil fed from fuse 14, returned by PCM A22 (subrelay 4P pin 3). The 80 Ohm coil is an estimate."
+        }
+      },
+      {
+        "id": "el_subrly_driver",
+        "name": "PCM A22 SUBRLY low-side relay driver (on while the PCM is powered)",
+        "from": "sub_coil_ret",
+        "to": "pcm_gnd",
+        "kind": "relay",
+        "ohms": 0.01,
+        "coil": "el_pcm_load",
+        "pullInA": 0.07,
+        "evidence": {
+          "value": "functional circuit extraction",
+          "status": "derived",
+          "source": "esm",
+          "locator": "ESM ECM/PCM Inputs and Outputs (49P), A22",
+          "note": "A22 reads about 0 V with the ignition ON. Modelled as switched by the PCM's own supply; pickup is an estimate."
+        }
+      },
+      {
+        "id": "el_sub_relay",
+        "name": "PGM-FI subrelay contact (GRN to WHT)",
+        "from": "f14",
+        "to": "afh_supply",
+        "kind": "relay",
+        "ohms": 0.01,
+        "coil": "el_sub_coil",
+        "pullInA": 0.07,
+        "evidence": {
+          "value": "functional circuit extraction",
+          "status": "derived",
+          "source": "esm",
+          "locator": "ESM wiring diagram sheet 1, under-hood fuse/relay box (LHD); ESM DTC Troubleshooting P0135 (K24Z)",
+          "note": "Subrelay 4P pin 2 feeds A/F sensor pin 3 (WHT, then WHT/BLK). Contact resistance and pickup are estimates."
+        }
+      },
+      {
+        "id": "el_afs_heater",
+        "name": "A/F sensor (sensor 1) heater, pins 3-4",
+        "from": "afh_supply",
+        "to": "afh_ret",
+        "kind": "load",
+        "ohms": 2.35,
+        "evidence": {
+          "value": {
+            "ohms": [
+              2.0,
+              2.7
+            ]
+          },
+          "status": "documented",
+          "source": "esm",
+          "locator": "ESM DTC Troubleshooting P0135 (K24Z), step 10",
+          "note": "2.0-2.7 Ohm at room temperature; the middle is used and the hot resistance rise is not modelled."
+        }
+      },
+      {
+        "id": "el_afshtc_wire",
+        "name": "A/F heater return pin 4 to PCM C9 (GRN)",
+        "from": "afh_ret",
+        "to": "afh_pcm",
+        "kind": "wire",
+        "ohms": 0.02,
+        "evidence": {
+          "value": "functional circuit extraction",
+          "status": "documented",
+          "source": "esm",
+          "locator": "ESM wiring diagram sheet 12, ECM/PCM (K24Z3 engine); ESM DTC Troubleshooting P0135 (K24Z)",
+          "note": "GRN, A/F sensor pin 4 to C9. Harness resistance is an estimate, not a measured Honda specification."
+        }
+      },
+      {
+        "id": "el_pcm_power_ground",
+        "name": "PCM power grounds PG1 B10 and PG2 B1 (BLK) to G101",
+        "from": "pcm_pg",
+        "to": "g101",
+        "kind": "wire",
+        "ohms": 0.005,
+        "evidence": {
+          "value": "functional circuit extraction",
+          "status": "documented",
+          "source": "esm",
+          "locator": "ESM wiring diagram sheet 12, ECM/PCM (K24Z3 engine); ESM ECM/PCM Inputs and Outputs (49P), B1/B10",
+          "note": "PG1 and PG2 read less than 0.5 V at all times and join G101; the heater drivers return through them rather than the logic ground. The two leads are modelled as one 5 mOhm path, an estimate."
+        }
+      },
+      {
+        "id": "el_afshtc_driver",
+        "name": "PCM C9 AFSHTC low-side heater driver",
+        "from": "afh_pcm",
+        "to": "pcm_pg",
+        "kind": "switch",
+        "ohms": 0.05,
+        "control": "af_heater",
+        "evidence": {
+          "value": "functional circuit extraction",
+          "status": "derived",
+          "source": "esm",
+          "locator": "ESM ECM/PCM Inputs and Outputs (49P), C9",
+          "note": "C9 reads battery voltage with the ignition ON (heater off) and pulses with the engine warm. The heater is switched on continuously while the engine runs; the duty cycle is not modelled."
+        }
+      },
+      {
+        "id": "el_afshtc_sense",
+        "name": "PCM C9 driver sense pull-down",
+        "from": "afh_pcm",
+        "to": "pcm_pg",
+        "kind": "load",
+        "ohms": 10000,
+        "evidence": {
+          "value": "functional circuit extraction",
+          "status": "estimated",
+          "source": "esm",
+          "locator": "ESM ECM/PCM Inputs and Outputs (49P), C9",
+          "note": "Lets an open heater circuit read about 0 V at C9 instead of floating. The 10 kOhm value is an estimate."
+        }
+      },
+      {
+        "id": "el_ho2s_ig_wire",
+        "name": "Secondary HO2S pin 4 heater supply from fuse No.7 (BLK/YEL)",
+        "from": "acg",
+        "to": "ho2s_ig",
+        "kind": "wire",
+        "ohms": 0.02,
+        "evidence": {
+          "value": "functional circuit extraction",
+          "status": "documented",
+          "source": "esm",
+          "locator": "ESM wiring diagram sheet 12, ECM/PCM (K24Z3 engine); ESM DTC Troubleshooting P0141 (K24Z)",
+          "note": "Pin 4 reads battery voltage from the No. 7 ACG (15 A) fuse with the ignition ON. Harness resistance is an estimate, not a measured Honda specification."
+        }
+      },
+      {
+        "id": "el_ho2s_heater",
+        "name": "Secondary HO2S (sensor 2) heater, pins 4-3",
+        "from": "ho2s_ig",
+        "to": "ho2s_ret",
+        "kind": "load",
+        "ohms": 6.35,
+        "evidence": {
+          "value": {
+            "ohms": [
+              5.4,
+              7.3
+            ]
+          },
+          "status": "documented",
+          "source": "esm",
+          "locator": "ESM DTC Troubleshooting P0141 (K24Z), step 8",
+          "note": "5.4-7.3 Ohm at room temperature; the middle is used and the hot resistance rise is not modelled."
+        }
+      },
+      {
+        "id": "el_so2shtc_wire",
+        "name": "HO2S heater return pin 3 to PCM B4 (BLK/WHT)",
+        "from": "ho2s_ret",
+        "to": "ho2sh_pcm",
+        "kind": "wire",
+        "ohms": 0.02,
+        "evidence": {
+          "value": "functional circuit extraction",
+          "status": "documented",
+          "source": "esm",
+          "locator": "ESM wiring diagram sheet 12, ECM/PCM (K24Z3 engine); ESM DTC Troubleshooting P0141 (K24Z)",
+          "note": "BLK/WHT, HO2S pin 3 to B4. Harness resistance is an estimate, not a measured Honda specification."
+        }
+      },
+      {
+        "id": "el_so2shtc_driver",
+        "name": "PCM B4 SO2SHTC low-side heater driver",
+        "from": "ho2sh_pcm",
+        "to": "pcm_pg",
+        "kind": "switch",
+        "ohms": 0.05,
+        "control": "ho2s_heater",
+        "evidence": {
+          "value": "functional circuit extraction",
+          "status": "derived",
+          "source": "esm",
+          "locator": "ESM ECM/PCM Inputs and Outputs (49P), B4",
+          "note": "B4 reads battery voltage with the ignition ON (heater off) and is duty controlled with the engine warm. Switched on continuously while the engine runs; the duty cycle is not modelled."
+        }
+      },
+      {
+        "id": "el_so2shtc_sense",
+        "name": "PCM B4 driver sense pull-down",
+        "from": "ho2sh_pcm",
+        "to": "pcm_pg",
+        "kind": "load",
+        "ohms": 10000,
+        "evidence": {
+          "value": "functional circuit extraction",
+          "status": "estimated",
+          "source": "esm",
+          "locator": "ESM ECM/PCM Inputs and Outputs (49P), B4",
+          "note": "Lets an open heater circuit read about 0 V at B4 instead of floating. The 10 kOhm value is an estimate."
+        }
       }
     ],
     "consumers": {
@@ -3197,6 +3908,41 @@
         "minimumV": 1,
         "load": "el_alternator",
         "minimumA": 0.05
+      },
+      "throttle_actuator": {
+        "positive": "tb_m5",
+        "negative": "tb_m6",
+        "minimumV": 0.1,
+        "load": "el_throttle_actuator",
+        "minimumA": 0.03
+      },
+      "af_heater": {
+        "positive": "afh_supply",
+        "negative": "afh_ret",
+        "minimumV": 8,
+        "load": "el_afs_heater",
+        "minimumA": 1
+      },
+      "ho2s_heater": {
+        "positive": "ho2s_ig",
+        "negative": "ho2s_ret",
+        "minimumV": 8,
+        "load": "el_ho2s_heater",
+        "minimumA": 1
+      },
+      "throttle_drive": {
+        "positive": "etcsm_n_pcm",
+        "negative": "pgm_etcs",
+        "minimumV": 0.1,
+        "load": "el_etcs_drive",
+        "minimumA": 0.03
+      },
+      "throttle_return": {
+        "positive": "etcsm_p_pcm",
+        "negative": "pgm_etcs",
+        "minimumV": 0.1,
+        "load": "el_etcs_low_side",
+        "minimumA": 0.03
       },
       "low_beam_left": {
         "positive": "hl_lo_l",
@@ -3291,6 +4037,18 @@
       },
       "oil_pressure": {
         "positive": "opsw_pcm",
+        "negative": "pcm_gnd"
+      },
+      "ig1etcs": {
+        "positive": "ig1etcs_pcm",
+        "negative": "pcm_gnd"
+      },
+      "af_heater": {
+        "positive": "afh_pcm",
+        "negative": "pcm_gnd"
+      },
+      "ho2s_heater": {
+        "positive": "ho2sh_pcm",
         "negative": "pcm_gnd"
       }
     },
@@ -3704,6 +4462,45 @@
           "source": "esm",
           "locator": "ESM DTC Troubleshooting (K24Z), HDS readings for P2184/P2185; ESM ECM/PCM Inputs and Outputs (49P), A34",
           "note": "A34 reads 0.1-4.8 V; P2184 at about 180 degC or 0.08 V or less, P2185 at about -40 degC or 4.90 V or more. Characteristic shape as ECT sensor 1 (estimated)."
+        }
+      },
+      "cmp_a": {
+        "positive": "cmpa_pcm",
+        "negative": "pcm_gnd",
+        "lowV": 1.0,
+        "highV": 4.0,
+        "evidence": {
+          "value": "functional circuit extraction",
+          "status": "estimated",
+          "source": "esm",
+          "locator": "ESM DTC Troubleshooting P0340 (K24Z); ESM ECM/PCM Inputs and Outputs (49P), C45",
+          "note": "The PCM sees pulses only while the pulse-train average lies between an estimated 1.0 and 4.0 V: an unsupplied sensor or open signal reads the 5 V pull-up, a grounded signal 0 V; either sets P0340."
+        }
+      },
+      "cmp_b": {
+        "positive": "cmpb_pcm",
+        "negative": "pcm_gnd",
+        "lowV": 1.0,
+        "highV": 4.0,
+        "evidence": {
+          "value": "functional circuit extraction",
+          "status": "estimated",
+          "source": "esm",
+          "locator": "ESM DTC Troubleshooting P0365 (K24Z); ESM ECM/PCM Inputs and Outputs (49P), C31",
+          "note": "As CMP A: an estimated 1.0-4.0 V window for pulses; a lost signal sets P0365."
+        }
+      },
+      "ks": {
+        "positive": "ks_pcm",
+        "negative": "pcm_gnd",
+        "lowV": 1.0,
+        "highV": 4.0,
+        "evidence": {
+          "value": "functional circuit extraction",
+          "status": "estimated",
+          "source": "esm",
+          "locator": "ESM DTC Troubleshooting P0325 (K24Z); ESM ECM/PCM Inputs and Outputs (49P), C46",
+          "note": "The averaged knock signal must lie between an estimated 1.0 and 4.0 V while the engine turns; an open circuit reads the bias, a short 0 V, and P0325 sets at 3,000 rpm or more."
         }
       }
     }

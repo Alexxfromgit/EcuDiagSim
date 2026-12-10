@@ -207,7 +207,11 @@ class AddonPackaging(unittest.TestCase):
         parent = invalid
         for key in case["path"][:-1]:
             parent = parent[index(parent, key)]
-        parent[index(parent, case["path"][-1])] = case["value"]
+        key = index(parent, case["path"][-1])
+        if "value" in case:
+            parent[key] = case["value"]
+        else:
+            del parent[key]
         return invalid
 
     def test_electrical_cases_and_schema_agree(self):

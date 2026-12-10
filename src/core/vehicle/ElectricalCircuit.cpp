@@ -60,9 +60,24 @@ bool nodePair(const QJsonValue &v, const QJsonObject &nodes, const QSet<QString>
 }
 } // namespace
 
+const QStringList &ElectricalCircuit::knownSignals()
+{
+    static const QStringList ids{"eld", "alt_l", "alt_f", "alt_c", "oil_pressure", "ig1etcs", "af_heater", "ho2s_heater"};
+    return ids;
+}
+
+const QStringList &ElectricalCircuit::knownConsumers()
+{
+    static const QStringList ids{"ECM", "TCM", "starter", "fuel_pump", "alternator", "throttle_actuator",
+                                 "throttle_drive", "throttle_return", "af_heater", "ho2s_heater", "low_beam_left", "low_beam_right",
+                                 "high_beam_left", "high_beam_right", "parking", "parking_right", "parking_rear"};
+    return ids;
+}
+
 const QStringList &ElectricalCircuit::knownSensors()
 {
-    static const QStringList ids{"ect", "ect2", "iat", "map", "maf", "tps", "tps_b", "app_a", "app_b", "ckp"};
+    static const QStringList ids{"ect", "ect2", "iat", "map", "maf", "tps", "tps_b", "app_a", "app_b", "ckp",
+                                  "cmp_a", "cmp_b", "ks"};
     return ids;
 }
 
@@ -78,8 +93,8 @@ bool ElectricalCircuit::validate(const QJsonObject &json,
     const auto nodes = json.value("nodes").toObject();
     // Anchored without "$", which would also accept a trailing newline.
     static const QRegularExpression id(QRegularExpression::anchoredPattern(QStringLiteral("[a-z][a-z0-9_]{0,63}")));
-    if (nodes.size() < 2 || nodes.size() > 96 || !nodes.contains("battery") || !nodes.contains("ground"))
-        return fail(QStringLiteral("Circuit needs battery/ground and at most 96 nodes."));
+    if (nodes.size() < 2 || nodes.size() > kMaxNodes || !nodes.contains("battery") || !nodes.contains("ground"))
+        return fail(QStringLiteral("Circuit needs battery/ground and at most %1 nodes.").arg(kMaxNodes));
     for (auto it = nodes.begin(); it != nodes.end(); ++it)
         if (!id.match(it.key()).hasMatch() || !label(it.value())) return fail(QStringLiteral("Invalid circuit node."));
     if (json.contains("shortReturn")) {
@@ -94,12 +109,12 @@ bool ElectricalCircuit::validate(const QJsonObject &json,
             || !number(b.value("initialSoc"), .05, 1) || !evidence(b.value("evidence").toObject()))
             return fail(QStringLiteral("Invalid battery model."));
     }
+    const auto inputs = json.value("signals").toObject();
     if (json.contains("signals")) {
-        const auto inputs = json.value("signals").toObject();
         if (!json.value("signals").isObject() || inputs.isEmpty())
             return fail(QStringLiteral("Invalid circuit signals."));
         for (auto it = inputs.begin(); it != inputs.end(); ++it)
-            if (!QSet<QString>{"eld", "alt_l", "alt_f", "alt_c", "oil_pressure"}.contains(it.key()) || !nodePair(it.value(), nodes))
+            if (!knownSignals().contains(it.key()) || !nodePair(it.value(), nodes))
                 return fail(QStringLiteral("Invalid circuit signal: ") + it.key());
     }
     // Sensor inputs: the PCM terminal pair each sensor is read at, and an optional characteristic.
@@ -121,16 +136,18 @@ bool ElectricalCircuit::validate(const QJsonObject &json,
         }
     }
     const auto branches = json.value("branches").toArray();
-    if (branches.isEmpty() || branches.size() > 160) return fail(QStringLiteral("Circuit needs 1-160 branches."));
+    if (branches.isEmpty() || branches.size() > kMaxBranches)
+        return fail(QStringLiteral("Circuit needs 1-%1 branches.").arg(kMaxBranches));
     QHash<QString, QString> kinds;
     QHash<QString, QHash<QString, QJsonObject>> sensorElements;
     const QSet<QString> controls{"always", "ignition", "start", "park_neutral", "pump", "alternator",
-                                 "parking", "low_beam", "high_beam", "oil_pressure_low"};
+                                 "parking", "low_beam", "high_beam", "oil_pressure_low",
+                                 "etcs_relay", "throttle_drive", "af_heater", "ho2s_heater"};
     for (const auto &value : branches) {
         const auto b = value.toObject();
         const QString bid = b.value("id").toString(), kind = b.value("kind").toString();
         if (!keys(b, {"id", "name", "from", "to", "kind", "ohms", "volts", "control", "coil", "pullInA", "ratingA",
-                      "normallyClosed", "lowVolts", "lowSense", "track", "maxA", "rectifier", "sensor", "evidence"})
+                      "normallyClosed", "lowVolts", "lowSense", "track", "maxA", "rectifier", "sensor", "powerSupply", "evidence"})
             || !id.match(bid).hasMatch() || !bid.startsWith("el_") || kinds.contains(bid)
             || !label(b.value("name")) || !nodes.contains(b.value("from").toString())
             || !nodes.contains(b.value("to").toString()) || b.value("from") == b.value("to")
@@ -159,6 +176,11 @@ bool ElectricalCircuit::validate(const QJsonObject &json,
                     || !number(b.value("track").toObject().value("atZeroV"), 0, 60)
                     || !number(b.value("track").toObject().value("atFullV"), 0, 60))))
             return fail(QStringLiteral("Invalid circuit control or rating: ") + bid);
+        const auto control = b.value("control").toString();
+        if ((control == "etcs_relay" || control == "throttle_drive") && !inputs.contains("ig1etcs"))
+            return fail(QStringLiteral("ETCS controls require the ig1etcs signal."));
+        if (b.contains("powerSupply") && (kind != "source" || !nodePair(b.value("powerSupply"), nodes)))
+            return fail(QStringLiteral("Invalid source power supply: ") + bid);
         if (b.contains("sensor")) {
             // A thermistor or potentiometer half is a load; an active sensor output is a source.
             const auto s = b.value("sensor").toObject();
@@ -202,16 +224,21 @@ bool ElectricalCircuit::validate(const QJsonObject &json,
     }
     const auto consumers = json.value("consumers").toObject();
     if (consumers.isEmpty()) return fail(QStringLiteral("Circuit needs consumers."));
+    if (inputs.contains("ig1etcs") && (!consumers.contains("throttle_drive") || !consumers.contains("throttle_actuator")))
+        return fail(QStringLiteral("The ig1etcs signal requires throttle_drive and throttle_actuator consumers."));
+    for (const auto *heater : {"af_heater", "ho2s_heater"})
+        if (inputs.contains(heater) && !consumers.contains(heater))
+            return fail(QStringLiteral("Heater signals require the matching consumers."));
     for (auto it = consumers.begin(); it != consumers.end(); ++it) {
         const auto c = it.value().toObject();
-        // The alternator binding is the only one that observes a source: its output current.
-        const QString loadKind = it.key() == QLatin1String("alternator") ? QStringLiteral("source") : QStringLiteral("load");
-        if (!QSet<QString>{"ECM", "TCM", "starter", "fuel_pump", "alternator", "low_beam_left",
-                "low_beam_right", "high_beam_left", "high_beam_right", "parking", "parking_right", "parking_rear"}.contains(it.key())
+        // The alternator and throttle drive bindings observe a source: its delivered current.
+        const bool sourced = it.key() == QLatin1String("alternator") || it.key() == QLatin1String("throttle_drive");
+        const QString loadKind = sourced ? QStringLiteral("source") : QStringLiteral("load");
+        if (!knownConsumers().contains(it.key())
             || !keys(c, {"positive", "negative", "minimumV", "load", "minimumA"}) || c.size() != 5
             || !nodes.contains(c.value("positive").toString())
             || !nodes.contains(c.value("negative").toString()) || c.value("positive") == c.value("negative")
-            || !number(c.value("minimumV"), 1, 16) || !number(c.value("minimumA"), .001, 500)
+            || !number(c.value("minimumV"), .1, 16) || !number(c.value("minimumA"), .001, 500)
             || kinds.value(c.value("load").toString()) != loadKind) return fail(QStringLiteral("Invalid electrical consumer."));
         for (const auto &value : branches) {
             const auto b = value.toObject();
@@ -240,6 +267,9 @@ ElectricalCircuit::ElectricalCircuit(const QJsonObject &definition) : m_definiti
         branch.maxA = b.value("maxA").toDouble(0);
         branch.rectifier = b.value("rectifier").toBool();
         branch.lowVolts = b.value("lowVolts").toDouble();
+        const auto supply = b.value("powerSupply").toObject();
+        branch.supplyP = m_nodeIndex.value(supply.value("positive").toString(), -1);
+        branch.supplyN = m_nodeIndex.value(supply.value("negative").toString(), -1);
         const auto sense = b.value("lowSense").toObject();
         if (!sense.isEmpty()) {
             branch.senseP = m_nodeIndex.value(sense.value("positive").toString());
@@ -308,13 +338,21 @@ bool ElectricalCircuit::updateEmfs(bool force)
         }
     };
     for (auto &b : m_branches) {
+        if (b.supplyP >= 0) {
+            // Reflect the previous solve's driver power (EMF times delivered current) as a
+            // parallel input load. The floor bounds the load as the supply approaches zero.
+            const double supplyV = std::max(1.0, voltage(Pair{b.supplyP, b.supplyN}).value_or(0.0));
+            const double watts = b.emf * std::max(0.0, b.currentA);
+            track(b.inputConductance, watts / (supplyV * supplyV), 1e-7);
+        }
+        const double level = b.isSource ? std::clamp(m_levels.value(b.control, 1.0), 0.0, 1.0) : 1.0;
         if (!b.sensor.isEmpty()) {
             // Size the element so that a healthy circuit puts the nominal voltage on the PCM pin:
             // a thermistor against its pull-up (V = 5 R / (R + Rpu)), a potentiometer track split
             // at V / 5, or an output EMF equal to the nominal voltage. Defaults to mid-scale.
             const double v = m_sensorTargets.value(b.sensor, 2.5);
             if (b.roleOutput) {
-                track(b.emf, std::clamp(v, 0.0, 5.0), 1e-4);
+                track(b.emf, std::clamp(v, 0.0, 5.0) * level, 1e-4);
             } else if (b.roleThermistor) {
                 const double clamped = std::clamp(v, .01, 4.99);
                 const double ohms = std::max(.001, m_branches[b.pullup].ohms * clamped / (5.0 - clamped));
@@ -337,7 +375,8 @@ bool ElectricalCircuit::updateEmfs(bool force)
         }
         if (b.senseP >= 0 && m_volts[b.senseP] && m_volts[b.senseN] && *m_volts[b.senseP] - *m_volts[b.senseN] < b.belowV)
             emf = b.lowVolts;
-        track(b.emf, emf, 1e-4);
+        // Scale the final EMF, including tracked and sensed values, like an averaged PWM output.
+        track(b.emf, emf * level, 1e-4);
     }
     return moved;
 }
@@ -363,6 +402,7 @@ void ElectricalCircuit::solve(double batteryV)
         const double r = resistance(b);
         const bool limited = b.isSource && b.limited;
         if (r > 0 && !limited) link(b.from, b.to, 1.0 / r);
+        if (r > 0 && b.inputConductance > 0) link(b.supplyP, b.supplyN, b.inputConductance);
         // A conducting source is a Norton equivalent, EMF/R pushed out of its positive ("from")
         // terminal; at its current limit it is a constant-current source without conductance.
         if (r > 0 && b.isSource) {
@@ -494,7 +534,8 @@ void ElectricalCircuit::step(qint64 nowMs, double batteryV, const QHash<QString,
             // Source: active when energised and commanded. A rectified output (an alternator B
             // terminal) then conducts only forward; a driven output (a sensor or PCM stage) also
             // sinks current. An optional limit caps the delivered current.
-            const bool active = !heldOpen.contains(&b) && energised && commanded(b);
+            const bool supplied = b.supplyP < 0 || voltage(Pair{b.supplyP, b.supplyN}).value_or(0.0) >= 0.1;
+            const bool active = !heldOpen.contains(&b) && energised && commanded(b) && supplied;
             bool conducting = b.closed, limited = b.limited;
             const auto across = m_volts[b.from] && m_volts[b.to]
                 ? std::optional<double>(*m_volts[b.from] - *m_volts[b.to]) : std::nullopt;
@@ -615,6 +656,13 @@ std::optional<double> ElectricalCircuit::batteryCurrentA() const
     if (!terminal) return {};
     const double current = (m_batteryEmf - *terminal) / m_batteryOhms;
     return m_batteryDepleted ? std::min(0.0, current) : current;
+}
+std::optional<double> ElectricalCircuit::consumerCurrentA(const QString &consumer) const
+{
+    const auto it = m_consumers.constFind(consumer);
+    if (it == m_consumers.cend() || it->load < 0) return std::nullopt;
+    const auto &load = m_branches.at(it->load);
+    return load.isSource ? load.currentA : std::abs(load.currentA);
 }
 double ElectricalCircuit::branchCurrent(const QString &id) const
 {

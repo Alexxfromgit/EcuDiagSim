@@ -69,6 +69,39 @@ const QList<DtcCatalogEntry> &dtcCatalog()
         {P2185, "ECM", "Engine coolant temperature sensor 2 circuit high",
             "Honda PCM input A34 at 4.90 V or more (about -40 degC) for 2 s: sensor, signal or SG6 return open. "
             "Thresholds are the readings the Honda service manual troubleshoots from; the debounce is a simulator estimate."},
+        {P0340, "ECM", "Camshaft position sensor A no signal",
+            "Honda PCM input C45 without pulses for 0.1 s while the crankshaft turns: sensor supply (fuse No. 7), "
+            "ground or signal open, or the signal shorted. Code per the Honda service manual; the debounce is a "
+            "simulator estimate."},
+        {P0365, "ECM", "Camshaft position sensor B no signal",
+            "Honda PCM input C31 without pulses for 0.1 s while the crankshaft turns: sensor supply (PGM-FI main "
+            "relay 1), ground or signal open, or the signal shorted. Code per the Honda service manual; the debounce "
+            "is a simulator estimate."},
+        {P0325, "ECM", "Knock sensor circuit",
+            "Honda PCM input C46 without a signal for 5 s at 3,000 rpm or more (the speed the service manual "
+            "troubleshoots at): signal open or shorted to ground. The debounce is a simulator estimate."},
+        {P1658, "ECM", "ETCS control relay ON malfunction",
+            "Honda PCM input C1 (IG1ETCS) live during the key-on check with the ETCS control relay released: relay "
+            "stuck, A21 shorted to ground or C1 shorted to power. Code per the Honda service manual; the check "
+            "window and threshold are simulator estimates."},
+        {P1659, "ECM", "ETCS control relay OFF malfunction",
+            "Honda PCM input C1 (IG1ETCS) below 6 V for 0.5 s with the relay energised: fuse No. 18 DBW, the relay, "
+            "or the A21/C1 wiring. The electronic throttle shuts down for the drive cycle. Threshold and debounce "
+            "are simulator estimates."},
+        {P2101, "ECM", "Electronic throttle control system (ETCS) malfunction",
+            "No throttle actuator current for 0.5 s with IG1ETCS live: actuator or C3/C4 wiring open. The "
+            "electronic throttle shuts down; the plate rests at its default position. Threshold and debounce are "
+            "simulator estimates."},
+        {P2118, "ECM", "Throttle actuator current range/performance",
+            "Throttle actuator current above 4 A for 0.2 s (a short in the C3/C4 actuator wiring), typically once "
+            "the pedal is pressed. The electronic throttle shuts down. Threshold and debounce are simulator estimates."},
+        {P0135, "ECM", "A/F sensor (sensor 1) heater circuit",
+            "Honda heater driver C9: no heater current while switched on, or no battery voltage at C9 while off, for "
+            "2 s. Fuse No. 14, the PGM-FI subrelay, the heater or its wiring. Thresholds and debounce are simulator "
+            "estimates."},
+        {P0141, "ECM", "Secondary HO2S (sensor 2) heater circuit",
+            "Honda heater driver B4: no heater current while switched on, or no battery voltage at B4 while off, for "
+            "2 s. Fuse No. 7 ACG, the heater or its wiring. Thresholds and debounce are simulator estimates."},
         {P2138, "ECM", "Accelerator pedal position sensor A/B voltage correlation",
             "Both tracks in range but more than 10 % apart for 0.5 s. Code per the repair manual; "
             "the tolerance and debounce are simulator estimates."},

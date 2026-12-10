@@ -18,8 +18,9 @@ namespace ecusim {
 /// source is active; optionally normally closed), load, and source. A source is a controlled
 /// EMF behind its resistance, open while inactive. A "rectifier" source conducts only forward;
 /// any source may be limited to maxA, where it becomes a constant-current source. Its EMF
-/// may drop to a low value while a sensed voltage is low (a regulator control input) or track a
-/// branch current linearly (a sensor output). Those dynamic values use the previous solution.
+/// may drop to a low value while a sensed voltage is low (a regulator control input), track a
+/// branch current linearly (a sensor output) or follow a drive level set by the simulation (an
+/// averaged PWM output). Those dynamic values use the previous solution.
 ///
 /// Sensor elements follow a plant value: a thermistor load against its PCM pull-up, the two
 /// halves of a potentiometer track, or an active sensor output (a source). The simulation sets
@@ -34,6 +35,8 @@ namespace ecusim {
 class ElectricalCircuit
 {
 public:
+    static constexpr int kMaxNodes = 128;
+    static constexpr int kMaxBranches = 192;
     static bool validate(const QJsonObject &json, const std::function<bool(const QJsonObject &)> &evidence,
         QString *error);
     explicit ElectricalCircuit(const QJsonObject &definition = {});
@@ -67,8 +70,13 @@ public:
     std::optional<double> sensorSignal(const QString &sensor) const;
     /// Nominal pin voltages of the plant sensors; picked up at the next solve.
     void setSensorTargets(const QHash<QString, double> &volts) { m_sensorTargets = volts; }
-    /// Sensor ids a circuit may wire.
+    /// Drive levels (0..1) by control name: a source whose control has a level delivers that
+    /// fraction of its EMF (an averaged PWM output). Picked up at the next solve.
+    void setLevels(const QHash<QString, double> &levels) { m_levels = levels; }
+    /// Sensor ids, signal inputs and consumer bindings a circuit may name.
     static const QStringList &knownSensors();
+    static const QStringList &knownSignals();
+    static const QStringList &knownConsumers();
     bool internalBattery() const { return m_batteryOhms > 0; }
     /// Battery terminal voltage and current leaving the positive post (negative while charging).
     std::optional<double> batteryTerminalV() const { return voltage(QStringLiteral("battery")); }
@@ -76,6 +84,8 @@ public:
     double batteryCapacityAh() const { return m_capacityAh; }
     double batteryInitialSoc() const { return m_initialSoc; }
     double branchCurrent(const QString &id) const;
+    /// Current through a consumer's bound branch (delivered current for a source), if bound and solved.
+    std::optional<double> consumerCurrentA(const QString &consumer) const;
     int primeMs() const { return m_primeMs; }
     const QJsonObject &definition() const { return m_definition; }
 
@@ -83,6 +93,8 @@ private:
     struct Branch {
         QString id, name, kind, control, sensor, role;
         int from = 0, to = 0, coil = -1, track = -1, senseP = -1, senseN = -1, pullup = -1;
+        int supplyP = -1, supplyN = -1;
+        double inputConductance = 0; ///< equivalent load drawn by a powered source
         double sensorOhms = 0; ///< a sensor load's current resistance (0: use ohms)
         // Kind and sensor role, resolved once: the solve loop runs every 10 ms.
         bool isSwitch = false, isFuse = false, isRelay = false, isLoad = false, isSource = false;
@@ -106,7 +118,7 @@ private:
     QList<Branch> m_branches;
     QList<std::optional<double>> m_volts;
     QHash<QString, bool> m_controls;
-    QHash<QString, double> m_sensorTargets;
+    QHash<QString, double> m_sensorTargets, m_levels;
     std::vector<std::vector<double>> m_conductance, m_system; ///< solve work buffers
     std::vector<double> m_injected;
     /// Named measurement points and consumer bindings, resolved to node and branch indices once.

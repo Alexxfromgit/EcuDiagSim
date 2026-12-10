@@ -1,0 +1,329 @@
+{
+  "name": "Accord CU2: ETCS relay, throttle actuator, cam and knock sensors, heaters",
+  "description": "Power circuits around the PCM from the Honda service manual (ESM). The ETCS control relay feeds the PCM's C1 IG1ETCS from fuse No. 18 DBW; the PCM drives the throttle actuator through C3/C4. A short in the actuator wiring shows only when the pedal is pressed (P2118) and a dead fuse 18 removes ETCS power (P1659): either way the plate rests at its default position and the engine runs at a fast idle that ignores the pedal. The knock sensor circuit (C46) is only tested at 3,000 rpm or more (P0325). Fuse No. 7 ACG feeds the alternator IG terminal, CMP sensor A and the secondary HO2S heater: one blown fuse gives a charge lamp, P0340 and P0141 together.",
+  "simulations": [
+    "automatic-car"
+  ],
+  "level": "Advanced",
+  "topics": [
+    "Honda CU2",
+    "Electrical",
+    "Throttle",
+    "Diagnosis"
+  ],
+  "steps": [
+    {
+      "action": "ignition",
+      "value": "off"
+    },
+    {
+      "action": "wait",
+      "ms": 50
+    },
+    {
+      "action": "ignition",
+      "value": "on"
+    },
+    {
+      "action": "wait",
+      "ms": 1000
+    },
+    {
+      "action": "expect",
+      "voltage": "ig1etcs_pcm",
+      "reference": "pcm_gnd",
+      "op": ">",
+      "value": 11,
+      "note": "ESM: C1 IG1ETCS at battery voltage with the ignition ON (ETCS control relay energised)."
+    },
+    {
+      "action": "expect",
+      "voltage": "a21_pcm",
+      "reference": "pcm_gnd",
+      "op": "<",
+      "value": 0.3,
+      "note": "ESM: A21 ETCSRLY about 0 V with the ignition ON: the PCM grounds the relay coil."
+    },
+    {
+      "action": "expect",
+      "voltage": "afh_pcm",
+      "reference": "pcm_gnd",
+      "op": ">",
+      "value": 11,
+      "note": "ESM: C9 AFSHTC at battery voltage with the ignition ON: the heater is off, so the meter sees the supply through it."
+    },
+    {
+      "action": "expect",
+      "voltage": "ho2sh_pcm",
+      "reference": "pcm_gnd",
+      "op": ">",
+      "value": 11,
+      "note": "ESM: B4 SO2SHTC likewise at battery voltage with the ignition ON."
+    },
+    {
+      "action": "throttle",
+      "value": 100
+    },
+    {
+      "action": "wait",
+      "ms": 500
+    },
+    {
+      "action": "expect",
+      "voltage": "etcsm_n_pcm",
+      "reference": "pcm_gnd",
+      "op": ">",
+      "value": 1.6,
+      "note": "ESM: C3 about 2.0 V with the pedal pressed (the averaged actuator drive)."
+    },
+    {
+      "action": "throttle",
+      "value": 0
+    },
+    {
+      "action": "startEngine"
+    },
+    {
+      "action": "wait",
+      "ms": 3010
+    },
+    {
+      "action": "expect",
+      "signal": "EngineRunning",
+      "value": 1
+    },
+    {
+      "action": "expect",
+      "voltage": "afh_pcm",
+      "reference": "pcm_gnd",
+      "op": "<",
+      "value": 0.5,
+      "note": "Running: C9 reads low while the A/F heater is driven. It briefly goes high during the PCM diagnostic check."
+    },
+    {
+      "action": "expect",
+      "voltage": "cmpa_pcm",
+      "reference": "pcm_gnd",
+      "op": ">",
+      "value": 2.0,
+      "note": "C45 pulses while the engine turns; a meter shows their average."
+    },
+    {
+      "action": "expect",
+      "voltage": "cmpa_pcm",
+      "reference": "pcm_gnd",
+      "op": "<",
+      "value": 3.0
+    },
+    {
+      "action": "inject",
+      "target": "el_etcsm_n_wire",
+      "fault": "short_gnd"
+    },
+    {
+      "action": "wait",
+      "ms": 1000
+    },
+    {
+      "action": "expect",
+      "dtc": "P2118",
+      "ecu": "ECM",
+      "status": "absent",
+      "note": "At idle the holding current through the short stays in range."
+    },
+    {
+      "action": "throttle",
+      "value": 100
+    },
+    {
+      "action": "wait",
+      "ms": 1000
+    },
+    {
+      "action": "throttle",
+      "value": 0
+    },
+    {
+      "action": "expect",
+      "dtc": "P2118",
+      "ecu": "ECM",
+      "status": "testFailed",
+      "note": "ESM P2118: press the accelerator slowly to the floor; check pins 5 and 6 for shorts to each other and to body ground."
+    },
+    {
+      "action": "expect",
+      "signal": "EngineLimp",
+      "value": 1,
+      "note": "The electronic throttle is shut down: the plate rests at its default position."
+    },
+    {
+      "action": "expect",
+      "signal": "EngineRPM",
+      "op": ">",
+      "value": 1000,
+      "note": "The default position gives a fast idle."
+    },
+    {
+      "action": "clearFault",
+      "target": "el_etcsm_n_wire"
+    },
+    {
+      "action": "ignition",
+      "value": "off"
+    },
+    {
+      "action": "wait",
+      "ms": 200
+    },
+    {
+      "action": "inject",
+      "target": "el_dbw_f18",
+      "fault": "open"
+    },
+    {
+      "action": "ignition",
+      "value": "on"
+    },
+    {
+      "action": "wait",
+      "ms": 1500
+    },
+    {
+      "action": "expect",
+      "voltage": "ig1etcs_pcm",
+      "reference": "pcm_gnd",
+      "op": "<",
+      "value": 1,
+      "note": "No ETCS power at C1."
+    },
+    {
+      "action": "expect",
+      "dtc": "P1659",
+      "ecu": "ECM",
+      "status": "testFailed",
+      "note": "ESM P1659: check the No. 18 DBW (15 A) fuse first, then the relay and its wiring."
+    },
+    {
+      "action": "clearFault",
+      "target": "el_dbw_f18"
+    },
+    {
+      "action": "ignition",
+      "value": "off"
+    },
+    {
+      "action": "wait",
+      "ms": 200
+    },
+    {
+      "action": "startEngine"
+    },
+    {
+      "action": "wait",
+      "ms": 3000
+    },
+    {
+      "action": "expect",
+      "signal": "EngineLimp",
+      "value": 0,
+      "note": "Repaired, the PCM energises the relay again in the next drive cycle."
+    },
+    {
+      "action": "inject",
+      "target": "el_ks_wire",
+      "fault": "open"
+    },
+    {
+      "action": "wait",
+      "ms": 2000
+    },
+    {
+      "action": "expect",
+      "dtc": "P0325",
+      "ecu": "ECM",
+      "status": "absent",
+      "note": "At idle the knock sensor circuit is not tested."
+    },
+    {
+      "action": "throttle",
+      "value": 50
+    },
+    {
+      "action": "wait",
+      "ms": 7000
+    },
+    {
+      "action": "throttle",
+      "value": 0
+    },
+    {
+      "action": "expect",
+      "dtc": "P0325",
+      "ecu": "ECM",
+      "status": "testFailed",
+      "note": "ESM P0325 is troubleshot holding 3,000-4,000 rpm: C46 sees no signal through the open RED/BLU wire."
+    },
+    {
+      "action": "clearFault",
+      "target": "el_ks_wire"
+    },
+    {
+      "action": "wait",
+      "ms": 2000
+    },
+    {
+      "action": "inject",
+      "target": "el_acg_f7",
+      "fault": "open"
+    },
+    {
+      "action": "wait",
+      "ms": 3000
+    },
+    {
+      "action": "expect",
+      "lamp": "battery",
+      "value": true,
+      "note": "Fuse No. 7 ACG also feeds the alternator IG terminal."
+    },
+    {
+      "action": "expect",
+      "dtc": "P0340",
+      "ecu": "ECM",
+      "status": "testFailed",
+      "note": "ESM P0340: CMP sensor A pin 3 has no battery voltage from the No. 7 ACG fuse."
+    },
+    {
+      "action": "expect",
+      "dtc": "P0141",
+      "ecu": "ECM",
+      "status": "testFailed",
+      "note": "ESM P0141: the secondary HO2S heater is fed from the same fuse."
+    },
+    {
+      "action": "expect",
+      "dtc": "P0365",
+      "ecu": "ECM",
+      "status": "absent",
+      "note": "CMP sensor B is supplied from PGM-FI main relay 1, not fuse 7."
+    },
+    {
+      "action": "expect",
+      "signal": "EngineRunning",
+      "value": 1,
+      "note": "The crankshaft sensor keeps the engine running."
+    },
+    {
+      "action": "clearFault",
+      "target": "el_acg_f7"
+    },
+    {
+      "action": "ignition",
+      "value": "off"
+    },
+    {
+      "action": "wait",
+      "ms": 100
+    }
+  ]
+}

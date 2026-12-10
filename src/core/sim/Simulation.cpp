@@ -34,6 +34,10 @@ Simulation::Simulation(const VehicleConfig &config)
     // A wired oil pressure switch replaces the generic oil pressure sensor.
     m_vehicle.oilSwitchWired = wired.contains(QStringLiteral("oil_pressure"));
     if (m_vehicle.oilSwitchWired) m_sensors.fitOilPressureSensor(false);
+    // Honda ETCS power and exhaust sensor heaters: each enables only its own monitoring.
+    m_vehicle.pcmPower.etcsWired = wired.contains(QStringLiteral("ig1etcs"));
+    m_vehicle.pcmPower.afHeaterWired = wired.contains(QStringLiteral("af_heater"));
+    m_vehicle.pcmPower.ho2sHeaterWired = wired.contains(QStringLiteral("ho2s_heater"));
     m_ctx = std::make_unique<SimContext>(SimContext{m_bus, m_dbc, m_vehicle, m_driver, m_sensors, m_config, m_electrical});
     m_abs = std::make_unique<AbsEcu>(*m_ctx);
     m_ecm = std::make_unique<Ecm>(*m_ctx);
@@ -157,9 +161,13 @@ void Simulation::updateElectrical()
     // With a battery model the circuit sees its EMF and returns the terminal voltage under load;
     // otherwise the plant's generic voltage is an ideal reference.
     const double source = m_battery ? m_battery->emf() : m_vehicle.batteryVoltage();
+    // The PCM's own outputs: the ETCS relay and actuator drive, and the exhaust sensor heaters.
+    const bool etcs = m_ecm->etcsRelayCommanded(), heaters = m_ecm->heatersCommanded();
+    m_electrical.setLevels({{"throttle_drive", m_ecm->etcsDriveLevel()}});
     const bool bcmPowered = !m_bcm->powerFault();
     const bool batteryDepleted = m_battery && m_battery->depleted();
     m_electrical.step(nowMs(), source, {{"ignition", ignition},
+        {"etcs_relay", etcs}, {"throttle_drive", etcs}, {"af_heater", heaters}, {"ho2s_heater", heaters},
         {"start", m_driver.ignition == Ignition::Start}, // ST stays live while the key is held
         {"park_neutral", m_driver.selector == Selector::P || m_driver.selector == Selector::N}, {"pump", pump},
         {"alternator", m_vehicle.engineRunning() && !m_vehicle.alternatorFailed},
@@ -175,6 +183,17 @@ void Simulation::updateElectrical()
     inputs.altF = m_electrical.signal(QStringLiteral("alt_f"));
     inputs.altC = m_electrical.signal(QStringLiteral("alt_c"));
     m_vehicle.oilSwitchVolts = m_electrical.signal(QStringLiteral("oil_pressure"));
+    auto &power = m_vehicle.pcmPower;
+    power.ig1etcs = m_electrical.signal(QStringLiteral("ig1etcs"));
+    power.driveA = m_electrical.consumerCurrentA(QStringLiteral("throttle_drive"));
+    power.returnA = m_electrical.consumerCurrentA(QStringLiteral("throttle_return"));
+    power.afHeater = m_electrical.signal(QStringLiteral("af_heater"));
+    power.ho2sHeater = m_electrical.signal(QStringLiteral("ho2s_heater"));
+    if (heaters) {
+        power.afHeaterSupplied = m_electrical.supplied(QStringLiteral("af_heater"));
+        power.ho2sHeaterSupplied = m_electrical.supplied(QStringLiteral("ho2s_heater"));
+    }
+    m_vehicle.throttleActuatorAvailable = m_electrical.supplied(QStringLiteral("throttle_actuator"));
     for (Ecu *e : ecus()) {
         const auto &identity = e->identity();
         e->setCircuitSupply((!ignition && !identity.alwaysPowered) || m_electrical.supplied(identity.name));
