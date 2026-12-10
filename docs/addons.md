@@ -162,7 +162,9 @@ must stay below the inherited idle-hold speed (and so below the overrun fuel cut
 displacement and redline may demand at most 500 g/s of air, for which the MAF range is fitted with
 25 % headroom. The tallest gear at the rev limiter, the top forward gear or a taller reverse
 gear, may reach at most 380 km/h (the wheel speed sensors measure up to 400 km/h), and full load at any engine speed may burn at most 640 l/h (CAN `FuelRate`
-carries 655.35 l/h). Text limits count Unicode characters, and IDs must match the whole pattern.
+carries 655.35 l/h). A `reverseRatio` of zero removes reverse. On a sequential gearbox with
+reverse fitted, it is selected from neutral at a standstill with the clutch disengaged.
+Text limits count Unicode characters, and IDs must match the whole pattern.
 The current plant still uses a torque parabola and generic control logic; numeric overrides do
 not establish OEM calibration or diagnostic compatibility.
 
@@ -181,7 +183,9 @@ packager also supports schema-2 packages for the existing platform installers.
 
 Profile version 2 optionally adds `electrical` for automatic cars: 2–96 named nodes including
 `battery` and `ground`, 1–160 branches (`wire`, `switch`, `fuse`, `relay`, `load`, `source`), consumer
-bindings and pump `primeMs`. Branches require source evidence and bounded resistance. Relay coils refer
+bindings and pump `primeMs`. Optional `shortReturn` names the node used for shorts to ground and
+defaults to `ground`. Use the chassis side of the battery return cable when the profile models it.
+Branches require source evidence and bounded resistance. Relay coils refer
 to load branches. A `source` is a controlled EMF (`volts`) behind its `ohms`, positive at `from`; it
 needs a `control` and may be gated by a load `coil`/`pullInA` pair, and it is open while inactive.
 A source with `rectifier: true` conducts only forward (an alternator output); any source may cap its
@@ -192,7 +196,8 @@ be a source, following its active state; `normallyClosed` inverts a relay contac
 `always`, `ignition`, `start`, `park_neutral`, `pump`, `alternator`, `parking`, `low_beam` and
 `high_beam`. An optional `battery` section (`ohms`, `capacityAh`, `initialSoc`) replaces the ideal
 battery with an EMF behind its internal resistance whose state of charge and polarization evolve
-with the circuit current; the result becomes the vehicle's battery voltage. Optional `signals`
+with the circuit current. A depleted battery stops supplying current and can still accept charge.
+The circuit determines the vehicle's battery voltage. Optional `signals`
 (`eld`, `alt_l`, `alt_f`, `alt_c`) name node pairs the engine controller reads as charging-system
 inputs, which enables its charge-lamp request and ELD codes P1297/P1298.
 Optional `sensors` (`ect`, `iat`, `map`, `maf`, `tps`, `tps_b`, `app_a`, `app_b`) name the node pair
@@ -204,8 +209,11 @@ nominal voltage). Every listed sensor needs such an element. The engine controll
 solved pin voltage, so open supplies, returns and signals, shorts and shared references act through
 the wiring; it defines the matching circuit codes only for wired sensors. Wired sensors offer only
 element faults (stuck, offset, gain, noise, erratic); their wiring faults are branch faults.
-Consumers (`ECM`, `TCM`, `starter`, `fuel_pump`, `alternator`) bind both terminals, a matching branch
-(a load, or the source for `alternator`) and minimum voltage/current; unbound consumers retain the
+Consumers bind both terminals, a matching branch and minimum voltage/current. `ECM`, `TCM`,
+`starter` and `fuel_pump` bind to loads, while `alternator` binds to a source. Optional lighting
+consumers (`low_beam_left`, `low_beam_right`, `high_beam_left`, `high_beam_right`, `parking`)
+bind lamp loads. The BCM drives the lighting controls and the circuit determines which lamps
+light and whether a commanded left low beam draws current. Unbound consumers retain the
 original training behavior. See the published schema and Honda
 profile for the contract. Application/package validation additionally checks node references,
 unique branch IDs, relay/load references and consumer terminal consistency. These are local DC

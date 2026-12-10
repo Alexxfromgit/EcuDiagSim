@@ -61,7 +61,7 @@ separately; Honda diagnostic protocol fidelity is not established.
 
 ## Starting and PGM-FI electrical chapter (0.2.0)
 
-The version-2 profile defines 23 named nodes and 29 resistor branches. A bounded nodal solver
+The version-2 profile defines 24 named nodes and 30 resistor branches. A bounded nodal solver
 resolves switches, separate relay coils/contacts, shared grounds, load voltage/current and
 latched fuse clearing. Islands without a voltage reference remain unknown. Version-1 profiles
 and vehicles without a circuit preserve their existing behavior; an older loader rejects v2.
@@ -75,19 +75,26 @@ C++ and Python reject the same malformed definitions using shared conformance mu
 | PCM C44/C48 LG1/LG2 returns spliced to G101 | Repair PDF 486, sheet 8-3 |
 | PCM A16 low-side drive: key-on first 2 seconds, then high; low while running | Repair PDF 229, printed 228, terminal table |
 
-The pump control also respects the existing training SRS fuel cutoff. The physical PCM feed
-powers both logical ECM/TCM training nodes. Plant cranking and running depend on circuit supply
-and load current, so an open motor winding cannot run merely because its connector has voltage.
+PCM C10 wakes the PCM through its local ground leads and the G101 eyelet. A7 then pulls
+relay 1's coil return low. With ignition off, A7 reads near battery voltage through the coil
+and the ECM and TCM sleep. A fault at the G101 eyelet removes the starter relay return and
+PCM ground together. A fault on either individual lead interrupts only that lead's circuit.
+
+After the two-second prime, the pump command requires a measured crank signal. It also
+respects the existing training SRS fuel cutoff. The physical PCM feed powers both logical
+ECM/TCM training nodes. Plant cranking and running depend on supply voltage and load current.
 
 The Faults panel exposes branch faults, current, voltage drop and a two-probe virtual meter.
 Blown fuses appear in the active fault list, including when a lesson or single-step operation
 triggers clearing. Repairing a short leaves the fuse open until it is replaced. The viewer
-shows circuit readings and evidence beside estimated assembly locations; it invents no wire
-routing for these branches. Additional lessons verify prime/ground drop, starter return versus
-PCM ground loss, and pump short/fuse replacement.
+shows circuit readings and evidence beside estimated assembly locations. Additional lessons
+verify prime and ground drop, separate lead faults and the common G101 eyelet, and a short
+that blows fuse 9 after relay 2 releases. Ground shorts return through the chassis and the
+negative battery cable.
 
 Known limits: all resistances, load thresholds, relay pickup and instantaneous selective fuse
-clearing are estimates. The graph uses the plant battery voltage without feeding load current
+clearing are estimates. When relay feedback prevents a steady solution, the solver holds
+unstable contacts open as needed for the current solve. The graph uses the plant battery voltage without feeding load current
 back into battery/charging physics. Main-relay wake logic is functional, not firmware. Motor
 inrush/back EMF, fuel-pressure decay, inertia-switch crash mechanics, sensor reference rails
 and physical module diagnostic identity remain future work. Charging: see the 0.3.0 chapter.
@@ -129,19 +136,20 @@ Known limits of 0.3.0 (battery, ELD and ALT signal lines) are addressed in 0.4.0
 
 ## Battery, charging signals and lighting chapter (0.4.0)
 
-Solver additions, validated identically by C++ and Python against shared mutation cases. The JSON
-Schema checks structure and ranges; cases it cannot express (cross-references, uniqueness, and a
-trailing newline in IDs under Python regex semantics) are marked `schemaRejects: false`, and a test
-runs the schema over every case to keep those marks honest:
+Solver additions are validated by C++ and Python against shared mutation cases. The JSON Schema
+also runs against those cases. Checks that depend on relationships between fields, such as
+cross-references and unique branch IDs, are marked `schemaRejects: false` in the fixtures.
 
 - `battery`: the battery node becomes an EMF behind its internal resistance. The simulation owns
   a lead-acid state (state of charge and a polarization voltage whose resistance rises steeply as
   the battery fills) and feeds the solved terminal voltage back as the vehicle's battery voltage.
+  At zero usable charge the battery can only accept current.
 - Sources may select `lowVolts` while a sensed voltage is low, or `track` a branch current
   linearly. Relays may follow a source's active state and may be normally closed.
 - `signals` name PCM input node pairs; the ECM reads them, requests the charge lamp over CAN
   (`ECM_Status.ChargeWarnReq/Valid`) and runs P1297/P1298. DIDs 0x1030-0x1034 expose the readings.
-- Lighting controls (`parking`, `low_beam`, `high_beam`) follow the driver's light switch.
+- Lighting controls (`parking`, `low_beam`, `high_beam`) follow the BCM outputs, including diagnostic
+  overrides. Solved lamp current drives the diagram and the left low-beam fault monitor (B1601).
 - Drift of the battery EMF and dynamic sources is solved at the 10 ms cadence; switch, control and
   fault changes still re-solve immediately.
 

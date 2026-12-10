@@ -35,6 +35,10 @@ class tst_HondaElectrical : public QObject
     Q_OBJECT
 private slots:
     void primeAndCranking();
+    void mainRelayFollowsIgnitionSupply();
+    void pumpUsesMeasuredCrankAfterPrime();
+    void chassisShortCannotBypassBatteryCable();
+    void relayChatterPreservesOtherReadings();
     void pumpFaults_data();
     void pumpFaults();
     void starterFaults_data();
@@ -48,7 +52,10 @@ private slots:
     void chargingCircuit();
     void alternatorStaysOpenWithEngineStopped();
     void batterySagsWhileCrankingAndRecovers();
+    void depletedBatteryStopsDischargingAndRecharges();
     void headlampsLoadTheBatteryAndAlternator();
+    void lampsFollowBcmOutputs();
+    void bulbFaultsAffectCurrentAndMonitoring();
     void pcmTerminalsMatchTheTerminalTable();
     void chargeLampFollowsAlternatorL();
     void openLWireHidesTheChargeLamp();
@@ -101,6 +108,78 @@ void tst_HondaElectrical::primeAndCranking()
     QVERIFY(sim.vehicle().engineRunning());
     QVERIFY(!sim.vehicle().starterEngaged());
     QVERIFY(sim.electrical().supplied("fuel_pump"));
+}
+
+void tst_HondaElectrical::mainRelayFollowsIgnitionSupply()
+{
+    Simulation sim(hondaConfig());
+    sim.run(20);
+    const auto offVoltage = sim.electrical().voltage("main_coil_return");
+    QVERIFY(offVoltage && *offVoltage > 11);
+    QVERIFY(!sim.ecm().awake() && !sim.tcm().awake());
+    QVERIFY(!sim.ecm().powerFault() && !sim.tcm().powerFault());
+    QVERIFY(sim.injectFault("ecm", {FaultType::PowerLoss}));
+    sim.run(20);
+    QVERIFY(sim.ecm().powerFault());
+    sim.clearFault("ecm");
+
+    QVERIFY(sim.injectFault("el_acg_f7", openCircuit()));
+    sim.driver().ignition = Ignition::On;
+    sim.run(20);
+    const auto onVoltage = sim.electrical().voltage("main_coil_return", "pcm_gnd");
+    QVERIFY(onVoltage && std::abs(*onVoltage) < .1);
+    QVERIFY(sim.ecm().awake() && sim.tcm().awake());
+    QVERIFY(sim.electrical().supplied("fuel_pump"));
+}
+
+void tst_HondaElectrical::pumpUsesMeasuredCrankAfterPrime()
+{
+    Simulation sim(hondaConfig());
+    QVERIFY(sim.injectFault("ckp", openCircuit()));
+    sim.driver().ignition = Ignition::On;
+    sim.run(100);
+    QVERIFY(sim.electrical().supplied("fuel_pump"));
+    sim.run(2200);
+    sim.requestEngineStart();
+    sim.run(200);
+    QVERIFY(sim.vehicle().starterEngaged());
+    QVERIFY(sim.vehicle().engineRpm() > 50);
+    QCOMPARE(sim.sensors().ckp.value(), 0.0);
+    QVERIFY(sim.ecm().awake());
+    // An open low-side driver lets A16 follow the coil feed as battery voltage sags during cranking.
+    const auto coilDrop = sim.electrical().voltage("pgm_main", "a16");
+    QVERIFY(coilDrop && std::abs(*coilDrop) < .1);
+    QVERIFY(!sim.electrical().supplied("fuel_pump"));
+}
+
+void tst_HondaElectrical::chassisShortCannotBypassBatteryCable()
+{
+    Simulation sim(hondaConfig());
+    QVERIFY(sim.injectFault("el_battery_ground", openCircuit()));
+    QVERIFY(sim.injectFault("el_g603", {FaultType::ShortToGround}));
+    sim.requestEngineStart();
+    sim.run(200);
+    QVERIFY(!sim.vehicle().starterEngaged());
+    QVERIFY(!sim.electrical().supplied("fuel_pump"));
+    QVERIFY(!sim.ecm().awake() && !sim.tcm().awake());
+    const auto chassis = sim.electrical().voltage("body_ground");
+    QVERIFY(chassis && *chassis > 11);
+}
+
+void tst_HondaElectrical::relayChatterPreservesOtherReadings()
+{
+    Simulation sim(hondaConfig());
+    QVERIFY(sim.injectFault("el_engine_ground", {FaultType::Resistance, .3, 0, true}));
+    sim.requestEngineStart();
+    sim.run(200);
+    const auto battery = sim.electrical().voltage("battery");
+    QVERIFY(battery && *battery > 11);
+    QVERIFY(!sim.vehicle().starterEngaged());
+    QVERIFY(sim.ecm().awake() && sim.tcm().awake());
+    QVERIFY(sim.electrical().supplied("fuel_pump"));
+    sim.clearFault("el_engine_ground");
+    sim.run(200);
+    QVERIFY(sim.vehicle().starterEngaged());
 }
 
 void tst_HondaElectrical::pumpFaults_data()
@@ -183,16 +262,24 @@ void tst_HondaElectrical::sharedPcmGroundDisablesBothLogicalControllers()
 void tst_HondaElectrical::shortBlowsFuseAndRepairNeedsReplacement()
 {
     Simulation sim(hondaConfig());
-    sim.driver().ignition = Ignition::On; sim.run(100);
+    sim.driver().ignition = Ignition::On; sim.run(2300);
+    QVERIFY(!sim.electrical().supplied("fuel_pump"));
     QVERIFY(sim.injectFault("el_inertia_switch", {FaultType::ShortToGround}));
     sim.run(20);
     QVERIFY(sim.electrical().blownFuses().contains("el_pump_f9"));
-    QVERIFY(!sim.ecm().awake()); // fuse 9 also feeds PCM C10 IG1
+    QVERIFY(!sim.ecm().awake() && !sim.tcm().awake());
     sim.clearFault("el_inertia_switch"); sim.run(20);
+    QVERIFY(sim.injectFault("el_pump_f9", {FaultType::Resistance, .05, 0, true}));
+    QVERIFY(sim.injectFault("el_pump_f9", openCircuit()));
+    QCOMPARE(sim.activeFaults().size(), 1);
+    QCOMPARE(sim.activeFaults().first().fault.type, FaultType::OpenCircuit);
+    sim.run(20);
     QVERIFY(!sim.electrical().supplied("fuel_pump"));
     QVERIFY(sim.electrical().blownFuses().contains("el_pump_f9"));
     sim.clearFault("el_pump_f9"); sim.run(20);
     QVERIFY(sim.electrical().blownFuses().isEmpty());
+    QVERIFY(sim.ecm().awake() && sim.tcm().awake());
+    sim.requestEngineStart(); sim.run(200);
     QVERIFY(sim.electrical().supplied("fuel_pump"));
     sim.run(500);
     QVERIFY(sim.ecm().awake());
@@ -327,6 +414,34 @@ void tst_HondaElectrical::batterySagsWhileCrankingAndRecovers()
     QVERIFY(sim.battery()->polarizationV() > 0.3);
 }
 
+void tst_HondaElectrical::depletedBatteryStopsDischargingAndRecharges()
+{
+    LeadAcidBattery battery(1, .05);
+    const QJsonArray branches{
+        QJsonObject{{"id", "el_lamp"}, {"kind", "load"}, {"from", "battery"}, {"to", "ground"}, {"ohms", 3.3}},
+        QJsonObject{{"id", "el_charger"}, {"kind", "source"}, {"from", "battery"}, {"to", "ground"},
+            {"ohms", .05}, {"volts", 14.5}, {"control", "alternator"}, {"maxA", 10}, {"rectifier", true}}};
+    ElectricalCircuit circuit({{"nodes", QJsonObject{{"battery", "B"}, {"ground", "G"}}},
+        {"branches", branches}, {"battery", QJsonObject{{"ohms", .01}}}});
+    circuit.step(0, battery.emf(), {});
+    QVERIFY(circuit.branchCurrent("el_lamp") > 3.0);
+    QVERIFY(circuit.batteryCurrentA().value_or(0.0) > 3.0);
+    battery.step(60.0, circuit.batteryCurrentA().value_or(0.0));
+    QCOMPARE(battery.soc(), 0.0);
+
+    circuit.step(60000, battery.emf(), {}, battery.depleted());
+    QCOMPARE(circuit.branchCurrent("el_lamp"), 0.0);
+    QCOMPARE(circuit.batteryCurrentA(), std::optional(0.0));
+    circuit.step(61000, battery.emf(), {{"alternator", true}}, battery.depleted());
+    QVERIFY(circuit.batteryCurrentA().value_or(0.0) < -1.0);
+    battery.step(1.0, circuit.batteryCurrentA().value_or(0.0));
+    QVERIFY(battery.soc() > 0.0);
+
+    circuit.step(62000, battery.emf(), {}, battery.depleted());
+    QVERIFY(circuit.batteryCurrentA().value_or(0.0) > 3.0);
+    QVERIFY(circuit.branchCurrent("el_lamp") > 3.0);
+}
+
 void tst_HondaElectrical::headlampsLoadTheBatteryAndAlternator()
 {
     Simulation sim(hondaConfig());
@@ -349,6 +464,80 @@ void tst_HondaElectrical::headlampsLoadTheBatteryAndAlternator()
     QVERIFY(sim.electrical().branchCurrent("el_alternator") > altLight + 10); // the alternator takes the load
     QVERIFY(*sim.vehicle().chargingSignals.altF < altfLight - 0.2);         // FR duty rises
     QVERIFY(sim.vehicle().batteryVoltage() > 13.5);
+}
+
+void tst_HondaElectrical::lampsFollowBcmOutputs()
+{
+    Simulation sim(hondaConfig());
+    sim.driver().ignition = Ignition::On;
+    sim.driver().highBeam = true;
+    sim.run(100);
+    const auto &circuit = sim.electrical();
+    QVERIFY(circuit.branchCurrent("el_hl_hi_l") > 3.0);
+    QVERIFY(circuit.branchCurrent("el_hl_hi_r") > 3.0);
+    QVERIFY(std::abs(circuit.branchCurrent("el_hl_lo_l")) < 1e-6);
+
+    using testutil::ask;
+    using testutil::hex;
+    testutil::unlockEcu(sim, DiagId::BcmRequest);
+    QCOMPARE(ask(sim, DiagId::BcmRequest, "2F 40 10 03 01").left(4), hex("6F 40 10 03"));
+    sim.run(25);
+    QVERIFY(sim.bcm().lowLeftLampOn() && sim.bcm().lowRightLampOn());
+    QVERIFY(circuit.branchCurrent("el_hl_lo_l") > 3.0);
+    QVERIFY(circuit.branchCurrent("el_hl_lo_r") > 3.0);
+    QVERIFY(circuit.branchCurrent("el_park_lamps") > 1.0);
+    QCOMPARE(ask(sim, DiagId::BcmRequest, "2F 40 10 00").left(4), hex("6F 40 10 00"));
+    sim.run(25);
+    QVERIFY(std::abs(circuit.branchCurrent("el_hl_lo_l")) < 1e-6);
+    QVERIFY(std::abs(circuit.branchCurrent("el_park_lamps")) < 1e-6);
+
+    sim.driver().headlamps = 2;
+    sim.run(25);
+    QVERIFY(sim.injectFault("bcm", {FaultType::PowerLoss}));
+    sim.run(25);
+    for (const char *id : {"el_hl_lo_l", "el_hl_lo_r", "el_hl_hi_l", "el_hl_hi_r", "el_park_lamps"})
+        QVERIFY(std::abs(circuit.branchCurrent(id)) < 1e-6);
+    QVERIFY(!sim.bcm().highLeftLampOn() && !sim.bcm().parkingLampsLit());
+    sim.clearFault("bcm");
+    sim.run(25);
+    QVERIFY(circuit.branchCurrent("el_hl_lo_l") > 3.0);
+    QVERIFY(circuit.branchCurrent("el_hl_hi_l") > 3.0);
+}
+
+void tst_HondaElectrical::bulbFaultsAffectCurrentAndMonitoring()
+{
+    Simulation sim(hondaConfig());
+    sim.driver().ignition = Ignition::On;
+    sim.driver().headlamps = 2;
+    sim.run(500);
+    const auto &circuit = sim.electrical();
+    const auto &bcm = sim.bcm();
+    QVERIFY(bcm.lowLeftLampOn());
+    QVERIFY(!bcm.dtcs().testFailed(dtc::B1601));
+
+    QVERIFY(sim.injectFault("el_hl_lo_l", openCircuit()));
+    sim.run(600);
+    QCOMPARE(circuit.branchCurrent("el_hl_lo_l"), 0.0);
+    QVERIFY(!bcm.lowLeftLampOn() && bcm.lowRightLampOn());
+    QVERIFY(bcm.dtcs().testFailed(dtc::B1601));
+    QVERIFY(sim.injectFault("bulb_low_left", {FaultType::Failure}));
+    sim.clearFault("el_hl_lo_l");
+    sim.run(600);
+    QCOMPARE(circuit.branchCurrent("el_hl_lo_l"), 0.0);
+    QVERIFY(!bcm.lowLeftLampOn() && bcm.lowRightLampOn());
+    QVERIFY(bcm.dtcs().testFailed(dtc::B1601));
+    sim.clearFault("bulb_low_left");
+    sim.run(600);
+    QVERIFY(circuit.branchCurrent("el_hl_lo_l") > 3.0);
+    QVERIFY(bcm.lowLeftLampOn());
+    QVERIFY(!bcm.dtcs().testFailed(dtc::B1601));
+
+    QVERIFY(sim.injectFault("el_hl_lo_l", openCircuit()));
+    QVERIFY(sim.injectFault("bulb_low_left", {FaultType::Failure}));
+    sim.clearFault("bulb_low_left");
+    sim.run(25);
+    QCOMPARE(circuit.branchCurrent("el_hl_lo_l"), 0.0);
+    QVERIFY(bcm.lowLeftBulbOpen());
 }
 
 void tst_HondaElectrical::pcmTerminalsMatchTheTerminalTable()
@@ -489,6 +678,14 @@ void tst_HondaElectrical::alternatorOutputIsLimited()
     circuit.step(0, 11.0, {});
     QCOMPARE(circuit.branchCurrent("el_src"), 100.0);           // constant-current at the cap
     QVERIFY(std::abs(*circuit.voltage("out") - 11.8) < .01);     // 11 V + 100 A x 8 mOhm
+    QVERIFY(circuit.setFault("el_cable", openCircuit()));
+    circuit.step(1, 11.0, {});
+    QVERIFY(circuit.voltage("out"));
+    QVERIFY(std::abs(*circuit.voltage("out") - 14.5) < .01);
+    QVERIFY(std::abs(circuit.branchCurrent("el_src")) < 1e-6);
+    circuit.repair("el_cable");
+    circuit.step(2, 11.0, {});
+    QCOMPARE(circuit.branchCurrent("el_src"), 100.0);
     circuit.step(20, 14.2, {});
     QVERIFY(std::abs(circuit.branchCurrent("el_src") - .3 / .0194) < .01); // back to a voltage source
     circuit.step(40, 15.0, {});
@@ -862,7 +1059,7 @@ void tst_HondaElectrical::supplyFaults_data()
     for (const char *id : {"el_main_100", "el_ig_main_50", "el_battery_ground", "el_g101", "el_engine_ground"})
         QTest::newRow(id) << QString::fromLatin1(id) << false;
     // Fuse 9 feeds PCM C10 IG1 as well as the pump, so it is a PCM supply fault that still cranks.
-    for (const char *id : {"el_pump_f9", "el_pcm_ig1", "el_main_driver", "el_fi_main_f17", "el_main_relay",
+    for (const char *id : {"el_pump_f9", "el_pcm_standby", "el_main_driver", "el_fi_main_f17", "el_main_relay",
                            "el_main_coil", "el_pcm_ground", "el_pcm_load"})
         QTest::newRow(id) << QString::fromLatin1(id) << true;
 }

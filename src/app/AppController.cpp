@@ -8,7 +8,6 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
-#include <QCoreApplication>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -178,13 +177,12 @@ bool AppController::runStartupScenario(const QString &value, int timeoutMs)
 {
     bool isNumber = false;
     const int number = value.toInt(&isNumber);
+    // Numbered selections use the final list. Explicit bundled paths need the same check.
+    if ((isNumber || isBuiltinLesson(value)) && !waitForLessonCheck(timeoutMs)) {
+        setMessage(QStringLiteral("The lessons for this vehicle are still being checked; choose one in the Lessons tab."));
+        return false;
+    }
     if (isNumber) {
-        // A number picks from the list as the Lessons tab shows it, which for a profiled vehicle
-        // is final only once the built-in lessons have been checked.
-        if (!waitForLessonCheck(timeoutMs)) {
-            setMessage(QStringLiteral("The lessons for this vehicle are still being checked; choose one in the Lessons tab."));
-            return false;
-        }
         const QVariantList list = scenarios();
         if (number < 1 || number > list.size()) {
             setMessage(QStringLiteral("No lesson number %1: %2 lessons are available for %3.")
@@ -200,10 +198,19 @@ bool AppController::runStartupScenario(const QString &value, int timeoutMs)
 
 bool AppController::waitForLessonCheck(int timeoutMs)
 {
-    QElapsedTimer timer;
-    timer.start();
-    while (m_lessonCheckPending && timer.elapsed() < timeoutMs)
-        QCoreApplication::processEvents(QEventLoop::AllEvents, 50);
+    if (!m_lessonCheckPending || timeoutMs <= 0)
+        return !m_lessonCheckPending;
+
+    QEventLoop loop;
+    QTimer deadline;
+    deadline.setSingleShot(true);
+    connect(&deadline, &QTimer::timeout, &loop, &QEventLoop::quit);
+    connect(this, &AppController::scenariosChanged, &loop, [&] {
+        if (!m_lessonCheckPending)
+            loop.quit();
+    });
+    deadline.start(timeoutMs);
+    loop.exec(QEventLoop::ExcludeUserInputEvents);
     return !m_lessonCheckPending;
 }
 
@@ -465,8 +472,10 @@ void AppController::setBrake(double percent)
 
 void AppController::setSelector(int position)
 {
-    if (manualTransmission()) return;
-    m_sim->driver().selector = static_cast<Selector>(std::clamp(position, 0, 3));
+    const auto selector = static_cast<Selector>(std::clamp(position, 0, 3));
+    if (manualTransmission() || (selector == Selector::R && !reverseGear()))
+        return;
+    m_sim->driver().selector = selector;
     emit inputsChanged();
 }
 
@@ -666,6 +675,8 @@ QString AppController::vehicleProfileJson() const
 QVariantMap AppController::vehicle() const
 {
     const VehicleModel &v = m_sim->vehicle();
+    const Bcm &bcm = m_sim->bcm();
+    const bool lowLeftBulbOpen = bcm.lowLeftBulbOpen();
     QVariantMap transmittedFrames;
     for (auto it = m_vehicleFrameCounts.cbegin(); it != m_vehicleFrameCounts.cend(); ++it)
         transmittedFrames.insert(it.key(), QVariant::fromValue(it.value()));
@@ -678,7 +689,7 @@ QVariantMap AppController::vehicle() const
     const QVariantMap componentCircuits{{QStringLiteral("airbag_driver"), squibCircuit(0)},
         {QStringLiteral("airbag_passenger"), squibCircuit(1)},
         {QStringLiteral("belt_switch"), v.beltSwitchOpen ? QStringLiteral("open") : QStringLiteral("ok")},
-        {QStringLiteral("bulb_low_left"), v.bulbLowLeftOpen ? QStringLiteral("open") : QStringLiteral("ok")}};
+        {QStringLiteral("bulb_low_left"), lowLeftBulbOpen ? QStringLiteral("open") : QStringLiteral("ok")}};
     return {{QStringLiteral("id"), m_vehicleId}, {QStringLiteral("simulation"), simulation()},
         {QStringLiteral("name"), vehicleName()},
         {QStringLiteral("lengthM"), v.params().lengthM},
@@ -701,6 +712,7 @@ QVariantMap AppController::vehicle() const
         {QStringLiteral("brake"), m_sim->driver().brakePedal},
         {QStringLiteral("parkBrake"), v.parkBrakeApplied()},
         {QStringLiteral("fuel"), v.fuelLevel()},
+        {QStringLiteral("lowFuelThreshold"), v.params().lowFuelL},
         {QStringLiteral("fuelRate"), v.fuelRateLph()},
         {QStringLiteral("oilPressure"), v.oilPressureBar()},
         {QStringLiteral("airbagFired"), QVariantList{v.airbagFired[0], v.airbagFired[1]}},
@@ -721,13 +733,16 @@ QVariantMap AppController::vehicle() const
         {QStringLiteral("reversing"), m_sim->driver().ignition != Ignition::Off && m_sim->driver().selector == Selector::R},
         {QStringLiteral("transmittedFrames"), transmittedFrames},
         {QStringLiteral("componentCircuits"), componentCircuits},
-        // exterior lamps as the BCM really drives them (dark when the BCM has no supply)
-        {QStringLiteral("lowBeam"), m_sim->bcm().lowBeamOn()},
-        {QStringLiteral("highBeam"), m_sim->bcm().highBeamOn()},
-        {QStringLiteral("parkLamps"), m_sim->bcm().parkLampsOn()},
-        {QStringLiteral("turnLeftLamp"), m_sim->bcm().turnLeftLampOn()},
-        {QStringLiteral("turnRightLamp"), m_sim->bcm().turnRightLampOn()},
-        {QStringLiteral("bulbLowLeftOpen"), v.bulbLowLeftOpen},
+        {QStringLiteral("lowBeam"), bcm.lowBeamOn()},
+        {QStringLiteral("highBeam"), bcm.highBeamOn()},
+        {QStringLiteral("lowBeamLeft"), bcm.lowLeftLampOn()},
+        {QStringLiteral("lowBeamRight"), bcm.lowRightLampOn()},
+        {QStringLiteral("highBeamLeft"), bcm.highLeftLampOn()},
+        {QStringLiteral("highBeamRight"), bcm.highRightLampOn()},
+        {QStringLiteral("parkLamps"), bcm.parkingLampsLit()},
+        {QStringLiteral("turnLeftLamp"), bcm.turnLeftLampOn()},
+        {QStringLiteral("turnRightLamp"), bcm.turnRightLampOn()},
+        {QStringLiteral("bulbLowLeftOpen"), lowLeftBulbOpen},
         {QStringLiteral("locked"), m_sim->bcm().doorsLocked()},
         {QStringLiteral("doorsLocked"), m_sim->bcm().doorsLocked()},
         {QStringLiteral("busLoad"), m_sim->bus().busLoad()},
@@ -853,20 +868,22 @@ QVariantList AppController::faultTargets() const
 QVariantList AppController::activeFaults() const
 {
     QVariantList list;
+    auto blownFuses = m_sim->electrical().blownFuses();
     for (const ActiveFault &f : m_sim->activeFaults()) {
         const FaultTarget *t = m_sim->faultTarget(f.targetId);
         QString detail;
         if (f.fault.hasP1)
             detail = QString::number(f.fault.p1);
+        if (blownFuses.removeOne(f.targetId)) {
+            if (!detail.isEmpty()) detail += QStringLiteral(" · ");
+            detail += QStringLiteral("Fuse blown. Replace after repairing the short");
+        }
         list.append(QVariantMap{{QStringLiteral("targetId"), f.targetId},
             {QStringLiteral("target"), t ? t->name : f.targetId},
             {QStringLiteral("type"), faultTypeLabel(f.fault.type)},
             {QStringLiteral("detail"), detail}});
     }
-    for (const QString &id : m_sim->electrical().blownFuses()) {
-        bool injected = false;
-        for (const auto &fault : m_sim->activeFaults()) injected |= fault.targetId == id;
-        if (injected) continue;
+    for (const QString &id : blownFuses) {
         const auto *target = m_sim->faultTarget(id);
         list.append(QVariantMap{{"targetId", id}, {"target", target ? target->name : id},
             {"type", QStringLiteral("Fuse blown")}, {"detail", QStringLiteral("Replace after repairing the short")}});

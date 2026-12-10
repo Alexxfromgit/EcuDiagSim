@@ -211,6 +211,10 @@ test("sedan actuators reflect the outputs, without coupling high beam to a faile
     assert.equal(on("low:l"), false); assert.equal(on("low:r"), true);
     for (const key of ["high:l", "high:r", "park:l", "tail:r", "stop:center", "reverse:l", "reverse:r", "mirror:l", "turn:l"]) assert.equal(on(key), true, key);
     for (const key of ["turn:r", "mirror:r"]) assert.equal(on(key), false, key);
+    Object.assign(state.vehicle, { lowBeamLeft: true, lowBeamRight: false, highBeamLeft: true, highBeamRight: false });
+    car.applyState(state);
+    assert.equal(on("low:l"), true); assert.equal(on("low:r"), false);
+    assert.equal(on("high:l"), true); assert.equal(on("high:r"), false);
     assert.deepEqual([...car.doorPivots.values()].map(p => p.rotation.y), [-1.1, 0, -1.1, 0]);
     assert.ok(Math.abs(car.wheels[0].rotation.y - 12 * Math.PI / 180) < 1e-8);
     assert.equal(car.wheels[2].rotation.y, 0);
@@ -368,7 +372,7 @@ test("profile model framing follows the normalized model", async () => {
     if (nodeModule.registerHooks) nodeModule.registerHooks({ resolve: (specifier, context, next) => next(specifier === "three" ? three : specifier, context) });
     else nodeModule.register("data:text/javascript," + encodeURIComponent(
         `export const resolve = (specifier, context, next) => next(specifier === "three" ? ${JSON.stringify(three)} : specifier, context);`));
-    const { createProfileVehicle } = await import("../resources/vehicle-viewer/profile-model.js");
+    const { createProfileVehicle, fitModelDistance } = await import("../resources/vehicle-viewer/profile-model.js");
     // One triangle 2 m wide, 1 m high and 4 m long, in a self-contained GLB.
     const bin = Buffer.from(new Float32Array([-1, 0, -2, 1, 1, -2, 0, .5, 2]).buffer);
     const json = Buffer.from(JSON.stringify({ asset: { version: "2.0" }, scene: 0, scenes: [{ nodes: [0] }], nodes: [{ mesh: 0 }],
@@ -387,4 +391,18 @@ test("profile model framing follows the normalized model", async () => {
     const [halfWidth, height, halfLength] = vehicle.bounds;
     assert.ok(Math.abs(halfLength - 6) < 1e-6, `half length ${halfLength}`);
     assert.ok(Math.abs(halfWidth - 3) < 1e-6 && Math.abs(height - 3) < 1e-6, `${halfWidth} x ${height}`);
+
+    const camera = new THREE.PerspectiveCamera(40, .4, .05, 400);
+    camera.setViewOffset(320, 800, 0, 36, 320, 800);
+    const target = new THREE.Vector3(0, height / 2, 0);
+    const side = new THREE.Vector3(-8, 1.8, 0).normalize();
+    const distance = fitModelDistance(camera, target, side, vehicle.bounds);
+    assert.ok(distance > 5 * Math.hypot(...vehicle.bounds), "a narrow stage needs more zoom-out than the model-only limit");
+    camera.position.copy(target).addScaledVector(side, distance);
+    camera.lookAt(target);
+    camera.updateMatrixWorld();
+    for (const x of [-halfWidth, halfWidth]) for (const y of [0, height]) for (const z of [-halfLength, halfLength]) {
+        const projected = new THREE.Vector3(x, y, z).project(camera);
+        assert.ok(Math.abs(projected.x) <= .900001 && Math.abs(projected.y) <= .900001);
+    }
 });
