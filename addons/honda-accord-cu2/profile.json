@@ -1,7 +1,7 @@
 {
   "profileVersion": 2,
   "simulation": "automatic-car",
-  "summary": "Honda starting, PGM-FI, charging, headlamp and engine-sensor circuits with a battery model, a 2-second fuel prime, a shared G101 ground, PCM charging inputs (ALTL, ALTC, ALTF, ELD) and the PCM 5 V sensor supplies and returns (MAP, ECT1, IAT, MAF, two throttle and two pedal tracks). Connectivity and terminal voltages are sourced; resistances, battery data, sensor characteristics between documented points, relay pickup and fuse clearing are estimates. Other diagnostics remain generic.",
+  "summary": "Honda starting, PGM-FI, charging, headlamp and engine-sensor circuits with a battery model, a 2-second fuel prime, a shared G101 ground, PCM charging inputs (ALTL, ALTC, ALTF, ELD) and the PCM 5 V sensor supplies and returns (MAP, ECT1, ECT2, IAT, MAF, two throttle and two pedal tracks), the crankshaft position sensor and the oil pressure switch. Connectivity and terminal voltages are sourced; resistances, battery data, sensor characteristics between documented points, relay pickup and fuse clearing are estimates. Other diagnostics remain generic.",
   "sources": {
     "owners": {
       "title": "Honda Accord owner manual, Russian edition (2008 PDF)",
@@ -669,6 +669,193 @@
       "source": "esm",
       "locator": "ESM Electronic Throttle Control System Component Location Index (K24Z)",
       "note": "Accelerator pedal module with APP sensors A/B in the driver's footwell. Assembly location from the ESM drawing; 3D coordinates are estimated from the perspective illustration."
+    },
+    "ckp": {
+      "value": [
+        0.07,
+        0.45,
+        -1.75
+      ],
+      "status": "estimated",
+      "source": "esm",
+      "locator": "ESM PGM-FI System Component Location Index (K24Z)",
+      "note": "Crankshaft position sensor at the front lower engine block. Assembly location from the ESM illustration; 3D coordinates are estimated."
+    },
+    "el_ckp_output": {
+      "value": [
+        0.07,
+        0.45,
+        -1.75
+      ],
+      "status": "estimated",
+      "source": "esm",
+      "locator": "ESM PGM-FI System Component Location Index (K24Z)",
+      "note": "Crankshaft position sensor at the front lower engine block. Assembly location from the ESM illustration; 3D coordinates are estimated."
+    },
+    "el_oil_pressure_switch": {
+      "value": [
+        0.1,
+        0.4,
+        -1.55
+      ],
+      "status": "estimated",
+      "source": "esm",
+      "locator": "ESM Engine Lubrication Component Location Index (K24Z)",
+      "note": "Oil pressure switch on the lower block beside the oil filter base; oil pump in the oil pan. Assembly location from the ESM illustration; 3D coordinates are estimated."
+    },
+    "oil_pump": {
+      "value": [
+        0.1,
+        0.4,
+        -1.55
+      ],
+      "status": "estimated",
+      "source": "esm",
+      "locator": "ESM Engine Lubrication Component Location Index (K24Z)",
+      "note": "Oil pressure switch on the lower block beside the oil filter base; oil pump in the oil pan. Assembly location from the ESM illustration; 3D coordinates are estimated."
+    },
+    "ect2": {
+      "value": [
+        -0.1,
+        0.55,
+        -2.0
+      ],
+      "status": "estimated",
+      "source": "esm",
+      "locator": "ESM Cooling System Component Location Index (K24Z)",
+      "note": "ECT sensor 2 at the radiator outlet; water pump and radiator at the front of the engine bay. Assembly location from the ESM illustration; 3D coordinates are estimated."
+    },
+    "el_ect2": {
+      "value": [
+        -0.1,
+        0.55,
+        -2.0
+      ],
+      "status": "estimated",
+      "source": "esm",
+      "locator": "ESM Cooling System Component Location Index (K24Z)",
+      "note": "ECT sensor 2 at the radiator outlet; water pump and radiator at the front of the engine bay. Assembly location from the ESM illustration; 3D coordinates are estimated."
+    },
+    "cooling": {
+      "value": [
+        -0.1,
+        0.55,
+        -2.0
+      ],
+      "status": "estimated",
+      "source": "esm",
+      "locator": "ESM Cooling System Component Location Index (K24Z)",
+      "note": "ECT sensor 2 at the radiator outlet; water pump and radiator at the front of the engine bay. Assembly location from the ESM illustration; 3D coordinates are estimated."
+    },
+    "tft": {
+      "value": [
+        -0.45,
+        0.45,
+        -1.45
+      ],
+      "status": "estimated",
+      "source": "esm",
+      "locator": "ESM A/T System Component Location Index (K24Z, LHD)",
+      "note": "ATF temperature sensor behind the shift solenoid valve cover on the transmission. Assembly location from the ESM illustration; 3D coordinates are estimated."
+    },
+    "o2": {
+      "value": [
+        0.0,
+        0.62,
+        -1.85
+      ],
+      "status": "estimated",
+      "source": "esm",
+      "locator": "ESM PGM-FI System Component Location Index (K24Z)",
+      "note": "A/F sensor (sensor 1) in the exhaust ahead of the warm-up catalytic converter. The engine OBD pack still simulates it as a generic narrowband sensor. Assembly location from the ESM illustration; 3D coordinates are estimated."
+    },
+    "ignition_coils": {
+      "value": [
+        0.0,
+        0.9,
+        -1.55
+      ],
+      "status": "estimated",
+      "source": "esm",
+      "locator": "ESM Ignition System Component Location Index (K24Z)",
+      "note": "Four coil-on-plug ignition coils on the cylinder head. Assembly location from the ESM illustration; 3D coordinates are estimated."
+    },
+    "throttle_body": {
+      "value": [
+        -0.22,
+        0.8,
+        -1.59
+      ],
+      "status": "estimated",
+      "source": "esm",
+      "locator": "ESM Electronic Throttle Control System Component Location Index (K24Z)",
+      "note": "Throttle body with the throttle actuator and TP sensors. Assembly location from the ESM illustration; 3D coordinates are estimated."
+    },
+    "intake_leak": {
+      "value": [
+        -0.35,
+        0.8,
+        -1.52
+      ],
+      "status": "estimated",
+      "source": "esm",
+      "locator": "ESM Intake Air System Component Location Index (K24Z)",
+      "note": "Intake air duct between the MAF sensor and the throttle body. Assembly location from the ESM illustration; 3D coordinates are estimated."
+    },
+    "alternator": {
+      "value": [
+        -0.42,
+        0.5,
+        -1.78
+      ],
+      "status": "estimated",
+      "source": "esm",
+      "locator": "ESM Charging System Component Location Index (K24Z)",
+      "note": "Alternator at the belt end of the engine. Assembly location from the ESM illustration; 3D coordinates are estimated."
+    },
+    "bulb_low_left": {
+      "value": [
+        -0.62,
+        0.74,
+        -2.17
+      ],
+      "status": "estimated",
+      "source": "esm",
+      "locator": "ESM Exterior Lights Component Location Index",
+      "note": "Left headlight low beam (H11). Assembly location from the ESM illustration; 3D coordinates are estimated."
+    },
+    "yaw": {
+      "value": [
+        0.0,
+        0.32,
+        -0.35
+      ],
+      "status": "estimated",
+      "source": "esm",
+      "locator": "ESM EPS Component Location Index",
+      "note": "Yaw rate-lateral acceleration sensor under the centre console. Assembly location from the ESM illustration; 3D coordinates are estimated."
+    },
+    "sas": {
+      "value": [
+        -0.37,
+        0.72,
+        -0.62
+      ],
+      "status": "estimated",
+      "source": "esm",
+      "locator": "ESM VSA System Component Location Index",
+      "note": "Steering angle sensor in the steering column. Assembly location from the ESM illustration; 3D coordinates are estimated."
+    },
+    "srs": {
+      "value": [
+        0.0,
+        0.38,
+        -0.72
+      ],
+      "status": "estimated",
+      "source": "esm",
+      "locator": "ESM SRS Component Location Index",
+      "note": "SRS unit under the centre of the dashboard. Assembly location from the ESM illustration; 3D coordinates are estimated."
     }
   },
   "modelRotationDeg": {
@@ -769,7 +956,16 @@
       "rear_lamps": "Taillights and licence plate lights (D11 RED)",
       "g302": "Ground G302 (left engine compartment: left headlight, left position light)",
       "g201": "Ground G201 (right engine compartment: right headlight, right position light)",
-      "g901": "Ground G901 (rear harness: taillights, licence plate lights)"
+      "g901": "Ground G901 (rear harness: taillights, licence plate lights)",
+      "ckp_ig": "CKP sensor pin 3 supply (YEL/BLK, from PGM-FI main relay 1)",
+      "ckp_gnd": "CKP sensor pin 2 ground (BRN/YEL, logic ground splice)",
+      "ckp_sig": "CKP sensor pin 1 output",
+      "ckp_pcm": "PCM C32 CKP input (BLU/YEL)",
+      "opsw_pcm": "PCM B7 OPSW input (YEL/RED)",
+      "opsw": "Engine oil pressure switch terminal",
+      "ect2_pcm": "PCM A34 ECT2 input (YEL/RED)",
+      "ect2_s": "ECT sensor 2 pin 1",
+      "sg6": "ECT sensor 2 pin 2 / PCM A10 SG6 (BLK)"
     },
     "branches": [
       {
@@ -868,7 +1064,7 @@
       },
       {
         "id": "el_starter_coil",
-        "name": "Starter relay coil (pins 4-3)",
+        "name": "Starter cut relay coil (pins 4-3)",
         "from": "st",
         "to": "st_coil_return",
         "kind": "load",
@@ -877,8 +1073,8 @@
           "value": "functional circuit extraction",
           "status": "derived",
           "source": "repair",
-          "locator": "Printed 464 / PDF 467, K24Z sheet 4 (AT path)",
-          "note": "Connectivity follows the cited sheet; branch resistance and any relay pickup value are estimated, not measured Honda specifications."
+          "locator": "Printed 464 / PDF 467, K24Z sheet 4 (AT path); ESM Starting System Circuit Diagram (K24Z)",
+          "note": "Connectivity follows the cited sheet; branch resistance and any relay pickup value are estimated, not measured Honda specifications. Confirmed by the ESM: ST (YEL, C2) feeds the starter cut relay in the driver's under-dash fuse/relay box; its coil returns through the transmission range switch (P, N; pins 4-10) to G101."
         }
       },
       {
@@ -892,8 +1088,8 @@
           "value": "functional circuit extraction",
           "status": "derived",
           "source": "repair",
-          "locator": "Printed 464 / PDF 467, K24Z sheet 4 (AT path)",
-          "note": "Closed only in P or N; not a brake-pedal starter interlock. Connectivity follows the cited sheet; branch resistance and any relay pickup value are estimated, not measured Honda specifications."
+          "locator": "Printed 464 / PDF 467, K24Z sheet 4 (AT path); ESM Starting System Circuit Diagram (K24Z)",
+          "note": "Closed only in P or N; not a brake-pedal starter interlock. Connectivity follows the cited sheet; branch resistance and any relay pickup value are estimated, not measured Honda specifications. Confirmed by the ESM: ST (YEL, C2) feeds the starter cut relay in the driver's under-dash fuse/relay box; its coil returns through the transmission range switch (P, N; pins 4-10) to G101."
         },
         "control": "park_neutral"
       },
@@ -908,13 +1104,13 @@
           "value": "functional circuit extraction",
           "status": "derived",
           "source": "repair",
-          "locator": "Printed 464 / PDF 467, K24Z sheet 4 (AT path)",
-          "note": "The sheet labels this return G101, not an under-dash G5xx ground. Connectivity follows the cited sheet; branch resistance and any relay pickup value are estimated, not measured Honda specifications."
+          "locator": "Printed 464 / PDF 467, K24Z sheet 4 (AT path); ESM Starting System Circuit Diagram (K24Z)",
+          "note": "The sheet labels this return G101, not an under-dash G5xx ground. Connectivity follows the cited sheet; branch resistance and any relay pickup value are estimated, not measured Honda specifications. Confirmed by the ESM: ST (YEL, C2) feeds the starter cut relay in the driver's under-dash fuse/relay box; its coil returns through the transmission range switch (P, N; pins 4-10) to G101."
         }
       },
       {
         "id": "el_starter_relay",
-        "name": "Starter relay contact (pins 2-1)",
+        "name": "Starter cut relay contact (pins 2-1)",
         "from": "st",
         "to": "starter_s",
         "kind": "relay",
@@ -923,8 +1119,8 @@
           "value": "functional circuit extraction",
           "status": "derived",
           "source": "repair",
-          "locator": "Printed 464 / PDF 467, K24Z sheet 4 (AT path)",
-          "note": "Connectivity follows the cited sheet; branch resistance and any relay pickup value are estimated, not measured Honda specifications."
+          "locator": "Printed 464 / PDF 467, K24Z sheet 4 (AT path); ESM Starting System Circuit Diagram (K24Z)",
+          "note": "Connectivity follows the cited sheet; branch resistance and any relay pickup value are estimated, not measured Honda specifications. Confirmed by the ESM: ST (YEL, C2) feeds the starter cut relay in the driver's under-dash fuse/relay box; its coil returns through the transmission range switch (P, N; pins 4-10) to G101."
         },
         "coil": "el_starter_coil",
         "pullInA": 0.07
@@ -1174,7 +1370,7 @@
           "value": "functional circuit extraction",
           "status": "derived",
           "source": "repair",
-          "locator": "Printed 479 / PDF 495, K24Z sheet 8-12",
+          "locator": "Printed 479 / PDF 495, K24Z sheet 8-12; ESM Fuel Pump Circuit Troubleshooting (K24Z)",
           "note": "Normally closed, upstream of relay 2: an open switch removes pump feed but not PCM C10 IG1. Connectivity follows the cited sheet; branch resistance and any relay pickup value are estimated, not measured Honda specifications."
         }
       },
@@ -1189,7 +1385,7 @@
           "value": "functional circuit extraction",
           "status": "derived",
           "source": "repair",
-          "locator": "Printed 479 / PDF 495, K24Z sheet 8-12",
+          "locator": "Printed 479 / PDF 495, K24Z sheet 8-12; ESM Fuel Pump Circuit Troubleshooting (K24Z)",
           "note": "Connectivity follows the cited sheet; branch resistance and any relay pickup value are estimated, not measured Honda specifications."
         },
         "coil": "el_pump_coil",
@@ -2755,6 +2951,215 @@
           "locator": "ESM Headlights (without DRL), Front Position Lights, Taillights, License Plate Lights and Automatic Lighting Control Circuit Diagram; Fuse to Components Index (driver's and passenger's boxes); Ground Circuit Identification",
           "note": "Taillights and licence plate lights return. Ground resistance is an estimate."
         }
+      },
+      {
+        "id": "el_ckp_ig_wire",
+        "name": "CKP sensor supply from PGM-FI main relay 1 (YEL/BLK)",
+        "from": "pgm_main",
+        "to": "ckp_ig",
+        "kind": "wire",
+        "ohms": 0.02,
+        "evidence": {
+          "value": "functional circuit extraction",
+          "status": "documented",
+          "source": "esm",
+          "locator": "ESM wiring diagram sheet 12, ECM/PCM (K24Z3 engine); ESM DTC Troubleshooting P0335 (K24Z); fuse index No.17",
+          "note": "CKP pin 3 carries battery voltage from PGM-FI main relay 1 (fuse No.17 FI MAIN lists the CKP sensor). Harness resistance is an estimate, not a measured Honda specification."
+        }
+      },
+      {
+        "id": "el_ckp_supply",
+        "name": "CKP sensor electronics (supply load)",
+        "from": "ckp_ig",
+        "to": "ckp_gnd",
+        "kind": "load",
+        "ohms": 1200,
+        "evidence": {
+          "value": "functional circuit extraction",
+          "status": "estimated",
+          "source": "esm",
+          "locator": "ESM wiring diagram sheet 12, ECM/PCM (K24Z3 engine)",
+          "note": "Hall-type sensor supply; the 10 mA draw is an estimate. The output switches only while the sensor is supplied."
+        }
+      },
+      {
+        "id": "el_ckp_ground",
+        "name": "CKP sensor ground (BRN/YEL to the logic ground splice)",
+        "from": "pcm_gnd",
+        "to": "ckp_gnd",
+        "kind": "wire",
+        "ohms": 0.02,
+        "evidence": {
+          "value": "functional circuit extraction",
+          "status": "documented",
+          "source": "esm",
+          "locator": "ESM wiring diagram sheet 12, ECM/PCM (K24Z3 engine)",
+          "note": "CKP pin 2 BRN/YEL joins the BRN/YEL logic ground (C44/C48, G101). Harness resistance is an estimate, not a measured Honda specification."
+        }
+      },
+      {
+        "id": "el_ckp_output",
+        "name": "CKP sensor output stage (pulse train average)",
+        "from": "ckp_sig",
+        "to": "ckp_gnd",
+        "kind": "source",
+        "ohms": 100,
+        "volts": 2.5,
+        "control": "always",
+        "coil": "el_ckp_supply",
+        "pullInA": 0.005,
+        "sensor": {
+          "id": "ckp",
+          "role": "output"
+        },
+        "evidence": {
+          "value": "functional circuit extraction",
+          "status": "estimated",
+          "source": "esm",
+          "locator": "ESM ECM/PCM Inputs and Outputs (49P), C32; ESM DTC Troubleshooting P0335",
+          "note": "C32 shows pulses with the engine running. The pulse train is represented by its average (2.5 V while the crankshaft turns); output resistance and supply threshold are estimates."
+        }
+      },
+      {
+        "id": "el_ckp_wire",
+        "name": "CKP signal wire C32 to sensor pin 1 (BLU/YEL)",
+        "from": "ckp_pcm",
+        "to": "ckp_sig",
+        "kind": "wire",
+        "ohms": 0.02,
+        "evidence": {
+          "value": "functional circuit extraction",
+          "status": "documented",
+          "source": "esm",
+          "locator": "ESM wiring diagram sheet 12, ECM/PCM (K24Z3 engine); ESM ECM/PCM Inputs and Outputs (49P), C32",
+          "note": "BLU/YEL C32 CKP. Harness resistance is an estimate, not a measured Honda specification."
+        }
+      },
+      {
+        "id": "el_ckp_pullup",
+        "name": "PCM C32 CKP input pull-up",
+        "from": "pcm_5v",
+        "to": "ckp_pcm",
+        "kind": "load",
+        "ohms": 2200,
+        "evidence": {
+          "value": "functional circuit extraction",
+          "status": "derived",
+          "source": "esm",
+          "locator": "ESM DTC Troubleshooting P0335 (K24Z)",
+          "note": "With the sensor disconnected, pin 1 reads about 5 V from the PCM: a pull-up to the 5 V reference. The 2.2 kOhm value is an estimate."
+        }
+      },
+      {
+        "id": "el_opsw_pullup",
+        "name": "PCM B7 OPSW input pull-up (12 V)",
+        "from": "pgm_main",
+        "to": "opsw_pcm",
+        "kind": "load",
+        "ohms": 2200,
+        "evidence": {
+          "value": "functional circuit extraction",
+          "status": "derived",
+          "source": "esm",
+          "locator": "ESM Low Oil Pressure Indicator Circuit Diagram (K24Z)",
+          "note": "The PCM pulls B7 up to 12 V internally; B7 reads about 0 V with the ignition ON and battery voltage running. The 2.2 kOhm value is an estimate."
+        }
+      },
+      {
+        "id": "el_opsw_wire",
+        "name": "Oil pressure switch wire B7 to the switch (YEL/RED)",
+        "from": "opsw_pcm",
+        "to": "opsw",
+        "kind": "wire",
+        "ohms": 0.02,
+        "evidence": {
+          "value": "functional circuit extraction",
+          "status": "documented",
+          "source": "esm",
+          "locator": "ESM Low Oil Pressure Indicator Circuit Diagram (K24Z); ESM ECM/PCM Inputs and Outputs (49P), B7",
+          "note": "YEL/RED from B7 OPSW to the oil pressure switch. Harness resistance is an estimate, not a measured Honda specification."
+        }
+      },
+      {
+        "id": "el_oil_pressure_switch",
+        "name": "Engine oil pressure switch (closed: lost pressure)",
+        "from": "opsw",
+        "to": "engine_ground",
+        "kind": "switch",
+        "ohms": 0.05,
+        "control": "oil_pressure_low",
+        "evidence": {
+          "value": "functional circuit extraction",
+          "status": "derived",
+          "source": "esm",
+          "locator": "ESM Engine Oil Pressure Switch Test; Engine Oil Pressure Test (K24Z)",
+          "note": "Continuity to the engine with the engine stopped, none with it running. Minimum pressure 70 kPa at idle and 300 kPa at 3,000 rpm (oil at 80 degC); the 30 kPa switching point is an estimate."
+        }
+      },
+      {
+        "id": "el_sg6_wire",
+        "name": "SG6 wire A10 to ECT sensor 2 pin 2 (BLK)",
+        "from": "pcm_gnd",
+        "to": "sg6",
+        "kind": "wire",
+        "ohms": 0.02,
+        "evidence": {
+          "value": "functional circuit extraction",
+          "status": "documented",
+          "source": "esm",
+          "locator": "ESM wiring diagram sheet 12, ECM/PCM (K24Z3 engine); ESM ECM/PCM Inputs and Outputs (49P), A10",
+          "note": "A10 SG6 BLK, less than 0.5 V at all times; also the A/C pressure sensor return (not modelled). Harness resistance is an estimate, not a measured Honda specification."
+        }
+      },
+      {
+        "id": "el_ect2_pullup",
+        "name": "PCM A34 ECT2 input pull-up",
+        "from": "pcm_5v",
+        "to": "ect2_pcm",
+        "kind": "load",
+        "ohms": 2200,
+        "evidence": {
+          "value": "functional circuit extraction",
+          "status": "estimated",
+          "source": "esm",
+          "locator": "ESM DTC Troubleshooting P2185 (K24Z)",
+          "note": "With the sensor disconnected, pin 1 reads about 5 V: a PCM pull-up. The 2.2 kOhm value is an estimate."
+        }
+      },
+      {
+        "id": "el_ect2_wire",
+        "name": "ECT2 signal wire A34 to sensor pin 1 (YEL/RED)",
+        "from": "ect2_pcm",
+        "to": "ect2_s",
+        "kind": "wire",
+        "ohms": 0.02,
+        "evidence": {
+          "value": "functional circuit extraction",
+          "status": "documented",
+          "source": "esm",
+          "locator": "ESM wiring diagram sheet 12, ECM/PCM (K24Z3 engine); ESM ECM/PCM Inputs and Outputs (49P), A34",
+          "note": "YEL/RED A34 ECT2. Harness resistance is an estimate, not a measured Honda specification."
+        }
+      },
+      {
+        "id": "el_ect2",
+        "name": "Engine coolant temperature sensor 2 (radiator outlet thermistor)",
+        "from": "ect2_s",
+        "to": "sg6",
+        "kind": "load",
+        "ohms": 2200,
+        "sensor": {
+          "id": "ect2",
+          "role": "thermistor",
+          "pullup": "el_ect2_pullup"
+        },
+        "evidence": {
+          "value": "functional circuit extraction",
+          "status": "documented",
+          "source": "esm",
+          "locator": "ESM Cooling System Component Location Index (K24Z); ESM wiring diagram sheet 12, ECM/PCM (K24Z3 engine)",
+          "note": "NTC thermistor at the radiator outlet; sized by the simulation against its pull-up."
+        }
       }
     ],
     "consumers": {
@@ -2882,6 +3287,10 @@
       },
       "alt_c": {
         "positive": "altc_pcm",
+        "negative": "pcm_gnd"
+      },
+      "oil_pressure": {
+        "positive": "opsw_pcm",
         "negative": "pcm_gnd"
       }
     },
@@ -3213,6 +3622,89 @@
         },
         "lowV": 0.2,
         "highV": 4.0
+      },
+      "ckp": {
+        "positive": "ckp_pcm",
+        "negative": "pcm_gnd",
+        "lowV": 1.0,
+        "highV": 4.0,
+        "evidence": {
+          "value": "functional circuit extraction",
+          "status": "estimated",
+          "source": "esm",
+          "locator": "ESM DTC Troubleshooting (K24Z), HDS readings for P0335; ESM ECM/PCM Inputs and Outputs (49P), C32",
+          "note": "The PCM sees pulses only while the pulse-train average lies between an estimated 1.0 and 4.0 V: an unsupplied sensor or open signal reads the 5 V pull-up, a grounded signal 0 V, and either sets P0335 with no start."
+        }
+      },
+      "ect2": {
+        "positive": "ect2_pcm",
+        "negative": "pcm_gnd",
+        "lowV": 0.08,
+        "highV": 4.9,
+        "curve": [
+          [
+            -40,
+            4.9
+          ],
+          [
+            -20,
+            4.45
+          ],
+          [
+            0,
+            3.9
+          ],
+          [
+            20,
+            3.1
+          ],
+          [
+            40,
+            2.25
+          ],
+          [
+            60,
+            1.5
+          ],
+          [
+            80,
+            0.95
+          ],
+          [
+            100,
+            0.58
+          ],
+          [
+            120,
+            0.36
+          ],
+          [
+            140,
+            0.2
+          ],
+          [
+            180,
+            0.08
+          ]
+        ],
+        "evidence": {
+          "value": {
+            "endPoints": [
+              [
+                -40,
+                4.9
+              ],
+              [
+                180,
+                0.08
+              ]
+            ]
+          },
+          "status": "estimated",
+          "source": "esm",
+          "locator": "ESM DTC Troubleshooting (K24Z), HDS readings for P2184/P2185; ESM ECM/PCM Inputs and Outputs (49P), A34",
+          "note": "A34 reads 0.1-4.8 V; P2184 at about 180 degC or 0.08 V or less, P2185 at about -40 degC or 4.90 V or more. Characteristic shape as ECT sensor 1 (estimated)."
+        }
       }
     }
   }

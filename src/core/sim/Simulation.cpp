@@ -31,6 +31,9 @@ Simulation::Simulation(const VehicleConfig &config)
     m_vehicle.chargingSignals.altLWired = wired.contains(QStringLiteral("alt_l"));
     m_vehicle.chargingSignals.altFWired = wired.contains(QStringLiteral("alt_f"));
     m_vehicle.chargingSignals.altCWired = wired.contains(QStringLiteral("alt_c"));
+    // A wired oil pressure switch replaces the generic oil pressure sensor.
+    m_vehicle.oilSwitchWired = wired.contains(QStringLiteral("oil_pressure"));
+    if (m_vehicle.oilSwitchWired) m_sensors.fitOilPressureSensor(false);
     m_ctx = std::make_unique<SimContext>(SimContext{m_bus, m_dbc, m_vehicle, m_driver, m_sensors, m_config, m_electrical});
     m_abs = std::make_unique<AbsEcu>(*m_ctx);
     m_ecm = std::make_unique<Ecm>(*m_ctx);
@@ -161,7 +164,9 @@ void Simulation::updateElectrical()
         {"park_neutral", m_driver.selector == Selector::P || m_driver.selector == Selector::N}, {"pump", pump},
         {"alternator", m_vehicle.engineRunning() && !m_vehicle.alternatorFailed},
         {"parking", bcmPowered && m_bcm->parkLampsOn()}, {"low_beam", bcmPowered && m_bcm->lowBeamOn()},
-        {"high_beam", bcmPowered && m_bcm->highBeamOn()}}, batteryDepleted);
+        {"high_beam", bcmPowered && m_bcm->highBeamOn()},
+        // The oil pressure switch closes below an estimated 0.3 bar (30 kPa).
+        {"oil_pressure_low", m_vehicle.oilPressureBar() < 0.3}}, batteryDepleted);
     if (m_battery)
         m_vehicle.circuitBatteryVoltage = m_electrical.batteryTerminalV().value_or(batteryDepleted ? 0.0 : source);
     auto &inputs = m_vehicle.chargingSignals;
@@ -169,6 +174,7 @@ void Simulation::updateElectrical()
     inputs.altL = m_electrical.signal(QStringLiteral("alt_l"));
     inputs.altF = m_electrical.signal(QStringLiteral("alt_f"));
     inputs.altC = m_electrical.signal(QStringLiteral("alt_c"));
+    m_vehicle.oilSwitchVolts = m_electrical.signal(QStringLiteral("oil_pressure"));
     for (Ecu *e : ecus()) {
         const auto &identity = e->identity();
         e->setCircuitSupply((!ignition && !identity.alwaysPowered) || m_electrical.supplied(identity.name));

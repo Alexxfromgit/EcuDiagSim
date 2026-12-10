@@ -63,6 +63,12 @@ const QList<DtcCatalogEntry> &dtcCatalog()
         {P2128, "ECM", "Accelerator pedal position sensor B circuit high",
             "Honda PCM input A19 at 4.0 V or more for 0.2 s: SG5 return open. Thresholds are the readings the Honda service manual troubleshoots from; "
             "the debounce is a simulator estimate."},
+        {P2184, "ECM", "Engine coolant temperature sensor 2 circuit low",
+            "Honda PCM input A34 at 0.08 V or less (about 180 degC) for 2 s: signal shorted to ground. Thresholds "
+            "are the readings the Honda service manual troubleshoots from; the debounce is a simulator estimate."},
+        {P2185, "ECM", "Engine coolant temperature sensor 2 circuit high",
+            "Honda PCM input A34 at 4.90 V or more (about -40 degC) for 2 s: sensor, signal or SG6 return open. "
+            "Thresholds are the readings the Honda service manual troubleshoots from; the debounce is a simulator estimate."},
         {P2138, "ECM", "Accelerator pedal position sensor A/B voltage correlation",
             "Both tracks in range but more than 10 % apart for 0.5 s. Code per the repair manual; "
             "the tolerance and debounce are simulator estimates."},

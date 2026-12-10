@@ -404,7 +404,8 @@
               "eld",
               "alt_l",
               "alt_f",
-              "alt_c"
+              "alt_c",
+              "oil_pressure"
             ]
           },
           "additionalProperties": {
@@ -432,13 +433,15 @@
           "propertyNames": {
             "enum": [
               "ect",
+              "ect2",
               "iat",
               "map",
               "maf",
               "tps",
               "tps_b",
               "app_a",
-              "app_b"
+              "app_b",
+              "ckp"
             ]
           },
           "additionalProperties": {
@@ -605,7 +608,8 @@
             "alternator",
             "parking",
             "low_beam",
-            "high_beam"
+            "high_beam",
+            "oil_pressure_low"
           ]
         },
         "coil": {
@@ -704,13 +708,15 @@
             "id": {
               "enum": [
                 "ect",
+                "ect2",
                 "iat",
                 "map",
                 "maf",
                 "tps",
                 "tps_b",
                 "app_a",
-                "app_b"
+                "app_b",
+                "ckp"
               ]
             },
             "role": {

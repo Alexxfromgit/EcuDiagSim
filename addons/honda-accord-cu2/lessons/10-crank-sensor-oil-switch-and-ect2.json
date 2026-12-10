@@ -1,0 +1,211 @@
+{
+  "name": "Accord CU2: crank sensor, oil pressure switch and ECT2",
+  "description": "Three circuits from the Honda service manual (ESM). The crankshaft position sensor is supplied by PGM-FI main relay 1 and pulses into C32: lose its supply and the engine cranks but never starts (P0335). The oil pressure switch grounds B7 when pressure is lost: the PCM lights the lamp at key-on, an open YEL/RED wire hides that check and a grounded one keeps the lamp on. ECT sensor 2 at the radiator outlet reads through A34 and SG6 (P2185 with an open return).",
+  "simulations": [
+    "automatic-car"
+  ],
+  "level": "Advanced",
+  "topics": [
+    "Honda CU2",
+    "Electrical",
+    "Sensors",
+    "Diagnosis"
+  ],
+  "steps": [
+    {
+      "action": "ignition",
+      "value": "off"
+    },
+    {
+      "action": "wait",
+      "ms": 50
+    },
+    {
+      "action": "ignition",
+      "value": "on"
+    },
+    {
+      "action": "wait",
+      "ms": 1000
+    },
+    {
+      "action": "expect",
+      "lamp": "oil",
+      "value": true,
+      "note": "Key ON, engine stopped: the switch is closed (no pressure) and the PCM requests the lamp."
+    },
+    {
+      "action": "expect",
+      "voltage": "opsw_pcm",
+      "reference": "pcm_gnd",
+      "op": "<",
+      "value": 0.5,
+      "note": "ESM: B7 about 0 V with the ignition ON."
+    },
+    {
+      "action": "expect",
+      "voltage": "ect2_pcm",
+      "reference": "pcm_gnd",
+      "op": ">",
+      "value": 0.1,
+      "note": "ESM: A34 0.1-4.8 V depending on coolant temperature."
+    },
+    {
+      "action": "expect",
+      "voltage": "ect2_pcm",
+      "reference": "pcm_gnd",
+      "op": "<",
+      "value": 4.8
+    },
+    {
+      "action": "startEngine"
+    },
+    {
+      "action": "wait",
+      "ms": 3000
+    },
+    {
+      "action": "expect",
+      "signal": "EngineRunning",
+      "value": 1
+    },
+    {
+      "action": "expect",
+      "lamp": "oil",
+      "value": false
+    },
+    {
+      "action": "expect",
+      "voltage": "opsw_pcm",
+      "reference": "pcm_gnd",
+      "op": ">",
+      "value": 11,
+      "note": "ESM: B7 at battery voltage with the engine running (switch open)."
+    },
+    {
+      "action": "expect",
+      "voltage": "ckp_pcm",
+      "reference": "pcm_gnd",
+      "op": ">",
+      "value": 2.0,
+      "note": "C32 pulses while the engine turns; a meter shows their average."
+    },
+    {
+      "action": "expect",
+      "voltage": "ckp_pcm",
+      "reference": "pcm_gnd",
+      "op": "<",
+      "value": 3.0
+    },
+    {
+      "action": "inject",
+      "target": "el_opsw_wire",
+      "fault": "short_gnd"
+    },
+    {
+      "action": "wait",
+      "ms": 1000
+    },
+    {
+      "action": "expect",
+      "lamp": "oil",
+      "value": true,
+      "note": "ESM symptom \"low oil pressure indicator stays on\": a grounded B7 wire looks like lost pressure."
+    },
+    {
+      "action": "clearFault",
+      "target": "el_opsw_wire"
+    },
+    {
+      "action": "wait",
+      "ms": 500
+    },
+    {
+      "action": "inject",
+      "target": "el_sg6_wire",
+      "fault": "open"
+    },
+    {
+      "action": "wait",
+      "ms": 2500
+    },
+    {
+      "action": "expect",
+      "voltage": "ect2_pcm",
+      "reference": "pcm_gnd",
+      "op": ">",
+      "value": 4.9
+    },
+    {
+      "action": "expect",
+      "dtc": "P2185",
+      "ecu": "ECM",
+      "status": "testFailed",
+      "note": "ESM: ECT sensor 2 circuit high voltage, 4.90 V or more."
+    },
+    {
+      "action": "expect",
+      "dtc": "P0118",
+      "ecu": "ECM",
+      "status": "absent",
+      "note": "ECT sensor 1 returns through SG2, not SG6."
+    },
+    {
+      "action": "clearFault",
+      "target": "el_sg6_wire"
+    },
+    {
+      "action": "ignition",
+      "value": "off"
+    },
+    {
+      "action": "wait",
+      "ms": 200
+    },
+    {
+      "action": "inject",
+      "target": "el_ckp_ig_wire",
+      "fault": "open"
+    },
+    {
+      "action": "ignition",
+      "value": "on"
+    },
+    {
+      "action": "wait",
+      "ms": 500
+    },
+    {
+      "action": "startEngine"
+    },
+    {
+      "action": "wait",
+      "ms": 3500
+    },
+    {
+      "action": "expect",
+      "signal": "EngineRunning",
+      "value": 0,
+      "note": "The starter turns the engine, but without CKP pulses there is no injection or ignition."
+    },
+    {
+      "action": "expect",
+      "dtc": "P0335",
+      "ecu": "ECM",
+      "status": "testFailed",
+      "note": "ESM: CKP sensor no signal; check battery voltage at CKP pin 3 from PGM-FI main relay 1."
+    },
+    {
+      "action": "clearFault",
+      "target": "el_ckp_ig_wire"
+    },
+    {
+      "action": "ignition",
+      "value": "off"
+    },
+    {
+      "action": "wait",
+      "ms": 100
+    }
+  ]
+}

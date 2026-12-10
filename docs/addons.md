@@ -193,14 +193,14 @@ delivered current with `maxA`.
 A source may switch to `lowVolts` while a sensed `lowSense` voltage is below `belowV` (a regulator
 control input) or `track` another branch's current linearly (a sensor output). A relay coil may also
 be a source, following its active state; `normallyClosed` inverts a relay contact. Switch controls are
-`always`, `ignition`, `start`, `park_neutral`, `pump`, `alternator`, `parking`, `low_beam` and
-`high_beam`. An optional `battery` section (`ohms`, `capacityAh`, `initialSoc`) replaces the ideal
+`always`, `ignition`, `start`, `park_neutral`, `pump`, `alternator`, `parking`, `low_beam`,
+`high_beam` and `oil_pressure_low`. An optional `battery` section (`ohms`, `capacityAh`, `initialSoc`) replaces the ideal
 battery with an EMF behind its internal resistance whose state of charge and polarization evolve
 with the circuit current. A depleted battery stops supplying current and can still accept charge.
 The circuit determines the vehicle's battery voltage. Optional `signals`
 (`eld`, `alt_l`, `alt_f`, `alt_c`) name node pairs the engine controller reads as charging-system
 inputs, which enables its charge-lamp request and ELD codes P1297/P1298.
-Optional `sensors` (`ect`, `iat`, `map`, `maf`, `tps`, `tps_b`, `app_a`, `app_b`) name the node pair
+Optional `sensors` (`ect`, `ect2`, `iat`, `map`, `maf`, `tps`, `tps_b`, `app_a`, `app_b`, `ckp`) name the node pair
 each sensor is read at, with evidence and an optional monotonic `curve` of 2–16 `[physical, volts]`
 points that replaces the generic characteristic. An input at or below `lowV` or at or above `highV`
 counts as a circuit fault. The limits default independently to 0.08 V and 4.92 V, and the effective
@@ -210,8 +210,14 @@ halves of a potentiometer track, joined at the wiper and using the same whole-tr
 `output` (a source whose EMF is the nominal voltage). A sensor element cannot also use branch
 current tracking or a regulator sense input. Every listed sensor needs a complete element. The
 engine controller then reads the solved pin voltage, so open supplies, returns and signals, shorts
-and shared references act through the wiring. It defines the matching circuit codes only for wired sensors. Wired sensors offer only
-element faults (stuck, offset, gain, noise, erratic); their wiring faults are branch faults.
+and shared references act through the wiring. It defines the matching circuit codes only for wired sensors. Wired sensors offer
+element faults (stuck, offset, gain, noise, erratic). Their wiring faults are branch faults.
+A digital sensor (`ckp`) is wired as an `output` whose EMF is its pulse train's average (2.5 V
+while turning). The ECU sees pulses only while the input lies between `lowV` and `highV`.
+The `oil_pressure` signal reads an oil pressure switch (closed by the `oil_pressure_low` control).
+The switch replaces the generic oil pressure sensor and its codes. If the circuit's switching
+state repeats during a solve, the solver holds a chattering relay open or disables a source
+whose pickup cycles.
 Consumers bind both terminals, a matching branch and minimum voltage/current. `ECM`, `TCM`,
 `starter` and `fuel_pump` bind to loads, while `alternator` binds to a source. Optional lighting
 consumers bind the low and high beams on either side and the position lamps. Profiles can bind

@@ -1,4 +1,4 @@
-# Honda Accord CU2, personal package 0.5.1
+# Honda Accord CU2, personal package 0.6.0
 
 Target: 2009 European saloon, Type S, K24Z3 2.4 petrol, five-speed automatic,
 left-hand drive. The owner accepts the supplied 2011 exterior as the visual model.
@@ -51,15 +51,20 @@ This is an initial simulation profile, not a complete reproduction of Honda cont
   P2135 and P2138 (and P0102/P0103 with the engine-OBD pack) follow the wiring; DIDs 0x1035-0x1039
   and OBD PIDs 0B, 0F, 49 and 4A report the new inputs. One pedal or throttle track left means
   limp mode (25 % opening); no usable track means idle.
+- From the ESM: the crankshaft position sensor (supplied from PGM-FI main relay 1; no pulses means
+  crank without start and P0335), the oil pressure switch on B7 (the PCM requests the lamp; replaces the
+  generic oil sensor) and ECT sensor 2 at the radiator outlet (P2184/P2185). More components have 3D
+  markers from the ESM location indexes.
 - Open circuits, added series resistance and output-to-ground shorts affect downstream loads.
   Fuses latch open after a short; repair the root fault and replace the fuse separately. A
   virtual voltmeter in Faults can measure between any two listed nodes. Each branch shows its
   current, voltage drop and source assumptions; isolated nodes display a floating reading.
-- Nine packaged lessons check capacity/starting, the two-second fuel-pump prime, loaded ground
+- Ten packaged lessons check capacity/starting, the two-second fuel-pump prime, loaded ground
   tests, P/N lead versus PCM lead versus shared G101 faults, short-circuit/fuse repair (with the
   PCM going offline because fuse 9 feeds its IG1 input), the charging circuit, the PCM charging
   signals and ELD codes, battery/lighting load with a B-cable voltage-drop test, the sensor
-  supplies and shared returns, and the pedal/throttle track redundancy. They run in tests.
+  supplies and shared returns, the pedal/throttle track redundancy, and the crank sensor, oil pressure
+  switch and ECT2 circuits. They run in tests.
 
 ## Remaining approximations
 

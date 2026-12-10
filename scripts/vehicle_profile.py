@@ -143,7 +143,7 @@ def validate_profile(profile, simulation):
         require(not maf or maf[-1][0] >= max_air, "The wired MAF characteristic ends below the engine's maximum air flow")
 
 
-SENSORS = ("ect", "iat", "map", "maf", "tps", "tps_b", "app_a", "app_b")
+SENSORS = ("ect", "ect2", "iat", "map", "maf", "tps", "tps_b", "app_a", "app_b", "ckp")
 
 
 def curve(points):
@@ -199,7 +199,8 @@ def validate_electrical(circuit, evidence):
                 and bounded(battery["initialSoc"], .05, 1) and evidence(battery["evidence"]), "Invalid battery model")
     if "signals" in circuit:
         signals = circuit["signals"]
-        require(isinstance(signals, dict) and bool(signals) and set(signals) <= {"eld", "alt_l", "alt_f", "alt_c"}
+        require(isinstance(signals, dict) and bool(signals)
+                and set(signals) <= {"eld", "alt_l", "alt_f", "alt_c", "oil_pressure"}
                 and all(node_pair(v) for v in signals.values()), "Invalid circuit signals")
     # Sensor inputs: the PCM terminal pair each sensor is read at, and an optional characteristic.
     sensors = circuit.get("sensors", {})
@@ -234,7 +235,8 @@ def validate_electrical(circuit, evidence):
         gated = "coil" in b or "pullInA" in b
         low = "lowVolts" in b or "lowSense" in b
         track = b.get("track")
-        controls = ("always", "ignition", "start", "park_neutral", "pump", "alternator", "parking", "low_beam", "high_beam")
+        controls = ("always", "ignition", "start", "park_neutral", "pump", "alternator", "parking", "low_beam", "high_beam",
+                    "oil_pressure_low")
         require((b.get("control") in controls if b["kind"] in ("switch", "source") else "control" not in b)
                 and (bounded(b.get("ratingA"), .1, 500) if b["kind"] == "fuse" else "ratingA" not in b)
                 and (bounded(b.get("volts"), .1, 60) if b["kind"] == "source" else "volts" not in b)

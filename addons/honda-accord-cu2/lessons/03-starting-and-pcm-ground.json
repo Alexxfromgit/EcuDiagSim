@@ -109,8 +109,8 @@
       "voltage": "pcm_gnd",
       "reference": "ground",
       "op": ">",
-      "value": 9,
-      "note": "An open PCM ground terminal floats up toward battery voltage through the PCM inputs."
+      "value": 5,
+      "note": "An open PCM ground terminal floats well above 0 V: the PCM inputs pull it toward battery voltage, while sneak paths such as the oil pressure switch pull-up hold it part-way down."
     },
     {
       "action": "clearFault",

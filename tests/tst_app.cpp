@@ -175,6 +175,19 @@ void tst_App::vehicleDataSurvivesRebuilds()
     QVERIFY(app.electrical().value(QStringLiteral("fitted")).toBool());
     QVERIFY(!app.electricalNodes().isEmpty());
     app.setRunning(false); app.setIgnition(1); app.step(100);
+    const auto liveNames = [&] {
+        app.scanner()->setTarget(0);
+        app.scanner()->udsLiveData();
+        app.step(500);
+        QStringList names;
+        for (const QVariant &row : app.scanner()->values())
+            names.append(row.toMap().value(QStringLiteral("name")).toString());
+        return names;
+    };
+    const auto hondaNames = liveNames();
+    QVERIFY(hondaNames.contains(QStringLiteral("Oil pressure switch input voltage (B7)")));
+    QVERIFY(hondaNames.contains(QStringLiteral("Oil pressure switch (1 = closed, low pressure)")));
+    QVERIFY(!hondaNames.contains(QStringLiteral("Oil pressure")));
     const auto reading = app.measureVoltage(QStringLiteral("pump_pin2"), QStringLiteral("g603"));
     QVERIFY(reading.value(QStringLiteral("known")).toBool());
     QVERIFY(reading.value(QStringLiteral("volts")).toDouble() > 11);
@@ -228,6 +241,11 @@ void tst_App::vehicleDataSurvivesRebuilds()
     QCOMPARE(app.sim().vehicle().tankLitres(), 55.0);
     QVERIFY(app.vehicleProfile().isEmpty());
     QVERIFY(app.vehicleProfileJson().isEmpty());
+    app.setIgnition(1);
+    app.step(100);
+    const auto sedanNames = liveNames();
+    QVERIFY(sedanNames.contains(QStringLiteral("Oil pressure")));
+    QVERIFY(!sedanNames.contains(QStringLiteral("Oil pressure switch input voltage (B7)")));
 }
 
 // Review finding: the built-in lessons assume the generic vehicles. A profile with a 30 l tank and
@@ -251,6 +269,8 @@ void tst_App::builtinLessonsFollowTheProfile()
         parameters[QLatin1String(name)] = record;
     }
     smallTank[QStringLiteral("parameters")] = parameters;
+    // This case changes only the plant parameters. The wiring-only case below checks circuit compatibility.
+    smallTank.remove(QStringLiteral("electrical"));
     writeProfileAddon(root.path(), QStringLiteral("small-tank"), QStringLiteral("small-tank-car"), smallTank);
     auto wiringOnly = hondaProfile();
     wiringOnly[QStringLiteral("parameters")] = QJsonObject();
@@ -291,9 +311,17 @@ void tst_App::builtinLessonsFollowTheProfile()
     app.runScenario(wheelLesson);
     QVERIFY(app.message().contains(QStringLiteral("Still checking")));
     QCOMPARE(app.scenarioState(), QStringLiteral("idle"));
+
+    // A numbered startup lesson waits for the checked list used by the Lessons tab.
     listChanged.clear();
-    QVERIFY(app.waitForLessonCheck());
+    QVERIFY(app.runStartupScenario(QStringLiteral("1")));
+    QVERIFY(!app.lessonCheckPending());
     QVERIFY(!listChanged.isEmpty());
+    QCOMPARE(app.scenarioName(), app.scenarios().first().toMap().value(QStringLiteral("name")).toString());
+    QVERIFY(!app.runStartupScenario(QStringLiteral("999")));
+    QVERIFY(app.message().contains(QStringLiteral("No lesson number 999")));
+    app.stopScenario();
+
     QVERIFY(lessonPaths(app).contains(wheelLesson));
     QVERIFY(!lessonPaths(app).contains(fuelLesson));
     app.runScenario(fuelLesson);
@@ -302,27 +330,14 @@ void tst_App::builtinLessonsFollowTheProfile()
     app.runScenario(wheelLesson);
     QCOMPARE(app.scenarioState(), QStringLiteral("running"));
 
-    // Review finding: --scenario 1 picked from the list while the check was pending. A number is
-    // resolved once the list is final, against the list the Lessons tab shows.
-    app.setVehicleId(QStringLiteral("markers-only-car"));
-    app.setVehicleId(QStringLiteral("small-tank-car"));
-    QVERIFY(app.lessonCheckPending());
-    QVERIFY(app.runStartupScenario(QStringLiteral("1")));
-    QVERIFY(!app.lessonCheckPending());
-    QCOMPARE(app.scenarioName(), app.scenarios().first().toMap().value(QStringLiteral("name")).toString());
-    QVERIFY(!app.runStartupScenario(QStringLiteral("999")));
-    QVERIFY(app.message().contains(QStringLiteral("No lesson number 999")));
-
-    app.setVehicleId(QStringLiteral("markers-only-car"));
-    app.setVehicleId(QStringLiteral("small-tank-car"));
-    QVERIFY(app.lessonCheckPending());
-    QVERIFY(app.runStartupScenario(wheelLesson));
-    QCOMPARE(app.scenarioState(), QStringLiteral("running"));
-
     // Even with stock parameters, the wired ECT and TPS need branch faults these lessons do not use.
+    // An explicit built-in startup path waits for the same check before starting.
     app.setVehicleId(QStringLiteral("wiring-only-car"));
     QVERIFY(app.lessonCheckPending());
-    QVERIFY(app.waitForLessonCheck());
+    QVERIFY(app.runStartupScenario(wheelLesson));
+    QVERIFY(!app.lessonCheckPending());
+    QCOMPARE(app.scenarioState(), QStringLiteral("running"));
+    app.stopScenario();
     QVERIFY(lessonPaths(app).contains(wheelLesson));
     QVERIFY(!lessonPaths(app).contains(coolantLesson));
     QVERIFY(!lessonPaths(app).contains(throttleLesson));

@@ -38,6 +38,7 @@ public:
     double intakeAirUsed() const { return m_iat; }
     double manifoldPressureUsed() const { return m_mapKpa; }
     double pedalUsed() const { return m_pedal; }
+    double radiatorCoolantUsed() const { return m_ect2; }
     /// No usable throttle feedback (both tracks lost, or they disagree): the ETCS is off.
     bool throttleControlOff() const { return m_throttleOff; }
     /// A key-off releases correlation shutdown even if the PCM is already asleep.
@@ -118,6 +119,8 @@ private:
     double m_iat = 20.0;
     double m_mapKpa = 101.3;
     double m_pedal = 0.0;
+    double m_ect2 = 20.0;
+    bool m_oilSwitchClosed = true;
     bool m_pedalFeedbackUsable = true;
     bool m_throttleOff = false;
     bool m_throttleCorrelationLatched = false;
