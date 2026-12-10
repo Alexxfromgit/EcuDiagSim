@@ -39,7 +39,8 @@ This is an initial simulation profile, not a complete reproduction of Honda cont
   Their key-on and running voltages match the PCM terminal table. ELD circuit faults set P1297/P1298.
 - Lighting: AS LT MAIN 50 A and DR LT MAIN 40 A behind the ELD feed the MICU lamp outputs through
   their own fuses (driver's 30/28/27, passenger's 4/1/2) to 55 W low beams, 60 W high beams and 5 W
-  small lamps, returning through G302 (left front), G201 (right front) and G901 (rear).
+  position, tail and license-plate bulbs (30 W total). The lamps return through G302 (left front),
+  G201 (right front) and G901 (rear). The BCM drives these loads, including during actuator tests.
 - Engine sensors on the PCM 5 V supplies: VCC1/SG1 (C13/C14) feed the MAP sensor (C11) and the
   output shaft speed sensor supply; SG2 (B34) returns ECT1 (B24) and IAT (B32) against PCM
   pull-ups; VCC3/SG3 (C12/C43) feed both throttle position tracks (C20, C21); the pedal sensor

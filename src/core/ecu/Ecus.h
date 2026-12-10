@@ -40,6 +40,8 @@ public:
     double pedalUsed() const { return m_pedal; }
     /// No usable throttle feedback (both tracks lost, or they disagree): the ETCS is off.
     bool throttleControlOff() const { return m_throttleOff; }
+    /// A key-off releases correlation shutdown even if the PCM is already asleep.
+    void ignitionOff() { m_throttleCorrelationLatched = false; }
     bool oilWarning() const { return m_oilWarn; }
     // --- engine OBD pack ---
     bool hasObdPack() const { return m_obdPack; }
@@ -116,7 +118,9 @@ private:
     double m_iat = 20.0;
     double m_mapKpa = 101.3;
     double m_pedal = 0.0;
+    bool m_pedalFeedbackUsable = true;
     bool m_throttleOff = false;
+    bool m_throttleCorrelationLatched = false;
     int m_crankMs = 0;
     int m_noSignalMs = 1000;
     qint64 m_runMs = 0;
@@ -249,10 +253,16 @@ public:
     double tpmsPressure(int wheel) const { return m_tpmsBar[static_cast<size_t>(wheel)]; }
     quint32 tpmsLearnedId(int wheel) const { return m_tpmsIds[static_cast<size_t>(wheel)]; }
     int tpmsLampRequest() const { return m_tpmsLamp; }
-    // Lamp driver outputs: what the exterior lamps really do (all dark without BCM supply).
+    // Lamp driver outputs, before any faults in the lamp circuits.
     bool lowBeamOn() const { return m_lowBeam; }
     bool highBeamOn() const { return m_highBeam; }
     bool parkLampsOn() const { return m_park; }
+    bool lowLeftLampOn() const;
+    bool lowRightLampOn() const;
+    bool highLeftLampOn() const;
+    bool highRightLampOn() const;
+    bool parkingLampsLit() const;
+    bool lowLeftBulbOpen() const;
     bool turnLeftLampOn() const { return m_turnLeftOut; }
     bool turnRightLampOn() const { return m_turnRightOut; }
     bool doorsLocked() const { return m_locked; }

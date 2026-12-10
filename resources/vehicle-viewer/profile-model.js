@@ -2,6 +2,33 @@ import * as THREE from "./vendor/three.module.min.js";
 import { GLTFLoader } from "./vendor/GLTFLoader.js";
 import { isMotorcycle, locationsFor, modelCredit } from "./vehicle-state.js";
 
+// Fit the grounded model's bounding box within 90% of the viewport, including the camera's
+// view offset. Measure corners along the preset's camera axes before choosing the distance.
+export function fitModelDistance(camera, target, direction, [halfWidth, height, halfLength]) {
+    const oriented = camera.clone();
+    oriented.position.copy(target).add(direction);
+    oriented.lookAt(target);
+    const inverse = oriented.quaternion.invert();
+    const projection = camera.projectionMatrix.elements;
+    const margin = .9;
+    const corner = new THREE.Vector3();
+    let distance = 0;
+    for (const x of [-halfWidth, halfWidth]) {
+        for (const y of [0, height]) {
+            for (const z of [-halfLength, halfLength]) {
+                corner.set(x, y, z).sub(target).applyQuaternion(inverse);
+                const horizontal = projection[0] * corner.x;
+                const vertical = projection[5] * corner.y;
+                const depth = Math.max(camera.near,
+                    horizontal / (margin + projection[8]), -horizontal / (margin - projection[8]),
+                    vertical / (margin + projection[9]), -vertical / (margin - projection[9]));
+                distance = Math.max(distance, corner.z + depth);
+            }
+        }
+    }
+    return distance;
+}
+
 // An add-on vehicle: a procedural placeholder of its simulation's class until its GLB is loaded.
 // These assemblies annotate the training simulation; they are not OEM CAD or service locations.
 export function createProfileVehicle(simulation, profile = null, lengthM = null) {

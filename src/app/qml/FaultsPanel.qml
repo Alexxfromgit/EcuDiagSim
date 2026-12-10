@@ -110,6 +110,7 @@ Panel {
                                 color: row.active ? Theme.error : Theme.off
                             }
                             Text {
+                                textFormat: Text.PlainText
                                 text: row.modelData.name
                                 color: row.active ? Theme.error : Theme.text
                                 font.pixelSize: 12
@@ -154,6 +155,7 @@ Panel {
 
             Text { text: "2 · CHOOSE THE FAULT"; color: Theme.textDim; font { pixelSize: 11; bold: true; letterSpacing: 1 } }
             Text {
+                textFormat: Text.PlainText
                 text: root.target ? root.target.name : ""
                 color: Theme.text
                 font { pixelSize: 16; bold: true }
@@ -189,6 +191,7 @@ Panel {
                 wrapMode: Text.WordWrap
                 color: Theme.textDim
                 font.pixelSize: 11
+                textFormat: Text.PlainText
                 text: root.liveCircuit ? root.liveCircuit.evidence.locator + "\n" + root.liveCircuit.evidence.note : ""
             }
 
@@ -285,6 +288,7 @@ Panel {
                         anchors.leftMargin: 10
                         anchors.rightMargin: 4
                         Text {
+                            textFormat: Text.PlainText
                             text: fault.modelData.target
                             color: Theme.text
                             font.pixelSize: 12
@@ -321,9 +325,11 @@ Panel {
                 Text {
                     objectName: "electricalBatteryState"
                     readonly property var battery: App.electricalBattery
-                    visible: battery.terminalV !== undefined
-                    text: visible ? "BATTERY  " + battery.terminalV.toFixed(2) + " V  ·  " + Math.round(battery.soc * 100) + " % charged  ·  "
-                                    + (battery.currentA < -0.05 ? "charging " + (-battery.currentA).toFixed(1) + " A"
+                    visible: typeof battery.soc === "number"
+                    text: visible ? "BATTERY  " + (typeof battery.terminalV === "number" ? battery.terminalV.toFixed(2) + " V" : "— V")
+                                    + "  ·  " + Math.round(battery.soc * 100) + " % charged  ·  "
+                                    + (typeof battery.currentA !== "number" ? "current unavailable"
+                                       : battery.currentA < -0.05 ? "charging " + (-battery.currentA).toFixed(1) + " A"
                                        : battery.currentA > 0.05 ? "discharging " + battery.currentA.toFixed(1) + " A" : "no current")
                                   : ""
                     color: Theme.text; font { family: Theme.mono; pixelSize: 12 }

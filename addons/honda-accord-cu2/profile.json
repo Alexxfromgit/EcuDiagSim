@@ -683,6 +683,7 @@
     "note": "Correct the source GLB up axis and reversed heading before scaling. Euler XYZ degrees; visually checked with the model front aligned to -Z."
   },
   "electrical": {
+    "shortReturn": "body_ground",
     "nodes": {
       "battery": "Battery positive",
       "ground": "Battery negative (reference)",
@@ -1037,7 +1038,7 @@
         "ratingA": 20
       },
       {
-        "id": "el_pcm_ig1",
+        "id": "el_pcm_standby",
         "name": "PCM C10 IG1 wake input",
         "from": "pump_f9",
         "to": "pcm_gnd",
@@ -1096,7 +1097,7 @@
           "locator": "Printed 228 / PDF 229, PCM terminal table",
           "note": "Represented as a sense switch that conducts while C10 IG1 is powered and the PCM is grounded; A7 is about 0 V with ignition ON. Connectivity follows the cited sheet; branch resistance and any relay pickup value are estimated, not measured Honda specifications."
         },
-        "coil": "el_pcm_ig1",
+        "coil": "el_pcm_standby",
         "pullInA": 0.005
       },
       {
@@ -2791,6 +2792,41 @@
         "minimumV": 1,
         "load": "el_alternator",
         "minimumA": 0.05
+      },
+      "low_beam_left": {
+        "positive": "hl_lo_l",
+        "negative": "body_ground",
+        "minimumV": 1,
+        "load": "el_hl_lo_l",
+        "minimumA": 0.1
+      },
+      "low_beam_right": {
+        "positive": "hl_lo_r",
+        "negative": "body_ground",
+        "minimumV": 1,
+        "load": "el_hl_lo_r",
+        "minimumA": 0.1
+      },
+      "high_beam_left": {
+        "positive": "hl_hi_l",
+        "negative": "body_ground",
+        "minimumV": 1,
+        "load": "el_hl_hi_l",
+        "minimumA": 0.1
+      },
+      "high_beam_right": {
+        "positive": "hl_hi_r",
+        "negative": "body_ground",
+        "minimumV": 1,
+        "load": "el_hl_hi_r",
+        "minimumA": 0.1
+      },
+      "parking": {
+        "positive": "park",
+        "negative": "body_ground",
+        "minimumV": 1,
+        "load": "el_park_lamps",
+        "minimumA": 0.1
       }
     },
     "primeMs": 2000,

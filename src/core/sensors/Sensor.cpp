@@ -89,22 +89,22 @@ double Sensor::toVoltage(double phys) const
     return m_config.voltsAtMin + t * (m_config.voltsAtMax - m_config.voltsAtMin);
 }
 
-double Sensor::toPhysical(double volts) const
+double Sensor::toPhysical(double volts, bool clamp) const
 {
     const auto &c = m_config.curve;
     if (c.size() >= 2) {
-        // The volts are monotonic (rising or falling): clamp to the ends, interpolate between.
+        // Select the enclosing segment, or the nearest segment when outside the curve.
         const bool rising = c.last().y() > c.first().y();
-        const auto beyond = [&](double v, double end) { return rising ? v >= end : v <= end; };
-        if (!beyond(volts, c.first().y())) return c.first().x();
-        for (qsizetype i = 1; i < c.size(); ++i)
-            if (beyond(c[i].y(), volts))
-                return c[i - 1].x() + (volts - c[i - 1].y()) / (c[i].y() - c[i - 1].y()) * (c[i].x() - c[i - 1].x());
-        return c.last().x();
+        qsizetype i = 1;
+        while (i < c.size() - 1 && (rising ? volts > c[i].y() : volts < c[i].y()))
+            ++i;
+        const auto &low = c[i - 1], &high = c[i];
+        const double t = (volts - low.y()) / (high.y() - low.y());
+        return low.x() + (clamp ? std::clamp(t, 0.0, 1.0) : t) * (high.x() - low.x());
     }
     const double span = m_config.voltsAtMax - m_config.voltsAtMin;
-    const double t = std::clamp((volts - m_config.voltsAtMin) / span, 0.0, 1.0);
-    return m_config.physMin + t * (m_config.physMax - m_config.physMin);
+    const double t = (volts - m_config.voltsAtMin) / span;
+    return m_config.physMin + (clamp ? std::clamp(t, 0.0, 1.0) : t) * (m_config.physMax - m_config.physMin);
 }
 
 void Sensor::setCircuitVoltage(double volts)
@@ -286,10 +286,8 @@ void SensorSet::update(const VehicleModel &vehicle, const DriverInputs &driver, 
         sas.update(vehicle.steeringWheelAngle() + vehicle.sasMountOffset, nowMs);
         yaw.update(vehicle.yawRate(), nowMs);
     }
-    if (maf.config().fitted) {
-        maf.update(vehicle.airMassGps(), nowMs);
-        o2.update(vehicle.o2SensorVolts(), nowMs);
-    }
+    if (maf.config().fitted) maf.update(vehicle.airMassGps(), nowMs);
+    if (o2.config().fitted) o2.update(vehicle.o2SensorVolts(), nowMs);
     if (iat.config().fitted) iat.update(vehicle.intakeAirTemp(), nowMs);
     if (map.config().fitted) map.update(vehicle.manifoldPressureKpa(), nowMs);
     if (tpsB.config().fitted) tpsB.update(vehicle.throttlePos() * 100.0, nowMs);
@@ -330,8 +328,7 @@ void SensorSet::fitCircuit(const QJsonObject &sensors)
 {
     for (auto it = sensors.begin(); it != sensors.end(); ++it) {
         Sensor *s = circuitSensor(it.key());
-        // The air flow meter belongs to the engine OBD pack; without it the wiring stays unread.
-        if (!s || (s == &maf && !maf.config().fitted)) continue;
+        if (!s) continue;
         Sensor::Config c = s->config();
         c.fitted = c.wired = true;
         const auto input = it.value().toObject();
@@ -399,9 +396,8 @@ void SensorSet::fitEngineObd(bool fitted)
 QList<Sensor *> SensorSet::all()
 {
     // Table order: wheels, then the engine and transmission sensors.
-    QList<Sensor *> list{&wss[0], &wss[1], &wss[2], &wss[3], &ckp, &ect, &iat, &map, &tps, &tpsB, &appA, &appB};
-    if (maf.config().fitted)
-        list << &maf << &o2;
+    QList<Sensor *> list{&wss[0], &wss[1], &wss[2], &wss[3], &ckp, &ect, &iat, &map,
+        &tps, &tpsB, &appA, &appB, &maf, &o2};
     if (sas.config().fitted)
         list << &sas << &yaw;
     list << &eop << &fls << &tft << &gearPos << &stand << &clutchSwitch << &stopSwitch << &tilt;
