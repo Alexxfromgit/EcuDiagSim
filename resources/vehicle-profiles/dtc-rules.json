@@ -3,6 +3,8 @@
   "reserved": ["P1601", "P1602", "P1603", "P1604"],
   "monitors": {
     "eld_low": "eld",
-    "eld_high": "eld"
+    "eld_high": "eld",
+    "etcs_relay_on": "etcs_power",
+    "etcs_relay_off": "etcs_power"
   }
 }
