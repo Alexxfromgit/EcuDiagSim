@@ -63,6 +63,12 @@ const QList<DtcCatalogEntry> &dtcCatalog()
         {P2128, "ECM", "Accelerator pedal position sensor B circuit high",
             "Wired sensor input at or above its high limit for 0.2 s: sensor return open. The debounce is a "
             "simulator estimate."},
+        {P2184, "ECM", "Engine coolant temperature sensor 2 circuit low",
+            "Wired sensor input at or below its low limit for 2 s: signal shorted to ground. The debounce is a "
+            "simulator estimate."},
+        {P2185, "ECM", "Engine coolant temperature sensor 2 circuit high",
+            "Wired sensor input at or above its high limit for 2 s: sensor, signal or return open. The debounce "
+            "is a simulator estimate."},
         {P2138, "ECM", "Accelerator pedal position sensor A/B voltage correlation",
             "Both tracks in range but more than 10 % apart for 0.5 s. The tolerance and debounce are "
             "simulator estimates."},
