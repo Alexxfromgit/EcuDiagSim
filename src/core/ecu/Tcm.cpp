@@ -66,7 +66,7 @@ void Tcm::onWake()
 void Tcm::onSleep()
 {
     // Unpowered solenoids: the hydraulics fall back to a fixed gear.
-    m_ctx.vehicle.gearCmd = kLimpGear;
+    m_ctx.vehicle.gearCmd = std::min(kLimpGear, m_ctx.vehicle.params().gearCount);
 }
 
 void Tcm::task20ms()
@@ -93,10 +93,10 @@ void Tcm::task20ms()
     if (driver.selector == Selector::D) {
         int target = m_gear;
         if (m_limp) {
-            target = kLimpGear;
+            target = std::min(kLimpGear, m_ctx.vehicle.params().gearCount);
         } else {
             const double factor = 1.0 + 2.0 * pedal; // more pedal = later upshift, earlier kick-down
-            if (m_gear < VehicleModel::kGearCount && m_speed > kUpshift[m_gear] * factor)
+            if (m_gear < m_ctx.vehicle.params().gearCount && m_speed > kUpshift[m_gear] * factor)
                 target = m_gear + 1;
             else if (m_gear > 1 && m_speed < kUpshift[m_gear - 1] * factor * 0.7)
                 target = m_gear - 1;

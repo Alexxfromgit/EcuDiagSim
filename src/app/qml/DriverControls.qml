@@ -105,7 +105,7 @@ Panel {
             Item { Layout.fillWidth: true }
             Text {
                 text: root.v.fuel.toFixed(1) + " l"
-                color: root.v.fuel < 7 ? Theme.warn : Theme.textDim
+                color: root.v.fuel < root.v.lowFuelThreshold ? Theme.warn : Theme.textDim
                 font { family: Theme.mono; pixelSize: 11 }
                 ToolTip.visible: fuelHover.hovered
                 ToolTip.text: "Fuel really in the tank, and what the injectors deliver now: "
@@ -180,13 +180,12 @@ Panel {
             spacing: 8
             Caption { text: "Selector" }
             Repeater {
-                model: ["P", "R", "N", "D"]
+                model: App.reverseGear ? [0, 1, 2, 3] : [0, 2, 3]
                 Button {
-                    required property int index
-                    required property string modelData
-                    text: modelData; implicitWidth: 44
-                    checkable: true; checked: App.selector === index; highlighted: checked
-                    onClicked: App.selector = index
+                    required property int modelData
+                    text: ["P", "R", "N", "D"][modelData]; implicitWidth: 44
+                    checkable: true; checked: App.selector === modelData; highlighted: checked
+                    onClicked: App.selector = modelData
                 }
             }
             Text {
@@ -204,8 +203,9 @@ Panel {
                 Layout.fillWidth: true
                 spacing: 4
                 Repeater {
-                    // Gear numbers: -1 R (if fitted), 0 N, 1..6.
-                    model: App.reverseGear ? [-1, 0, 1, 2, 3, 4, 5, 6] : [0, 1, 2, 3, 4, 5, 6]
+                    // Gear numbers: -1 R (if fitted), 0 N, then the profile's forward gears.
+                    model: (App.reverseGear ? [-1, 0] : [0]).concat(
+                        Array.from({length: App.gearCount}, (_, i) => i + 1))
                     // Not checkable: the highlight follows the gear the controller accepted, so a
                     // refused shift (clutch, reverse, sequential order) never shows as selected.
                     Button {

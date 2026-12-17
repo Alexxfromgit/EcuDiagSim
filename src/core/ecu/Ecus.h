@@ -3,6 +3,7 @@
 #include "ecu/Ecu.h"
 
 #include <array>
+#include <cmath>
 #include <optional>
 
 namespace ecusim {
@@ -143,7 +144,9 @@ private:
 class AbsEcu : public Ecu
 {
 public:
-    static constexpr int kDefaultCircumferenceMm = 1948; ///< 2 pi x 0.31 m, the fitted tyres
+    static constexpr int kDefaultCircumferenceMm = 1948; ///< 2 pi x 0.31 m, the generic vehicles' tyres
+    /// Rolling circumference of tyres with this radius, as coded in DID 0x0100.
+    static int circumferenceFor(double wheelRadiusM) { return static_cast<int>(std::lround(2000.0 * 3.141592653589793 * wheelRadiusM)); }
     static constexpr quint8 kDefaultFlags = 0x00;
     static constexpr quint8 kFlagEsc = 0x01;
     static constexpr quint16 kSasCalibration = 0x0401; ///< routine id
@@ -159,6 +162,8 @@ public:
     void setCodingBlank(bool blank) override;
     bool codingBlank() const { return m_codingBlank; }
     int circumferenceMm() const { return m_circumferenceMm; }
+    /// The coding of the tyres actually fitted: the factory value and the speed reference.
+    int factoryCircumferenceMm() const { return m_factoryCircumferenceMm; }
     bool lampOn() const { return m_lamp; }
     double vehicleSpeed() const { return m_speed; }
     bool wheelValid(int i) const { return m_valid[static_cast<size_t>(i)]; }
@@ -176,6 +181,7 @@ private:
 
     // Variant coding, DID 0x0100: flags (bit0 stability control fitted), rolling circumference in mm.
     quint8 m_codingFlags = kDefaultFlags;
+    int m_factoryCircumferenceMm = kDefaultCircumferenceMm;
     int m_circumferenceMm = kDefaultCircumferenceMm;
     bool m_codingBlank = false;
     std::array<double, 4> m_wheel{};

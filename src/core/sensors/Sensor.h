@@ -13,6 +13,7 @@ namespace ecusim {
 
 class VehicleModel;
 struct DriverInputs;
+struct VehicleParameters;
 
 /// All fault kinds the simulator can inject. The first block applies to sensors,
 /// the second to other components (actuators, ECUs, the bus).
@@ -152,6 +153,7 @@ struct SensorSet
     /// temperature sensor without an automatic gearbox, a gear position sensor with a manual
     /// one, two wheels and rider switches on a motorcycle.
     void fitKind(VehicleKind kind);
+    void fitParameters(const VehicleParameters &parameters);
     bool riderControls() const { return stand.config().fitted; }
     void fitEsc(bool fitted);
     std::array<TpmsSensor, 4> tpms{{{0x1A2B3C11, 0x1A2B3C11, 0x1A2B3C11}, {0x1A2B3C22, 0x1A2B3C22, 0x1A2B3C22},

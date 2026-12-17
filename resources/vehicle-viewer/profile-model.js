@@ -2,13 +2,42 @@ import * as THREE from "./vendor/three.module.min.js";
 import { GLTFLoader } from "./vendor/GLTFLoader.js";
 import { isMotorcycle, locationsFor, modelCredit } from "./vehicle-state.js";
 
+// Fit the grounded model's bounding box within 90% of the viewport, including the camera's
+// view offset. Measure corners along the preset's camera axes before choosing the distance.
+export function fitModelDistance(camera, target, direction, [halfWidth, height, halfLength]) {
+    const oriented = camera.clone();
+    oriented.position.copy(target).add(direction);
+    oriented.lookAt(target);
+    const inverse = oriented.quaternion.invert();
+    const projection = camera.projectionMatrix.elements;
+    const margin = .9;
+    const corner = new THREE.Vector3();
+    let distance = 0;
+    for (const x of [-halfWidth, halfWidth]) {
+        for (const y of [0, height]) {
+            for (const z of [-halfLength, halfLength]) {
+                corner.set(x, y, z).sub(target).applyQuaternion(inverse);
+                const horizontal = projection[0] * corner.x;
+                const vertical = projection[5] * corner.y;
+                const depth = Math.max(camera.near,
+                    horizontal / (margin + projection[8]), -horizontal / (margin - projection[8]),
+                    vertical / (margin + projection[9]), -vertical / (margin - projection[9]));
+                distance = Math.max(distance, corner.z + depth);
+            }
+        }
+    }
+    return distance;
+}
+
 // An add-on vehicle: a procedural placeholder of its simulation's class until its GLB is loaded.
 // These assemblies annotate the training simulation; they are not OEM CAD or service locations.
-export function createProfileVehicle(simulation) {
+export function createProfileVehicle(simulation, profile = null, lengthM = null) {
     const bike = isMotorcycle(simulation);
     const root = new THREE.Group(), shell = new THREE.Group(), components = new THREE.Group();
     root.name = simulation; root.add(shell, components);
     let diagnosticMode = true, snapshot = {}, loaded = false, credit = { text: "EcuDiagSim training geometry", detail: "Procedural training model" };
+    // Camera framing: half width, height and half length of the placeholder, then of the loaded model.
+    let frame = bike ? [.48, 1.35, 1.18] : [1.0, 1.5, 2.4];
     const originals = new Map();
     const box = (size, position, color, parent = shell) => {
         const mesh = new THREE.Mesh(new THREE.BoxGeometry(...size), new THREE.MeshStandardMaterial({ color, roughness: .4, metalness: .35 }));
@@ -30,7 +59,9 @@ export function createProfileVehicle(simulation) {
             tyre.rotation.z = Math.PI / 2; tyre.position.set(x, .32, z); shell.add(tyre);
         }
     }
-    const positions = locationsFor(simulation);
+    const positions = profile?.profileVersion
+        ? Object.fromEntries(Object.entries(profile.markers ?? {}).map(([id, record]) => [id, record.value]))
+        : locationsFor(simulation);
     const parts = new Map();
     for (const id of ["ecm", "abs", "bcm", "ipc", "ckp", "ect", "tps", "eop", "fls", "gear_position", "side_stand", "clutch_switch", "engine_stop", "tilt"]) {
         if (!positions[id]) continue;
@@ -81,25 +112,30 @@ export function createProfileVehicle(simulation) {
         });
         const gltf = await new GLTFLoader(manager).parseAsync(buffer, "");
         credit = modelCredit(json.asset?.extras);
-        const imported = gltf.scene;
+        const imported = new THREE.Group();
+        imported.add(gltf.scene);
+        const rotation = profile?.modelRotationDeg?.value;
+        if (rotation) imported.rotation.set(...rotation.map(THREE.MathUtils.degToRad));
         // Preserve authored transforms and materials; normalize units, ground and heading only.
         let bounds = new THREE.Box3().setFromObject(imported), size = bounds.getSize(new THREE.Vector3());
-        if (size.x > size.z) imported.rotation.y += Math.PI / 2;
+        if (!rotation && size.x > size.z) imported.rotation.y += Math.PI / 2;
         imported.updateMatrixWorld(true);
         bounds.setFromObject(imported); size = bounds.getSize(new THREE.Vector3());
         if (!Number.isFinite(size.z) || size.z <= 0) { disposeObject(imported); throw new Error("Model has no visible geometry"); }
-        imported.scale.multiplyScalar((bike ? 2.1 : 4.6) / size.z);
+        imported.scale.multiplyScalar((lengthM ?? (bike ? 2.1 : 4.6)) / size.z);
         imported.updateMatrixWorld(true); bounds.setFromObject(imported);
         const center = bounds.getCenter(new THREE.Vector3());
         imported.position.add(new THREE.Vector3(-center.x, -bounds.min.y, -center.z));
+        imported.updateMatrixWorld(true); bounds.setFromObject(imported);
         imported.traverse(object => { if (object.isMesh) { object.castShadow = true; object.receiveShadow = true; } });
         for (const child of [...shell.children]) { shell.remove(child); disposeObject(child); }
         originals.clear(); shell.add(imported); loaded = true;
+        frame = [Math.max(-bounds.min.x, bounds.max.x), bounds.max.y, Math.max(-bounds.min.z, bounds.max.z)];
         remember(); diagnostic(diagnosticMode); applyState(snapshot);
     }
     remember(); diagnostic(true);
     return { root, shell, parts, load, diagnostic, applyState, hasMotion: () => false, advance() {},
-        get loaded() { return loaded; }, get credit() { return credit; }, bounds: bike ? [.48, 1.35, 1.18] : [1.0, 1.5, 2.4] };
+        get loaded() { return loaded; }, get credit() { return credit; }, get bounds() { return frame; } };
 }
 
 export function disposeObject(root) {

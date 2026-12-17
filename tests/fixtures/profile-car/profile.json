@@ -1,0 +1,273 @@
+{
+  "profileVersion": 1,
+  "simulation": "automatic-car",
+  "summary": "Synthetic automatic car for the test suite: starting, fuel, charging, lighting, sensor, electronic throttle and heater circuits with a battery model. Values are illustrative.",
+  "sources": {
+    "fixture": {
+      "title": "Synthetic test fixture",
+      "reference": "tests/fixtures/README.md"
+    }
+  },
+  "parameters": {
+    "lengthM": {
+      "value": 4.725,
+      "status": "documented",
+      "source": "fixture",
+      "locator": "Synthetic test fixture",
+      "note": "Synthetic value for the test suite; not a specification of any vehicle."
+    },
+    "wheelbaseM": {
+      "value": 2.705,
+      "status": "documented",
+      "source": "fixture",
+      "locator": "Synthetic test fixture",
+      "note": "Synthetic value for the test suite; not a specification of any vehicle."
+    },
+    "trackM": {
+      "value": 1.5875,
+      "status": "derived",
+      "source": "fixture",
+      "locator": "Synthetic test fixture",
+      "note": "Synthetic value for the test suite; not a specification of any vehicle."
+    },
+    "displacementL": {
+      "value": 2.354,
+      "status": "documented",
+      "source": "fixture",
+      "locator": "Synthetic test fixture",
+      "note": "Synthetic value for the test suite; not a specification of any vehicle."
+    },
+    "tankL": {
+      "value": 65,
+      "status": "documented",
+      "source": "fixture",
+      "locator": "Synthetic test fixture",
+      "note": "Synthetic value for the test suite; not a specification of any vehicle."
+    },
+    "massKg": {
+      "value": 1560,
+      "status": "estimated",
+      "source": "fixture",
+      "locator": "Synthetic test fixture",
+      "note": "Synthetic value for the test suite; not a specification of any vehicle."
+    },
+    "wheelRadiusM": {
+      "value": 0.33435,
+      "status": "estimated",
+      "source": "fixture",
+      "locator": "Synthetic test fixture",
+      "note": "Synthetic value for the test suite; not a specification of any vehicle."
+    },
+    "peakTorqueNm": {
+      "value": 234,
+      "status": "estimated",
+      "source": "fixture",
+      "locator": "Synthetic test fixture",
+      "note": "Synthetic value for the test suite; not a specification of any vehicle."
+    },
+    "peakTorqueRpm": {
+      "value": 4500,
+      "status": "estimated",
+      "source": "fixture",
+      "locator": "Synthetic test fixture",
+      "note": "Synthetic value for the test suite; not a specification of any vehicle."
+    },
+    "redlineRpm": {
+      "value": 7200,
+      "status": "estimated",
+      "source": "fixture",
+      "locator": "Synthetic test fixture",
+      "note": "Synthetic value for the test suite; not a specification of any vehicle."
+    },
+    "idleRpm": {
+      "value": 750,
+      "status": "estimated",
+      "source": "fixture",
+      "locator": "Synthetic test fixture",
+      "note": "Synthetic value for the test suite; not a specification of any vehicle."
+    },
+    "ratios": {
+      "value": [
+        2.651,
+        1.613,
+        1.081,
+        0.772,
+        0.566
+      ],
+      "status": "estimated",
+      "source": "fixture",
+      "locator": "Synthetic test fixture",
+      "note": "Synthetic value for the test suite; not a specification of any vehicle."
+    },
+    "finalDrive": {
+      "value": 4.437,
+      "status": "estimated",
+      "source": "fixture",
+      "locator": "Synthetic test fixture",
+      "note": "Synthetic value for the test suite; not a specification of any vehicle."
+    },
+    "reverseRatio": {
+      "value": 2.0,
+      "status": "estimated",
+      "source": "fixture",
+      "locator": "Synthetic test fixture",
+      "note": "Synthetic value for the test suite; not a specification of any vehicle."
+    }
+  },
+  "markers": {
+    "wss_fl": {
+      "value": [
+        -0.7925,
+        0.33435,
+        -1.35
+      ],
+      "status": "estimated",
+      "source": "fixture",
+      "locator": "Synthetic test fixture",
+      "note": "Synthetic value for the test suite; not a specification of any vehicle."
+    },
+    "wss_fr": {
+      "value": [
+        0.7925,
+        0.33435,
+        -1.35
+      ],
+      "status": "estimated",
+      "source": "fixture",
+      "locator": "Synthetic test fixture",
+      "note": "Synthetic value for the test suite; not a specification of any vehicle."
+    },
+    "wss_rl": {
+      "value": [
+        -0.795,
+        0.33435,
+        1.355
+      ],
+      "status": "estimated",
+      "source": "fixture",
+      "locator": "Synthetic test fixture",
+      "note": "Synthetic value for the test suite; not a specification of any vehicle."
+    },
+    "wss_rr": {
+      "value": [
+        0.795,
+        0.33435,
+        1.355
+      ],
+      "status": "estimated",
+      "source": "fixture",
+      "locator": "Synthetic test fixture",
+      "note": "Synthetic value for the test suite; not a specification of any vehicle."
+    },
+    "ecm": {
+      "value": [
+        -0.6,
+        0.75,
+        -1.62
+      ],
+      "status": "estimated",
+      "source": "fixture",
+      "locator": "Synthetic test fixture",
+      "note": "Synthetic value for the test suite; not a specification of any vehicle."
+    },
+    "abs": {
+      "value": [
+        0.6,
+        0.72,
+        -1.3
+      ],
+      "status": "estimated",
+      "source": "fixture",
+      "locator": "Synthetic test fixture",
+      "note": "Synthetic value for the test suite; not a specification of any vehicle."
+    },
+    "bcm": {
+      "value": [
+        -0.65,
+        0.48,
+        -0.69
+      ],
+      "status": "estimated",
+      "source": "fixture",
+      "locator": "Synthetic test fixture",
+      "note": "Synthetic value for the test suite; not a specification of any vehicle."
+    },
+    "ipc": {
+      "value": [
+        -0.42,
+        1.0,
+        -0.62
+      ],
+      "status": "estimated",
+      "source": "fixture",
+      "locator": "Synthetic test fixture",
+      "note": "Synthetic value for the test suite; not a specification of any vehicle."
+    },
+    "fls": {
+      "value": [
+        0.0,
+        0.34,
+        0.97
+      ],
+      "status": "estimated",
+      "source": "fixture",
+      "locator": "Synthetic test fixture",
+      "note": "Synthetic value for the test suite; not a specification of any vehicle."
+    },
+    "airbag_driver": {
+      "value": [
+        -0.42,
+        0.95,
+        -0.4
+      ],
+      "status": "estimated",
+      "source": "fixture",
+      "locator": "Synthetic test fixture",
+      "note": "Synthetic value for the test suite; not a specification of any vehicle."
+    },
+    "airbag_passenger": {
+      "value": [
+        0.4,
+        1.0,
+        -0.63
+      ],
+      "status": "estimated",
+      "source": "fixture",
+      "locator": "Synthetic test fixture",
+      "note": "Synthetic value for the test suite; not a specification of any vehicle."
+    },
+    "belt_switch": {
+      "value": [
+        -0.18,
+        0.55,
+        0.14
+      ],
+      "status": "estimated",
+      "source": "fixture",
+      "locator": "Synthetic test fixture",
+      "note": "Synthetic value for the test suite; not a specification of any vehicle."
+    },
+    "park_brake_switch": {
+      "value": [
+        0,
+        0.53,
+        -0.08
+      ],
+      "status": "estimated",
+      "source": "fixture",
+      "locator": "Synthetic test fixture",
+      "note": "Synthetic value for the test suite; not a specification of any vehicle."
+    }
+  },
+  "modelRotationDeg": {
+    "value": [
+      90,
+      180,
+      0
+    ],
+    "status": "derived",
+    "source": "fixture",
+    "locator": "Synthetic test fixture",
+    "note": "Synthetic value for the test suite; not a specification of any vehicle."
+  }
+}

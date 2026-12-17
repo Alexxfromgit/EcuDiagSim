@@ -1,16 +1,21 @@
 #pragma once
 
+#include <QFuture>
 #include <QJsonArray>
 #include <QJsonObject>
 #include <QList>
 #include <QString>
 #include <QStringList>
 
+#include <atomic>
 #include <functional>
+#include <memory>
+#include <utility>
 
 namespace ecusim {
 
 class Simulation;
+class VehicleConfig;
 struct DiagResult;
 
 struct ScenarioLogEntry
@@ -36,6 +41,17 @@ public:
     /// the automatic car for lessons without one.
     static QStringList lessonSimulations(const QJsonObject &lesson);
     bool loadJson(const QByteArray &json, QString *error = nullptr);
+    /// Runs a lesson on a simulation of its own: `config` plus the equipment the lesson lists, as
+    /// the app runs it. True when it passes. Lessons written for the generic vehicles are checked
+    /// this way before they are offered for a vehicle profile with other physics.
+    /// Setting `cancel` abandons the run at the next step and counts it as not passing.
+    static bool passesOn(const VehicleConfig &config, const QByteArray &json,
+        const std::atomic_bool *cancel = nullptr);
+    static constexpr int kMaxLessonMs = 300'000; ///< simulated time after which a lesson counts as stuck
+    /// passesOn() for each lesson (path, JSON), side by side on the thread pool. The result lists
+    /// the paths that pass, in the given order; setting `cancel` abandons the lessons still running.
+    static QFuture<QStringList> passingLessons(const VehicleConfig &config,
+        QList<std::pair<QString, QByteArray>> lessons, std::shared_ptr<const std::atomic_bool> cancel);
 
     void start();
     void stop();

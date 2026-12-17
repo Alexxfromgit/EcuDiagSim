@@ -9,11 +9,14 @@ Panel {
     property int selectedIndex: 0
     readonly property var targets: App.faultTargets
     readonly property var target: targets[selectedIndex] ?? null
+    // Read once: each read through target goes back to App.faultTargets.
+    readonly property string targetId: target ? target.id : ""
     readonly property var liveSensor: {
-        if (!target)
+        const id = root.targetId
+        if (id === "")
             return null
         for (const s of App.sensors)
-            if (s.id === target.id)
+            if (s.id === id)
                 return s
         return null
     }
