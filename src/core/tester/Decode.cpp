@@ -75,6 +75,10 @@ const QList<DidInfo> &didCatalog()
         {0x1037, "Throttle position sensor B voltage", DidInfo::U16, 2, 0.001, 0, "V"},
         {0x1038, "Pedal position sensor A voltage", DidInfo::U16, 2, 0.001, 0, "V"},
         {0x1039, "Pedal position sensor B voltage", DidInfo::U16, 2, 0.001, 0, "V"},
+        {0x103A, "Oil pressure switch input voltage", DidInfo::U16, 2, 0.001, 0, "V"},
+        {0x103B, "Oil pressure switch (1 = closed, low pressure)", DidInfo::U8, 1, 1, 0, ""},
+        {0x103C, "Coolant temperature sensor 2 voltage", DidInfo::U16, 2, 0.001, 0, "V"},
+        {0x103D, "Crankshaft position sensor input average voltage", DidInfo::U16, 2, 0.001, 0, "V"},
         // TCM
         {0x2001, "Current gear", DidInfo::U8, 1, 1, 0, ""},
         {0x2002, "Transmission fluid temperature", DidInfo::U8, 1, 1, -40, "°C"},
