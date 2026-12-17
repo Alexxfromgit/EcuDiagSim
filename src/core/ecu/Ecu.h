@@ -79,7 +79,8 @@ public:
 
     // fault injection
     void setPowerFault(bool lost) { m_powerFault = lost; }
-    bool powerFault() const { return m_powerFault; }
+    bool powerFault() const { return m_powerFault || !m_circuitSupply; }
+    void setCircuitSupply(bool available) { m_circuitSupply = available; }
     void setBusOff(bool off) { m_busOff = off; }
     bool busOff() const { return m_busOff; }
 
@@ -144,6 +145,7 @@ private:
     bool m_awake = false;
     bool m_cycle = false;
     bool m_powerFault = false;
+    bool m_circuitSupply = true;
     bool m_busOff = false;
 };
 
