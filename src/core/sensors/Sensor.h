@@ -175,6 +175,9 @@ struct SensorSet
     Sensor tpsB;               ///< throttle position track B (ECM)
     Sensor appA;               ///< accelerator pedal position track A (ECM)
     Sensor appB;               ///< accelerator pedal position track B (ECM)
+    Sensor cmpA;               ///< camshaft position sensor A (intake, VTC) (ECM)
+    Sensor cmpB;               ///< camshaft position sensor B (exhaust) (ECM)
+    Sensor ks;                 ///< knock sensor: activity while the engine turns (ECM)
     // motorcycle rider interlock switches (fitted only on a motorcycle), 0 = off, 1 = active
     Sensor stand;              ///< side stand switch: 1 = stand down (ECM)
     Sensor clutchSwitch;       ///< clutch lever switch: 1 = lever pulled (ECM)
