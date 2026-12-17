@@ -51,7 +51,8 @@ This is a teaching tool, so what it shows has to be right:
 - **Standards first.** Protocol behaviour (ISO 15765-2, ISO 14229-1, SAE J1979, SAE J2012) should
   follow the standard. Where the simulator simplifies on purpose, say so in the docs.
 - **One source of truth.** CAN signals are defined only in `resources/dbc/vehicle.dbc`; DTC texts only in
-  `src/core/diag/DtcCatalog.cpp`. Update `docs/` when you change either.
+  `src/core/diag/DtcCatalog.cpp`, except manufacturer-specific codes that an add-on's vehicle profile
+  assigns (see [add-ons](docs/addons.md)). Update `docs/` when you change either.
 - **Lessons are tests.** Every scenario in `resources/scenarios/` runs in `tst_scenarios`; a new lesson
   needs a guide in `docs/lessons/`.
 

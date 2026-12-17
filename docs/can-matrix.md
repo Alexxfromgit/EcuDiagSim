@@ -77,6 +77,8 @@ The vehicle speed is the mean of the valid wheels and stays valid with at least 
 | EngineRunning | 10 | 1 | |
 | EngineLimp | 11 | 1 | throttle opening limited |
 | MilFlash | 12 | 1 | catalyst-damaging misfire: the MIL flashes |
+| ChargeWarnReq | 13 | 1 | charge lamp request from the PCM's alternator L input |
+| ChargeWarnValid | 14 | 1 | the PCM monitors the alternator L terminal and owns the charge lamp |
 
 ### 0x310 ECM_Fuel
 

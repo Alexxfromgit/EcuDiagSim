@@ -64,6 +64,18 @@ An O2 sensor that sits at its 0.45 V bias for 3 s while the loop drives the mixt
 dead: the ECM leaves closed loop instead of chasing it, and the long-term trim only learns while the
 sensor switches.
 
+### Wired vehicle-profile circuits
+
+An add-on's [vehicle profile](addons.md#vehicle-profiles-schema-2) can wire the engine controller's
+inputs through its own circuit. Monitors for those inputs run only when the circuit wires them.
+Where SAE J2012 has no code for a monitor, the profile assigns a manufacturer-controlled one and
+its scan-tool title; the application has no built-in text for it.
+
+| Monitor | Code | Detection | Trips |
+|---|---|---|---|
+| `eld_low` | from the profile | electrical load detector input < 0.08 V for 3 s with the controller powered | 1 |
+| `eld_high` | from the profile | electrical load detector input > 4.92 V for 3 s with the controller powered | 1 |
+
 ## TCM — transmission
 
 | Code | Description | Detection | Trips | Reaction |
