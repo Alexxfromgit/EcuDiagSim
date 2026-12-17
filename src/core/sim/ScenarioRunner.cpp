@@ -1,8 +1,10 @@
 #include "sim/ScenarioRunner.h"
 
 #include "sim/Simulation.h"
+#include "ecu/Ecus.h"
 
 #include <QFile>
+#include <QtConcurrent/QtConcurrent>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QStringList>
@@ -10,6 +12,22 @@
 #include <cmath>
 
 namespace ecusim {
+
+namespace {
+/// Tokens a lesson can use in UDS requests and expected responses for values of the vehicle it
+/// runs on: {absFactoryCoding} is the ABS variant coding of the fitted tyres and equipment
+/// (flags, rolling circumference in mm), e.g. "00 07 9C" for the generic sedan.
+QString expandTokens(QString text, Simulation &sim)
+{
+    static const QString absCoding = QStringLiteral("{absFactoryCoding}");
+    if (text.contains(absCoding)) {
+        const int mm = sim.abs().factoryCircumferenceMm();
+        text.replace(absCoding, QStringLiteral("%1 %2 %3").arg(sim.abs().defaultFlags(), 2, 16, QLatin1Char('0'))
+                                    .arg(mm >> 8, 2, 16, QLatin1Char('0')).arg(mm & 0xFF, 2, 16, QLatin1Char('0')));
+    }
+    return text;
+}
+} // namespace
 
 ScenarioRunner::ScenarioRunner(Simulation &sim)
     : m_sim(sim)
@@ -37,6 +55,43 @@ QStringList ScenarioRunner::lessonSimulations(const QJsonObject &lesson)
     for (const QJsonValue &v : value.toArray())
         kinds.append(v.toString());
     return kinds;
+}
+
+bool ScenarioRunner::passesOn(const VehicleConfig &config, const QByteArray &json, const std::atomic_bool *cancel)
+{
+    const auto cancelled = [cancel] { return cancel && cancel->load(std::memory_order_relaxed); };
+    if (cancelled())
+        return false;
+    const QJsonObject lesson = QJsonDocument::fromJson(json).object();
+    Simulation sim(config.united(VehicleConfig::fromJson(lesson.value(QLatin1String("equipment")).toArray())));
+    if (!sim.scenario().loadJson(json))
+        return false;
+    sim.scenario().start();
+    sim.runUntil([&] { return sim.scenario().finished() || cancelled(); }, kMaxLessonMs);
+    return !cancelled() && sim.scenario().state() == State::Passed;
+}
+
+QFuture<QStringList> ScenarioRunner::passingLessons(const VehicleConfig &config,
+    QList<std::pair<QString, QByteArray>> lessons, std::shared_ptr<const std::atomic_bool> cancel)
+{
+    // Each lesson builds its own Simulation from copies: nothing is shared with the caller's or
+    // between lessons, so they run in parallel. One task per lesson, below the default priority,
+    // hands a thread back after each lesson: an add-on scan queued meanwhile is not held up.
+    QStringList paths;
+    QList<QFuture<bool>> runs;
+    for (auto &[path, json] : lessons) {
+        paths.append(path);
+        runs.append(QtConcurrent::task([config, json = std::move(json), cancel] {
+            return passesOn(config, json, cancel.get());
+        }).withPriority(-1).spawn());
+    }
+    return QtFuture::whenAll(runs.begin(), runs.end()).then([paths](const QList<QFuture<bool>> &done) {
+        QStringList passed;
+        for (qsizetype i = 0; i < done.size(); ++i)
+            if (done.at(i).result())
+                passed.append(paths.at(i));
+        return passed;
+    });
 }
 
 bool ScenarioRunner::loadJson(const QByteArray &json, QString *error)
@@ -190,17 +245,20 @@ void ScenarioRunner::execute(const QJsonObject &step)
         m_sim.vehicle().setTransTemp(75.0);
         act(QStringLiteral("Engine and transmission at operating temperature"));
     } else if (action == QLatin1String("selector")) {
-        const int index = static_cast<int>(QStringLiteral("PRND").indexOf(value.toString().toUpper()));
+        const QString position = value.toString().toUpper();
+        const int index = position.size() == 1 ? static_cast<int>(QStringLiteral("PRND").indexOf(position)) : -1;
         if (index < 0) {
             fail(QStringLiteral("Unknown selector position '%1'").arg(value.toString()));
+        } else if (static_cast<Selector>(index) == Selector::R && m_sim.vehicle().params().reverseRatio <= 0.0) {
+            fail(QStringLiteral("Reverse is unavailable on this vehicle."));
         } else {
             driver.selector = static_cast<Selector>(index);
-            act(QStringLiteral("Selector %1").arg(value.toString().toUpper()));
+            act(QStringLiteral("Selector %1").arg(position));
         }
     } else if (action == QLatin1String("manualGear")) {
         const int gear = value.toInt();
         const bool reverse = m_sim.vehicle().params().reverseRatio > 0.0;
-        if (!m_sim.config().manual() || driver.clutch < DriverInputs::kClutchDisengaged || gear < (reverse ? -1 : 0) || gear > 6
+        if (!m_sim.config().manual() || driver.clutch < DriverInputs::kClutchDisengaged || gear < (reverse ? -1 : 0) || gear > m_sim.vehicle().params().gearCount
             || !shiftReachable(m_sim.vehicle().params(), driver.manualGear, gear)
             || ((gear < 0 || driver.manualGear < 0) && m_sim.vehicle().speedKph() > 1)) {
             fail(QStringLiteral("Manual shift requires a valid gear one lever stroke away on a sequential gearbox, "
@@ -467,7 +525,7 @@ void ScenarioRunner::sendUds(const QJsonObject &step)
 {
     const QString ecuName = step.value(QLatin1String("ecu")).toString();
     const quint32 id = DiagnosticTester::requestIdForEcu(ecuName);
-    const QByteArray request = fromHex(step.value(QLatin1String("request")).toString());
+    const QByteArray request = fromHex(expandTokens(step.value(QLatin1String("request")).toString(), m_sim));
     if (id == 0 || request.isEmpty()) {
         fail(QStringLiteral("Bad uds step: ecu '%1', request '%2'")
                  .arg(ecuName, step.value(QLatin1String("request")).toString()));
@@ -499,7 +557,7 @@ void ScenarioRunner::checkUds(const QJsonObject &step, const DiagResult &result)
 
     // A typo in an expectation must not turn into "matches anything".
     const auto parse = [this](const char *key, const QString &text, QString *target) {
-        const QByteArray bytes = fromHex(text);
+        const QByteArray bytes = fromHex(expandTokens(text, m_sim));
         if (bytes.isEmpty()) {
             fail(QStringLiteral("Invalid hex in \"%1\": '%2'").arg(QLatin1String(key), text));
             return false;

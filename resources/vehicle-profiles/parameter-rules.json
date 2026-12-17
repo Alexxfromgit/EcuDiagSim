@@ -1,0 +1,19 @@
+{
+  "massKg": [50, 10000],
+  "wheelRadiusM": [0.26, 0.38],
+  "wheelbaseM": [0.5, 8],
+  "trackM": [0, 4],
+  "lengthM": [1, 12],
+  "displacementL": [0.05, 10],
+  "idleRpm": [400, 2500],
+  "redlineRpm": [3000, 15800],
+  "ckpMaxRpm": [3000, 16000],
+  "peakTorqueNm": [5, 1500],
+  "peakTorqueRpm": [500, 18000],
+  "torqueSpanRpm": [1000, 25000],
+  "tankL": [1, 250],
+  "startFuelL": [0, 250],
+  "lowFuelL": [0, 100],
+  "finalDrive": [0.5, 15],
+  "reverseRatio": [0, 15]
+}

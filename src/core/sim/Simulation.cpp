@@ -15,6 +15,7 @@ Simulation::Simulation(const VehicleConfig &config)
     m_sensors.fitEngineObd(m_config.has(Equipment::EngineObd));
     m_sensors.fitEsc(m_config.has(Equipment::Esc));
     m_sensors.fitKind(m_config.kind());
+    m_sensors.fitParameters(m_config.parameters());
     if (m_config.manual())
         m_driver.selector = Selector::N; // the selector mirrors the manual gear: neutral
     m_ctx = std::make_unique<SimContext>(SimContext{m_bus, m_dbc, m_vehicle, m_driver, m_sensors, m_config});
@@ -88,6 +89,9 @@ void Simulation::requestEngineStart()
 void Simulation::step()
 {
     const qint64 ms = nowMs();
+
+    if (m_driver.selector == Selector::R && m_vehicle.params().reverseRatio <= 0.0)
+        m_driver.selector = Selector::N;
 
     if (m_startRequestUntilMs >= 0) {
         const bool done = m_vehicle.engineRunning() || ms >= m_startRequestUntilMs

@@ -87,6 +87,11 @@ The vehicle speed is the mean of the valid wheels and stays valid with at least 
 | OilPressureWarn | 9 | 1 | below 0.4 bar, engine stopped, or oil pressure sensor fault |
 | FuelRate | 16 | 16 | factor 0.01 l/h; 0 on the overrun (fuel cut-off) |
 | OilPressure | 32 | 8 | factor 0.05 bar |
+| FuelLevelExtended | 40 | 16 | factor 0.25 l; full level for profiles with tanks above 63.75 l; zero for original training vehicles |
+
+The original `FuelLevel` field saturates at 63.75 l. Larger-tank profiles use the extended
+field for the cluster, preserving the original fields and their payload values for the sedan.
+These are EcuDiagSim training messages, including for manufacturer-specific profiles.
 
 The cluster's trip computer integrates `FuelRate` and the vehicle speed: l/100 km now, the average
 since the trip reset, and the range from the tank level.

@@ -6,8 +6,12 @@
 #include <QStringList>
 
 #include <optional>
+#include <memory>
 
 namespace ecusim {
+
+struct VehicleParameters;
+struct VehicleProfile;
 
 /// The built-in simulation a vehicle uses. Vehicle identity (the original sedan, an add-on's
 /// model) is separate: several vehicles can share one kind. The identifiers are the add-on
@@ -44,6 +48,9 @@ public:
     VehicleKind kind() const { return m_kind; }
     /// Selects the simulation kind and removes equipment the kind cannot carry.
     void setKind(VehicleKind kind);
+    const VehicleParameters &parameters() const;
+    std::shared_ptr<const VehicleProfile> profile() const { return m_profile; }
+    void setProfile(std::shared_ptr<const VehicleProfile> profile);
     bool motorcycle() const { return m_kind == VehicleKind::Motorcycle; }
     /// Clutch and manual gearbox, no automatic transmission control unit.
     bool manual() const { return m_kind == VehicleKind::ManualCar || m_kind == VehicleKind::Motorcycle; }
@@ -72,11 +79,12 @@ public:
     static const EquipmentInfo *info(Equipment item);
     static std::optional<Equipment> fromId(const QString &id);
 
-    friend bool operator==(const VehicleConfig &a, const VehicleConfig &b) { return a.m_bits == b.m_bits && a.m_kind == b.m_kind; }
+    friend bool operator==(const VehicleConfig &a, const VehicleConfig &b) { return a.m_bits == b.m_bits && a.m_kind == b.m_kind && a.m_profile == b.m_profile; }
     friend bool operator!=(const VehicleConfig &a, const VehicleConfig &b) { return !(a == b); }
 
 private:
     static quint32 bit(Equipment item) { return 1u << static_cast<int>(item); }
+    std::shared_ptr<const VehicleProfile> m_profile;
     quint32 m_bits = 0;
     VehicleKind m_kind = VehicleKind::AutomaticCar;
 };
