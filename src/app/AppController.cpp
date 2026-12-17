@@ -37,13 +37,14 @@ bool sameInputs(const DriverInputs &a, const DriverInputs &b)
 
 /// Identifies the set of active faults, so a fault swapped for another one by a scenario
 /// (same count, different content) still refreshes the views.
-QString faultSignature(const QList<ActiveFault> &faults)
+QString faultSignature(const Simulation &sim)
 {
     QString s;
-    for (const ActiveFault &f : faults)
+    for (const ActiveFault &f : sim.activeFaults())
         s += f.targetId + QLatin1Char(':') + faultTypeName(f.fault.type) + QLatin1Char(':')
             + (f.fault.hasP1 ? QString::number(f.fault.p1) : QString()) + QLatin1Char(':')
             + QString::number(f.fault.p2) + QLatin1Char(';');
+    s += sim.electrical().blownFuses().join(QLatin1Char('|'));
     return s;
 }
 
@@ -394,6 +395,10 @@ void AppController::step(int milliseconds)
     setRunning(false);
     advance(std::clamp(milliseconds, 1, 10000));
     m_trace->flush();
+    if (const QString signature = faultSignature(*m_sim); signature != m_lastFaults) {
+        m_lastFaults = signature;
+        emit faultsChanged();
+    }
     emit frameUpdated();
     emit slowUpdated();
 }
@@ -429,7 +434,7 @@ void AppController::onTimer()
             m_lastInputs = m_sim->driver();
             emit inputsChanged();
         }
-        if (const QString signature = faultSignature(m_sim->activeFaults()); signature != m_lastFaults) {
+        if (const QString signature = faultSignature(*m_sim); signature != m_lastFaults) {
             m_lastFaults = signature;
             emit faultsChanged();
         }
@@ -633,6 +638,17 @@ QVariantMap AppController::cluster() const
         {QStringLiteral("redline"), m_sim->vehicle().redlineRpm()}};
 }
 
+bool AppController::electricalFitted() const
+{
+    return m_sim->electrical().fitted();
+}
+
+QVariant AppController::electricalBranch(const QString &id) const
+{
+    const QVariantMap branch = m_sim->electrical().branchSnapshot(id);
+    return branch.isEmpty() ? QVariant() : QVariant(branch);
+}
+
 QVariantMap AppController::vehicleProfile() const
 {
     if (!m_vehicleProfileValid) {
@@ -654,8 +670,8 @@ QString AppController::vehicleProfileJson() const
     return m_vehicleProfileJson;
 }
 
-// Emitted on every frame and read by several views: keep it small. The profile has its own
-// property (vehicleProfile).
+// Emitted on every frame and read by several views: keep it small. The profile and the circuit
+// snapshot have their own properties (vehicleProfile, electrical).
 QVariantMap AppController::vehicle() const
 {
     const VehicleModel &v = m_sim->vehicle();
@@ -792,6 +808,13 @@ QVariantList AppController::sensors() const
     return list;
 }
 
+QVariantMap AppController::measureVoltage(const QString &positive, const QString &negative) const
+{
+    const auto value = m_sim->electrical().voltage(positive, negative);
+    return {{QStringLiteral("known"), value.has_value()},
+        {QStringLiteral("volts"), value ? QVariant(*value) : QVariant()}};
+}
+
 // --- faults -----------------------------------------------------------------------
 
 QVariantList AppController::faultTargets() const
@@ -821,15 +844,25 @@ QVariantList AppController::faultTargets() const
 QVariantList AppController::activeFaults() const
 {
     QVariantList list;
+    auto blownFuses = m_sim->electrical().blownFuses();
     for (const ActiveFault &f : m_sim->activeFaults()) {
         const FaultTarget *t = m_sim->faultTarget(f.targetId);
         QString detail;
         if (f.fault.hasP1)
             detail = QString::number(f.fault.p1);
+        if (blownFuses.removeOne(f.targetId)) {
+            if (!detail.isEmpty()) detail += QStringLiteral(" · ");
+            detail += QStringLiteral("Fuse blown. Replace after repairing the short");
+        }
         list.append(QVariantMap{{QStringLiteral("targetId"), f.targetId},
             {QStringLiteral("target"), t ? t->name : f.targetId},
             {QStringLiteral("type"), faultTypeLabel(f.fault.type)},
             {QStringLiteral("detail"), detail}});
+    }
+    for (const QString &id : blownFuses) {
+        const auto *target = m_sim->faultTarget(id);
+        list.append(QVariantMap{{"targetId", id}, {"target", target ? target->name : id},
+            {"type", QStringLiteral("Fuse blown")}, {"detail", QStringLiteral("Replace after repairing the short")}});
     }
     return list;
 }
@@ -852,7 +885,7 @@ bool AppController::injectFault(const QString &targetId, const QString &faultTyp
         const FaultTarget *t = m_sim->faultTarget(targetId);
         setMessage(QStringLiteral("Fault injected: %1 - %2").arg(t ? t->name : targetId, faultTypeLabel(fault.type)));
     }
-    m_lastFaults = faultSignature(m_sim->activeFaults());
+    m_lastFaults = faultSignature(*m_sim);
     emit faultsChanged();
     return ok;
 }
@@ -860,7 +893,7 @@ bool AppController::injectFault(const QString &targetId, const QString &faultTyp
 void AppController::clearFault(const QString &targetId)
 {
     m_sim->clearFault(targetId);
-    m_lastFaults = faultSignature(m_sim->activeFaults());
+    m_lastFaults = faultSignature(*m_sim);
     emit faultsChanged();
 }
 
@@ -897,6 +930,8 @@ QString AppController::faultHint(const QString &targetId, const QString &faultTy
         if (motorcycle()) return QStringLiteral("Slow puncture: about 0.6 bar/min. Tyre 1 front, 2 rear (empty = 1). Repair plugs and inflates it.");
         return QStringLiteral("A nail in the tread: the tyre loses about 0.6 bar a minute. Tyre 1 FL, 2 FR, 3 RL, 4 RR "
                               "(empty = 1). Repair = plugged and inflated.");
+    case FaultType::Resistance:
+        return QStringLiteral("Added series resistance in ohms (default 1). Inspect voltage drop under load; an unloaded wire can still read battery voltage.");
     case FaultType::Misfire:
         return QStringLiteral("A coil or plug fails: the cylinder does not fire. Cylinder 1–4 (empty = 3).");
     case FaultType::Unconfigured:

@@ -172,6 +172,45 @@ void tst_App::vehicleDataSurvivesRebuilds()
                      .value(QStringLiteral("value")).toDouble(), 65.0);
     };
     check();
+    QVERIFY(app.electrical().value(QStringLiteral("fitted")).toBool());
+    QVERIFY(!app.electricalNodes().isEmpty());
+    app.setRunning(false); app.setIgnition(1); app.step(100);
+    const auto reading = app.measureVoltage(QStringLiteral("pump_pin2"), QStringLiteral("gnd_pump"));
+    QVERIFY(reading.value(QStringLiteral("known")).toBool());
+    QVERIFY(reading.value(QStringLiteral("volts")).toDouble() > 11);
+    QVERIFY(!app.measureVoltage(QStringLiteral("missing"), QStringLiteral("ground")).value(QStringLiteral("known")).toBool());
+    QSignalSpy faultsChanged(&app, &AppController::faultsChanged);
+    QVERIFY(app.injectFault(QStringLiteral("el_inertia_switch"), QStringLiteral("short_gnd"), {}, {}));
+    faultsChanged.clear();
+    app.step(100);
+    QVERIFY(!faultsChanged.isEmpty()); // automatic fuse clearing refreshes the active list
+    bool fuseListed = false;
+    for (const auto &fault : app.activeFaults()) {
+        const auto item = fault.toMap();
+        if (item.value(QStringLiteral("targetId")) == QStringLiteral("el_pump_fuse")) {
+            fuseListed = true;
+            QCOMPARE(item.value(QStringLiteral("type")).toString(), QStringLiteral("Fuse blown"));
+        }
+    }
+    QVERIFY(fuseListed);
+    app.clearFault(QStringLiteral("el_inertia_switch"));
+    app.clearFault(QStringLiteral("el_pump_fuse")); app.step(20);
+    QVERIFY(app.activeFaults().isEmpty());
+    QVERIFY(app.injectFault(QStringLiteral("el_pump_fuse"), QStringLiteral("resistance"), QStringLiteral("0.01"), {}));
+    QVERIFY(app.injectFault(QStringLiteral("el_inertia_switch"), QStringLiteral("short_gnd"), {}, {}));
+    app.step(20);
+    int fuseRows = 0;
+    for (const auto &fault : app.activeFaults()) {
+        const auto item = fault.toMap();
+        if (item.value(QStringLiteral("targetId")) == QStringLiteral("el_pump_fuse")) {
+            ++fuseRows;
+            QCOMPARE(item.value(QStringLiteral("type")).toString(), faultTypeLabel(FaultType::Resistance));
+            const auto detail = item.value(QStringLiteral("detail")).toString();
+            QVERIFY(detail.contains(QStringLiteral("0.01")));
+            QVERIFY(detail.contains(QStringLiteral("Fuse blown")));
+        }
+    }
+    QCOMPARE(fuseRows, 1);
     app.reset();
     check();
     app.setEquipment({QStringLiteral("srs")});

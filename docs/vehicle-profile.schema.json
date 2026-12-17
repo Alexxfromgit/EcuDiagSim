@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "EcuDiagSim vehicle profile version 1",
+  "title": "EcuDiagSim vehicle profiles (versions 1 and 2)",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -13,7 +13,10 @@
   ],
   "properties": {
     "profileVersion": {
-      "const": 1
+      "enum": [
+        1,
+        2
+      ]
     },
     "simulation": {
       "enum": [
@@ -282,6 +285,76 @@
           }
         }
       }
+    },
+    "electrical": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "nodes",
+        "branches",
+        "consumers",
+        "primeMs",
+        "evidence"
+      ],
+      "properties": {
+        "nodes": {
+          "type": "object",
+          "minProperties": 2,
+          "maxProperties": 48,
+          "required": [
+            "battery",
+            "ground"
+          ],
+          "propertyNames": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{0,63}(?![\\s\\S])"
+          },
+          "additionalProperties": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        },
+        "branches": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 96,
+          "items": {
+            "$ref": "#/$defs/electricalBranch"
+          }
+        },
+        "consumers": {
+          "type": "object",
+          "minProperties": 1,
+          "propertyNames": {
+            "enum": [
+              "ECM",
+              "TCM",
+              "starter",
+              "fuel_pump"
+            ]
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/electricalConsumer"
+          }
+        },
+        "shortReturn": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]{0,63}(?![\\s\\S])",
+          "not": {
+            "const": "battery"
+          },
+          "default": "ground"
+        },
+        "primeMs": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10000
+        },
+        "evidence": {
+          "$ref": "#/$defs/evidence"
+        }
+      }
     }
   },
   "$defs": {
@@ -322,6 +395,215 @@
           "maxLength": 2000
         }
       }
+    },
+    "electricalBranch": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "name",
+        "from",
+        "to",
+        "kind",
+        "ohms",
+        "evidence"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^el_[a-z0-9_]{0,61}(?![\\s\\S])"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "from": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]{0,63}(?![\\s\\S])"
+        },
+        "to": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]{0,63}(?![\\s\\S])"
+        },
+        "kind": {
+          "enum": [
+            "wire",
+            "switch",
+            "fuse",
+            "relay",
+            "load"
+          ]
+        },
+        "ohms": {
+          "type": "number",
+          "minimum": 0.001,
+          "maximum": 1000000.0
+        },
+        "evidence": {
+          "$ref": "#/$defs/evidence"
+        },
+        "control": {
+          "enum": [
+            "always",
+            "ignition",
+            "start",
+            "park_neutral",
+            "pump"
+          ]
+        },
+        "coil": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]{0,63}(?![\\s\\S])"
+        },
+        "pullInA": {
+          "type": "number",
+          "minimum": 0.001,
+          "maximum": 20
+        },
+        "ratingA": {
+          "type": "number",
+          "minimum": 0.1,
+          "maximum": 500
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "switch"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "control"
+            ]
+          },
+          "else": {
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "control"
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "fuse"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "ratingA"
+            ]
+          },
+          "else": {
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "ratingA"
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "relay"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "coil",
+              "pullInA"
+            ]
+          },
+          "else": {
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "coil"
+                  ]
+                },
+                {
+                  "required": [
+                    "pullInA"
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "electricalConsumer": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "positive",
+        "negative",
+        "minimumV",
+        "load",
+        "minimumA"
+      ],
+      "properties": {
+        "positive": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]{0,63}(?![\\s\\S])"
+        },
+        "negative": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]{0,63}(?![\\s\\S])"
+        },
+        "load": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]{0,63}(?![\\s\\S])"
+        },
+        "minimumV": {
+          "type": "number",
+          "minimum": 1,
+          "maximum": 16
+        },
+        "minimumA": {
+          "type": "number",
+          "minimum": 0.001,
+          "maximum": 500
+        }
+      }
     }
-  }
+  },
+  "allOf": [
+    {
+      "if": {
+        "required": [
+          "electrical"
+        ]
+      },
+      "then": {
+        "properties": {
+          "profileVersion": {
+            "const": 2
+          },
+          "simulation": {
+            "const": "automatic-car"
+          }
+        }
+      }
+    }
+  ]
 }

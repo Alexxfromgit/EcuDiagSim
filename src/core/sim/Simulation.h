@@ -8,6 +8,7 @@
 #include "trace/TraceRecorder.h"
 #include "vehicle/VehicleConfig.h"
 #include "vehicle/VehicleModel.h"
+#include "vehicle/ElectricalCircuit.h"
 
 #include <QHash>
 #include <QList>
@@ -77,6 +78,8 @@ public:
 
     DriverInputs &driver() { return m_driver; }
     VehicleModel &vehicle() { return m_vehicle; }
+    ElectricalCircuit &electrical() { return m_electrical; }
+    const ElectricalCircuit &electrical() const { return m_electrical; }
     SensorSet &sensors() { return m_sensors; }
     VirtualCanBus &bus() { return m_bus; }
     const DbcDatabase &dbc() const { return m_dbc; }
@@ -124,6 +127,7 @@ public:
 
 private:
     void buildFaultTargets();
+    void updateElectrical();
     void applyFault(const QString &targetId, const Fault &fault);
 
     VehicleConfig m_config;
@@ -135,6 +139,9 @@ private:
     VirtualCanBus m_bus;
     DriverInputs m_driver;
     VehicleModel m_vehicle;
+    ElectricalCircuit m_electrical;
+    bool m_electricalIgnition = false;
+    qint64 m_primeUntilMs = -1;
     SensorSet m_sensors;
     TraceRecorder m_trace;
     QHash<QString, double> m_signals;
