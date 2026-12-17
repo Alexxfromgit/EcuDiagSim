@@ -30,6 +30,42 @@ const QList<DtcCatalogEntry> &dtcCatalog()
         {P0335, "ECM", "Crankshaft position sensor circuit",
             "No engine speed signal while cranking or while the engine was running."},
         {P0562, "ECM", "System voltage low", "Supply voltage below 11.0 V with the engine running for 3 s."},
+        {P0107, "ECM", "Manifold absolute pressure sensor circuit low",
+            "Wired sensor input below 0.08 V for 2 s: reference supply lost, signal open or shorted to "
+            "ground. The threshold and debounce are simulator estimates."},
+        {P0108, "ECM", "Manifold absolute pressure sensor circuit high",
+            "Wired sensor input above 4.92 V for 2 s: sensor return open. The threshold and debounce are "
+            "simulator estimates."},
+        {P0112, "ECM", "Intake air temperature sensor circuit low",
+            "Wired sensor input below 0.08 V for 2 s: signal shorted to ground. The threshold and debounce "
+            "are simulator estimates."},
+        {P0113, "ECM", "Intake air temperature sensor circuit high",
+            "Wired sensor input above 4.92 V for 2 s: sensor, signal or return open. The threshold and "
+            "debounce are simulator estimates."},
+        {P0222, "ECM", "Throttle position sensor B circuit low",
+            "Wired sensor input below 0.08 V for 0.2 s: reference supply lost, signal open or shorted to "
+            "ground. The threshold and debounce are simulator estimates."},
+        {P0223, "ECM", "Throttle position sensor B circuit high",
+            "Wired sensor input above 4.92 V for 0.2 s: sensor return open. The threshold and debounce are "
+            "simulator estimates."},
+        {P2135, "ECM", "Throttle position sensor A/B voltage correlation",
+            "Both tracks in range but more than 10 % apart for 0.5 s. The tolerance and debounce are "
+            "simulator estimates."},
+        {P2122, "ECM", "Accelerator pedal position sensor A circuit low",
+            "Wired sensor input below 0.08 V for 0.2 s: reference supply lost, signal open or shorted to "
+            "ground. The threshold and debounce are simulator estimates."},
+        {P2123, "ECM", "Accelerator pedal position sensor A circuit high",
+            "Wired sensor input above 4.92 V for 0.2 s: sensor return open. The threshold and debounce are "
+            "simulator estimates."},
+        {P2127, "ECM", "Accelerator pedal position sensor B circuit low",
+            "Wired sensor input below 0.08 V for 0.2 s: reference supply lost, signal open or shorted to "
+            "ground. The threshold and debounce are simulator estimates."},
+        {P2128, "ECM", "Accelerator pedal position sensor B circuit high",
+            "Wired sensor input above 4.92 V for 0.2 s: sensor return open. The threshold and debounce are "
+            "simulator estimates."},
+        {P2138, "ECM", "Accelerator pedal position sensor A/B voltage correlation",
+            "Both tracks in range but more than 10 % apart for 0.5 s. The tolerance and debounce are "
+            "simulator estimates."},
         {P0700, "ECM", "Transmission control system (MIL request)",
             "The TCM requests the malfunction indicator lamp over CAN."},
         {P0101, "ECM", "Mass air flow sensor range/performance",
