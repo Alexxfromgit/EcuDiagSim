@@ -41,9 +41,18 @@ public:
     double radiatorCoolantUsed() const { return m_ect2; }
     /// No usable throttle feedback (both tracks lost, or they disagree): the ETCS is off.
     bool throttleControlOff() const { return m_throttleOff; }
-    /// A key-off releases correlation shutdown even if the PCM is already asleep.
-    void ignitionOff() { m_throttleCorrelationLatched = false; }
+    /// A key-off releases shutdown latches even if the PCM is already asleep.
+    void ignitionOff() { m_throttleCorrelationLatched = false; m_etcsShutdownCode = 0; }
     bool oilWarning() const { return m_oilWarn; }
+    /// Electronic throttle: after a key-on check with its control relay released, the PCM
+    /// energises it unless it has shut the electronic throttle down for this drive cycle.
+    static constexpr int kEtcsCheckMs = 100;
+    bool etcsRelayCommanded() const;
+    /// Actuator drive level 0..1 (an averaged PWM duty): a holding level plus the throttle command.
+    double etcsDriveLevel() const;
+    bool etcsShutDown() const { return m_etcsShutdownCode != 0; }
+    /// The exhaust heater outputs pause briefly before each 100 ms diagnostic sample.
+    bool heatersCommanded() const;
     // --- engine OBD pack ---
     bool hasObdPack() const { return m_obdPack; }
     double shortTermTrim() const { return m_stft; } ///< -0.25..+0.25
@@ -71,6 +80,9 @@ private:
     /// outside the valid window (the gear is then unknown, never assumed to be neutral).
     std::optional<int> measuredGear() const;
     void obdMonitors100ms();
+    void etcs10ms();          ///< ETCS relay, throttle power input and actuator current (wired circuits only)
+    void camSensors10ms();    ///< CMP sensor A/B signals (wired circuits only)
+    void powerOutputs100ms(); ///< knock sensor and exhaust sensor heater circuits (wired only)
 
     Learn m_learn = Learn::Idle;
     qint64 m_learnStartMs = 0;
@@ -124,6 +136,8 @@ private:
     bool m_oilSwitchClosed = true;
     bool m_pedalFeedbackUsable = true;
     bool m_throttleOff = false;
+    quint32 m_etcsShutdownCode = 0; ///< fault that released the ETCS relay for this ignition cycle
+    quint32 m_etcsRelayOnCode = 0, m_etcsRelayOffCode = 0; ///< profile-assigned relay check codes
     bool m_throttleCorrelationLatched = false;
     int m_crankMs = 0;
     int m_noSignalMs = 1000;
