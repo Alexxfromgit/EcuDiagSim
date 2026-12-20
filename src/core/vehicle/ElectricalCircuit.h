@@ -127,6 +127,8 @@ private:
     QHash<QString, double> m_sensorTargets;
     std::vector<std::vector<double>> m_conductance, m_system; ///< solve work buffers
     std::vector<double> m_injected;
+    std::vector<std::vector<int>> m_links; ///< the nodes each node is linked to in m_conductance
+    QHash<QByteArray, QList<int>> m_orders; ///< elimination order by island structure
     /// Named measurement points and consumer bindings, resolved to node and branch indices once.
     struct Pair { int positive = -1, negative = -1; };
     struct Consumer { Pair nodes; int load = -1; double minimumV = 0, minimumA = 0; };

@@ -22,6 +22,47 @@ static void initializeCircuitResources()
 
 namespace ecusim {
 namespace {
+// Orders the unknown `nodes` of an island for elimination with little fill-in: repeatedly the
+// node with the fewest remaining neighbours, whose elimination joins those neighbours.
+// `position` maps a node to its index in `nodes` (-1 for fixed nodes). With ground and the
+// battery fixed, vehicle wiring is close to a tree, so this keeps the elimination near linear
+// instead of a third of a dense one. Ties keep the given order: the result is deterministic.
+QList<int> minimumDegreeOrder(const std::vector<std::vector<int>> &links, const QList<int> &nodes,
+                              const std::vector<int> &position)
+{
+    const auto n = static_cast<size_t>(nodes.size());
+    std::vector<char> adjacent(n * n, 0), done(n, 0);
+    std::vector<int> degree(n, 0), neighbours;
+    for (size_t i = 0; i < n; ++i)
+        for (int node : links[static_cast<size_t>(nodes[i])])
+            if (const int j = position[static_cast<size_t>(node)]; j >= 0 && !adjacent[i * n + j]) {
+                adjacent[i * n + j] = 1;
+                ++degree[i];
+            }
+    QList<int> order;
+    order.reserve(nodes.size());
+    for (size_t step = 0; step < n; ++step) {
+        size_t best = n;
+        for (size_t i = 0; i < n; ++i)
+            if (!done[i] && (best == n || degree[i] < degree[best])) best = i;
+        done[best] = 1;
+        order.append(nodes[best]);
+        neighbours.clear();
+        for (size_t j = 0; j < n; ++j)
+            if (!done[j] && adjacent[best * n + j]) neighbours.push_back(static_cast<int>(j));
+        for (int j : neighbours) --degree[j];
+        for (size_t a = 0; a < neighbours.size(); ++a)
+            for (size_t b = a + 1; b < neighbours.size(); ++b) {
+                const auto u = static_cast<size_t>(neighbours[a]), v = static_cast<size_t>(neighbours[b]);
+                if (!adjacent[u * n + v]) {
+                    adjacent[u * n + v] = adjacent[v * n + u] = 1;
+                    ++degree[u]; ++degree[v];
+                }
+            }
+    }
+    return order;
+}
+
 bool number(const QJsonValue &v, double low, double high)
 {
     return v.isDouble() && std::isfinite(v.toDouble()) && v.toDouble() >= low && v.toDouble() <= high;
@@ -412,12 +453,26 @@ void ElectricalCircuit::solve(double batteryV)
     const bool idealBattery = m_batteryOhms <= 0;
     const int shortReturn = m_nodeIndex.value(m_definition.value("shortReturn").toString(), ground);
     // Work buffers are kept between solves (this runs every 10 ms); only their contents reset.
+    // The matrix is sparse, so the work follows each node's list of linked nodes, and only the
+    // entries the previous solve linked are cleared.
     auto &g = m_conductance;
+    auto &links = m_links;
     auto &injected = m_injected;
-    g.resize(static_cast<size_t>(count));
-    for (auto &row : g) row.assign(static_cast<size_t>(count), 0.0);
+    if (g.size() != static_cast<size_t>(count)) {
+        g.assign(static_cast<size_t>(count), std::vector<double>(static_cast<size_t>(count), 0.0));
+        links.assign(static_cast<size_t>(count), {});
+    } else {
+        for (int a = 0; a < count; ++a) {
+            g[a][a] = 0;
+            for (int b : links[a]) g[a][b] = 0;
+            links[a].clear();
+        }
+    }
     injected.assign(static_cast<size_t>(count), 0.0);
     const auto link = [&](int a, int b, double conductance) {
+        if (a == b) return; // a short from a node to itself carries nothing
+        // Conductances are positive, so an off-diagonal entry is zero until its first link.
+        if (g[a][b] == 0) { links[a].push_back(b); links[b].push_back(a); }
         g[a][a] += conductance; g[b][b] += conductance; g[a][b] -= conductance; g[b][a] -= conductance;
     };
     for (const auto &b : m_branches) {
@@ -437,24 +492,50 @@ void ElectricalCircuit::solve(double batteryV)
     if (idealBattery) m_volts[battery] = batteryV;
     const auto fixed = [&](int node) { return node == ground || (idealBattery && node == battery); };
     std::vector<char> seen(static_cast<size_t>(count), 0);
+    std::vector<int> position(static_cast<size_t>(count), -1);
+    QList<int> island, unknown;
+    QByteArray structure;
     for (int root = 0; root < count; ++root) {
         if (seen[static_cast<size_t>(root)]) continue;
-        QList<int> island{root}; seen[static_cast<size_t>(root)] = 1;
+        island = {root}; seen[static_cast<size_t>(root)] = 1;
         for (int p = 0; p < island.size(); ++p)
-            for (int next = 0; next < count; ++next)
-                if (next != island[p] && g[island[p]][next] != 0 && !seen[static_cast<size_t>(next)]) { seen[static_cast<size_t>(next)] = 1; island.append(next); }
+            for (int next : links[island[p]])
+                if (!seen[static_cast<size_t>(next)]) { seen[static_cast<size_t>(next)] = 1; island.append(next); }
         // A source alone does not define an island's absolute voltage.
         if (std::none_of(island.begin(), island.end(), fixed)) continue;
-        QList<int> unknown;
+        unknown.clear();
         for (int node : island) if (!fixed(node)) unknown.append(node);
+        std::sort(unknown.begin(), unknown.end());
+        for (qsizetype i = 0; i < unknown.size(); ++i) position[static_cast<size_t>(unknown[i])] = static_cast<int>(i);
+        // The order depends only on which unknowns are linked, which changes only with switching
+        // and faults: keep it for each structure seen. Any order solves; a good one is faster.
+        structure.clear();
+        for (int node : unknown) {
+            structure.append(reinterpret_cast<const char *>(&node), sizeof node);
+            for (int next : links[node])
+                if (position[static_cast<size_t>(next)] >= 0) structure.append(reinterpret_cast<const char *>(&next), sizeof next);
+            structure.append(reinterpret_cast<const char *>(&count), sizeof count); // row separator: no node index
+        }
+        auto order = m_orders.constFind(structure);
+        if (order == m_orders.cend()) {
+            if (m_orders.size() >= 256) m_orders.clear(); // bound the cache for circuits that keep re-switching
+            order = m_orders.insert(structure, minimumDegreeOrder(links, unknown, position));
+        }
+        for (int node : unknown) position[static_cast<size_t>(node)] = -1;
+        unknown = *order;
         const int n = static_cast<int>(unknown.size());
+        for (int i = 0; i < n; ++i) position[static_cast<size_t>(unknown[i])] = i;
         auto &a = m_system;
         if (a.size() < static_cast<size_t>(n)) a.resize(static_cast<size_t>(n));
         for (int i = 0; i < n; ++i) a[static_cast<size_t>(i)].assign(static_cast<size_t>(n + 1), 0.0);
         for (int i = 0; i < n; ++i) {
-            for (int j = 0; j < n; ++j) a[i][j] = g[unknown[i]][unknown[j]];
-            a[i][n] = injected[unknown[i]] - (idealBattery ? g[unknown[i]][battery] * batteryV : 0.0);
+            const int node = unknown[i];
+            a[i][i] = g[node][node];
+            for (int next : links[node])
+                if (const int j = position[static_cast<size_t>(next)]; j >= 0) a[i][j] = g[node][next];
+            a[i][n] = injected[node] - (idealBattery ? g[node][battery] * batteryV : 0.0);
         }
+        for (int node : unknown) position[static_cast<size_t>(node)] = -1;
         bool valid = true;
         std::vector<int> nonZero;
         for (int col = 0; col < n; ++col) {
