@@ -17,22 +17,21 @@ double approach(double value, double target, double dt, double tau)
 } // namespace
 
 VehicleModel::VehicleModel(const VehicleConfig &config)
-    : m_config(config), m_params(&VehicleParameters::of(config.kind())), m_fuel(m_params->startFuelL)
+    : m_config(config), m_params(&m_config.parameters()), m_fuel(m_params->startFuelL)
 {
     m_tyreCold.fill(m_params->placardBar);
 }
 
 double VehicleModel::maxTorque(double rpm) const
 {
-    const double x = (rpm - m_params->peakTorqueRpm) / m_params->torqueSpanRpm;
-    return std::max(0.0, m_params->peakTorqueNm * (1.0 - x * x));
+    return engineTorqueNm(*m_params, rpm);
 }
 
 double VehicleModel::gearRatio(int gear) const
 {
     if (gear < 0)
         return m_params->reverseRatio;
-    if (gear >= 1 && gear <= kGearCount)
+    if (gear >= 1 && gear <= m_params->gearCount)
         return m_params->ratios[static_cast<size_t>(gear)];
     return 0.0;
 }
@@ -48,10 +47,7 @@ double VehicleModel::speedKphFor(double rpm, int gear) const
 
 double VehicleModel::expectedAirGps(double rpm, double throttle01) const
 {
-    // Four-stroke: one displacement every two revolutions, air at 1.2 g/l, 85 % filling; the
-    // throttle plate sets the manifold pressure (the closed plate still lets idle air through).
-    const double manifold = 0.16 + 0.84 * std::clamp(throttle01, 0.0, 1.0);
-    return rpm / 120.0 * m_params->displacementL * 1.2 * 0.85 * manifold;
+    return engineAirGps(*m_params, rpm, throttle01);
 }
 
 double VehicleModel::o2SensorVolts() const
@@ -120,7 +116,7 @@ void VehicleModel::step(double dt, const DriverInputs &driver)
     // The manual valve selects P/R/N/D hydraulically; the TCM only picks the forward gear.
     switch (driver.selector) {
     case Selector::D:
-        m_gear = std::clamp(gearCmd, 1, kGearCount);
+        m_gear = std::clamp(gearCmd, 1, p.gearCount);
         break;
     case Selector::R:
         m_gear = -1;
@@ -131,7 +127,7 @@ void VehicleModel::step(double dt, const DriverInputs &driver)
     }
 
     if (manual())
-        m_gear = std::clamp(driver.manualGear, p.reverseRatio > 0.0 ? -1 : 0, kGearCount);
+        m_gear = std::clamp(driver.manualGear, p.reverseRatio > 0.0 ? -1 : 0, p.gearCount);
 
     // --- engine ---------------------------------------------------------
     m_starter = driver.ignition == Ignition::Start && !m_running
@@ -182,7 +178,7 @@ void VehicleModel::step(double dt, const DriverInputs &driver)
             const double stallRpm = p.idleRpm + m_throttle * 1700.0;
             target = std::max(coupledRpm, stallRpm);
         }
-        m_rpm = approach(m_rpm, std::min(target, p.redlineRpm + 200.0), dt, 0.25);
+        m_rpm = approach(m_rpm, std::min(target, p.redlineRpm + kRevLimiterOvershootRpm), dt, 0.25);
 
         const double effThrottle = m_rpm > p.redlineRpm ? 0.0 : m_throttle; // rev limiter
         m_torque = effThrottle * maxTorque(m_rpm);
@@ -204,8 +200,7 @@ void VehicleModel::step(double dt, const DriverInputs &driver)
     // On the overrun (closed throttle above the cut-off speed, in gear) the injectors are cut off.
     if (m_running) {
         const bool overrun = m_throttle < 0.02 && m_rpm > p.fuelCutRpm && ratio > 0.0;
-        const double powerKw = std::max(0.0, m_torque) * m_rpm * 2.0 * std::numbers::pi / 60.0 / 1000.0;
-        m_fuelRate = overrun ? 0.0 : 0.25 * m_rpm / p.idleRpm + 0.30 * powerKw;
+        m_fuelRate = overrun ? 0.0 : engineFuelRateLph(p, m_rpm, m_torque);
         m_fuel = std::max(0.0, m_fuel - m_fuelRate / 3600.0 * dt);
     } else {
         m_fuelRate = 0.0;

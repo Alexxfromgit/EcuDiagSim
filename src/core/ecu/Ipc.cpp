@@ -71,7 +71,9 @@ void Ipc::task20ms()
     const bool fuelKnown = !ecmLost && !fuelLost;
     s.oilWarn = bulbCheck || !fuelKnown || flag(msg::EcmFuel, "OilPressureWarn");
     s.fuelValid = fuelKnown && flag(msg::EcmFuel, "FuelLevelValid");
-    s.fuelLevel = s.fuelValid ? sig(msg::EcmFuel, "FuelLevel") : 0.0; // a faulty sender drops the gauge to empty
+    // Keep the original byte layout for training cars, with an extension in formerly unused
+    // bytes for profiles whose tank exceeds the legacy signal's 63.75 litre range.
+    s.fuelLevel = s.fuelValid ? sig(msg::EcmFuel, m_ctx.vehicle.tankLitres() > 63.75 ? "FuelLevelExtended" : "FuelLevel") : 0.0;
     s.lowFuel = bulbCheck || !s.fuelValid || s.fuelLevel < m_ctx.vehicle.params().lowFuelL;
 
     // --- trip computer ---------------------------------------------------------------
