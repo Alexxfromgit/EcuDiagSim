@@ -106,6 +106,8 @@ private:
     bool m_mil = false;
     bool m_limp = false;
     bool m_coolantWarn = false;
+    bool m_chargeWarn = false; ///< charge-lamp request from the alternator L terminal
+    quint32 m_eldLowCode = 0, m_eldHighCode = 0; ///< profile-assigned load detector codes
     int m_crankMs = 0;
     int m_noSignalMs = 1000;
     qint64 m_runMs = 0;
@@ -238,10 +240,16 @@ public:
     double tpmsPressure(int wheel) const { return m_tpmsBar[static_cast<size_t>(wheel)]; }
     quint32 tpmsLearnedId(int wheel) const { return m_tpmsIds[static_cast<size_t>(wheel)]; }
     int tpmsLampRequest() const { return m_tpmsLamp; }
-    // Lamp driver outputs: what the exterior lamps really do (all dark without BCM supply).
+    // Lamp driver outputs, before any faults in the lamp circuits.
     bool lowBeamOn() const { return m_lowBeam; }
     bool highBeamOn() const { return m_highBeam; }
     bool parkLampsOn() const { return m_park; }
+    bool lowLeftLampOn() const;
+    bool lowRightLampOn() const;
+    bool highLeftLampOn() const;
+    bool highRightLampOn() const;
+    bool parkingLampsLit() const;
+    bool lowLeftBulbOpen() const;
     bool turnLeftLampOn() const { return m_turnLeftOut; }
     bool turnRightLampOn() const { return m_turnRightOut; }
     bool doorsLocked() const { return m_locked; }
