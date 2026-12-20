@@ -1,13 +1,16 @@
 #include "sim/Simulation.h"
 
 #include "sim/ScenarioRunner.h"
+#include "vehicle/VehicleProfile.h"
+#include <cmath>
 
 #include <algorithm>
 
 namespace ecusim {
 
 Simulation::Simulation(const VehicleConfig &config)
-    : m_config(config), m_vehicle(config)
+    : m_config(config), m_vehicle(config),
+      m_electrical(config.profile() ? config.profile()->document.value("electrical").toObject() : QJsonObject())
 {
     if (!m_dbc.loadFile(QStringLiteral(":/ecusim/dbc/vehicle.dbc")))
         m_error = QStringLiteral("CAN database: ") + m_dbc.errorString();
@@ -55,6 +58,7 @@ Simulation::Simulation(const VehicleConfig &config)
         };
 
     buildFaultTargets();
+    updateElectrical();
 }
 
 Simulation::~Simulation() = default;
@@ -105,6 +109,7 @@ void Simulation::step()
         }
     }
 
+    updateElectrical();
     m_vehicle.step(static_cast<double>(kStepUs) / 1e6, m_driver);
     m_sensors.update(m_vehicle, m_driver, ms);
     for (Ecu *e : ecus())
@@ -115,6 +120,30 @@ void Simulation::step()
     m_scenario->tick(ms);
 
     m_timeUs += kStepUs;
+}
+
+void Simulation::updateElectrical()
+{
+    if (!m_electrical.fitted()) return;
+    const bool ignition = m_driver.ignition != Ignition::Off;
+    if (ignition && !m_electricalIgnition) m_primeUntilMs = nowMs() + m_electrical.primeMs();
+    if (!ignition) m_primeUntilMs = -1;
+    m_electricalIgnition = ignition;
+    // Timing is documented; residual pressure and the pickup thresholds remain approximations.
+    // A loss of the common PCM supply disables both existing logical training controllers.
+    const auto &ckp = m_sensors.ckp;
+    const bool crankSignal = ckp.circuit() == CircuitState::Ok && ckp.value() > 50.0;
+    const bool pump = ignition && (nowMs() < m_primeUntilMs || crankSignal)
+        && !m_ecm->powerFault() && m_ecm->fuelPumpPermitted() && m_vehicle.runAllowed;
+    m_electrical.step(nowMs(), m_vehicle.batteryVoltage(), {{"ignition", ignition},
+        {"start", m_driver.ignition == Ignition::Start && !m_vehicle.engineRunning()},
+        {"park_neutral", m_driver.selector == Selector::P || m_driver.selector == Selector::N}, {"pump", pump}});
+    for (Ecu *e : ecus()) {
+        const auto &identity = e->identity();
+        e->setCircuitSupply((!ignition && !identity.alwaysPowered) || m_electrical.supplied(identity.name));
+    }
+    m_vehicle.starterSupplyAvailable = m_electrical.supplied(QStringLiteral("starter"));
+    m_vehicle.fuelPumpAvailable = m_electrical.supplied(QStringLiteral("fuel_pump"));
 }
 
 void Simulation::run(int milliseconds)
@@ -138,6 +167,12 @@ qint64 Simulation::signalAgeMs(const QString &name) const
 
 void Simulation::buildFaultTargets()
 {
+    for (const auto &value : m_electrical.definition().value("branches").toArray()) {
+        const auto b = value.toObject();
+        const QString id = b.value("id").toString();
+        m_targets.append({id, b.value("name").toString(), QStringLiteral("ECM"), FaultTarget::Kind::Component,
+            QStringLiteral("V / A"), m_electrical.faultTypes(id), QStringLiteral("CIR")});
+    }
     const QList<FaultType> analog = {FaultType::OpenCircuit, FaultType::ShortToGround, FaultType::ShortToBattery,
         FaultType::Stuck, FaultType::Offset, FaultType::Gain, FaultType::Noise, FaultType::Intermittent,
         FaultType::Erratic};
@@ -213,7 +248,9 @@ const FaultTarget *Simulation::faultTarget(const QString &id) const
 void Simulation::applyFault(const QString &id, const Fault &fault)
 {
     const bool on = fault.type != FaultType::None;
-    if (Sensor *s = m_sensors.byId(id)) {
+    if (m_electrical.contains(id)) {
+        m_electrical.setFault(id, fault);
+    } else if (Sensor *s = m_sensors.byId(id)) {
         if (id == QLatin1String("sas") && fault.type == FaultType::Unconfigured)
             m_vehicle.sasMountOffset += 15.0; // the sensor now reads 15 deg more with the wheel straight
         else
@@ -284,7 +321,12 @@ bool Simulation::injectFault(const QString &targetId, const Fault &fault)
     const FaultTarget *target = faultTarget(targetId);
     if (!target || !target->faultTypes.contains(fault.type))
         return false;
-    clearFault(targetId);
+    if (fault.type == FaultType::Resistance && fault.hasP1
+        && (!std::isfinite(fault.p1) || fault.p1 < 0 || fault.p1 > 1e6)) return false;
+    if (m_electrical.contains(targetId))
+        m_activeFaults.removeIf([&](const ActiveFault &active) { return active.targetId == targetId; });
+    else
+        clearFault(targetId);
     applyFault(targetId, fault);
     m_activeFaults.append({targetId, fault});
     return true;
@@ -292,6 +334,7 @@ bool Simulation::injectFault(const QString &targetId, const Fault &fault)
 
 void Simulation::clearFault(const QString &targetId)
 {
+    m_electrical.repair(targetId);
     for (qsizetype i = 0; i < m_activeFaults.size(); ++i) {
         if (m_activeFaults.at(i).targetId == targetId) {
             // Undoing the wheel alignment puts the steering wheel back where the sensor expects it.
@@ -310,6 +353,7 @@ void Simulation::clearAllFaults()
     const QList<ActiveFault> faults = m_activeFaults;
     for (const ActiveFault &f : faults)
         clearFault(f.targetId);
+    m_electrical.repairAll();
 }
 
 // --- replay -------------------------------------------------------------------
