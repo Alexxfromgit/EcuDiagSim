@@ -5,6 +5,8 @@
 
 #include <QtGlobal>
 
+#include <algorithm>
+
 #include <array>
 #include <cmath>
 #include <optional>
@@ -155,6 +157,15 @@ public:
     double engineTorque() const { return m_torque; }
     double throttlePos() const { return m_throttle; } ///< 0..1
     double coolantTemp() const { return m_coolant; }
+    /// Intake air: ambient plus an estimated quarter of the engine's warm-up (under-bonnet heat).
+    double intakeAirTemp() const { return kAmbientTemp + 0.25 * std::max(0.0, m_coolant - kAmbientTemp); }
+    /// Manifold absolute pressure, kPa: barometric with the engine stopped; with it turning an
+    /// estimated 30 % of barometric at a closed throttle, rising linearly to barometric when open.
+    double manifoldPressureKpa() const
+    {
+        return m_running || m_starter ? kBarometricKpa * (0.30 + 0.70 * std::clamp(m_throttle, 0.0, 1.0)) : kBarometricKpa;
+    }
+    static constexpr double kBarometricKpa = 101.3;
     double transTemp() const { return m_transTemp; }
     double batteryVoltage() const { return m_voltage; }
     double brakePressureBar() const { return m_brake * 150.0; }

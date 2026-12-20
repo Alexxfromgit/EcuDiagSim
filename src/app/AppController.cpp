@@ -138,10 +138,11 @@ void AppController::checkBuiltinLessons()
     m_lessonCheckCancel.reset();
     m_profileLessons.clear();
     // The built-in lessons are written and tested for the generic vehicles. A profile that only
-    // places markers keeps their physics; one that changes parameters gets the lessons that still
-    // pass on it, run exactly as runScenario() would: this configuration plus the lesson's equipment.
+    // places markers keeps their physics. With different parameters or wiring, run each lesson
+    // exactly as runScenario() would: this configuration plus the lesson's equipment.
     const auto profile = m_userConfig.profile();
-    m_lessonFilter = profile && !(profile->parameters == VehicleParameters::of(m_userConfig.kind()));
+    m_lessonFilter = profile && (profile->document.contains(QStringLiteral("electrical"))
+        || !(profile->parameters == VehicleParameters::of(m_userConfig.kind())));
     m_lessonCheckPending = m_lessonFilter;
     if (m_lessonFilter) {
         const QString kind = VehicleConfig::kindId(m_userConfig.kind());
