@@ -110,7 +110,17 @@ double Sensor::toPhysical(double volts, bool clamp) const
 void Sensor::setCircuitVoltage(double volts)
 {
     m_voltage = std::clamp(volts, 0.0, 5.0); // the ADC input is clamped to its reference
-    m_value = toPhysical(m_voltage);
+    if (!m_config.digital) {
+        m_value = toPhysical(m_voltage);
+        return;
+    }
+    if (m_value <= 0.0) { // not turning: no pulses expected
+        m_circuit = CircuitState::Ok;
+        return;
+    }
+    if (m_voltage > m_config.lowVolts && m_voltage < m_config.highVolts) return;
+    m_circuit = m_voltage >= m_config.highVolts ? CircuitState::Open : CircuitState::ShortGround;
+    m_value = 0.0;
 }
 
 void Sensor::setFault(const Fault &fault)
@@ -175,6 +185,7 @@ void Sensor::update(double trueValue, qint64 nowMs)
     if (m_config.digital) {
         m_voltage = 0.0;
         m_value = m_circuit == CircuitState::Ok ? std::clamp(phys, m_config.physMin, m_config.physMax) : 0.0;
+        m_nominal = m_value > 0.0 ? 2.5 : 0.0; // average of a 0-5 V pulse train while turning
         return;
     }
 
@@ -217,6 +228,9 @@ SensorSet::SensorSet()
     // NTC thermistors against a pull-up: cold = high voltage.
     ect = Sensor({QStringLiteral("ect"), QStringLiteral("Coolant temperature sensor"), QStringLiteral("°C"),
         QStringLiteral("ECM"), -40.0, 150.0, 4.5, 0.5, 5.0, false, QStringLiteral("Coolant"), QStringLiteral("ECT")});
+    ect2 = Sensor({QStringLiteral("ect2"), QStringLiteral("Coolant temperature sensor 2 (radiator outlet)"),
+        QStringLiteral("°C"), QStringLiteral("ECM"), -40.0, 150.0, 4.5, 0.5, 5.0, false, QStringLiteral("Radiator coolant"),
+        QStringLiteral("ECT2"), false});
     tft = Sensor({QStringLiteral("tft"), QStringLiteral("Transmission fluid temp. sensor"), QStringLiteral("°C"),
         QStringLiteral("TCM"), -40.0, 150.0, 4.5, 0.5, 5.0, false, QStringLiteral("Trans. fluid"), QStringLiteral("TFT")});
     // Potentiometer with a pull-down in the ECU: unplugged reads 0 V.
@@ -289,6 +303,7 @@ void SensorSet::update(const VehicleModel &vehicle, const DriverInputs &driver, 
     if (maf.config().fitted) maf.update(vehicle.airMassGps(), nowMs);
     if (o2.config().fitted) o2.update(vehicle.o2SensorVolts(), nowMs);
     if (iat.config().fitted) iat.update(vehicle.intakeAirTemp(), nowMs);
+    if (ect2.config().fitted) ect2.update(vehicle.radiatorOutletTemp(), nowMs);
     if (map.config().fitted) map.update(vehicle.manifoldPressureKpa(), nowMs);
     if (tpsB.config().fitted) tpsB.update(vehicle.throttlePos() * 100.0, nowMs);
     const double pedal = std::clamp(driver.throttlePedal, 0.0, 1.0) * 100.0;
@@ -314,6 +329,8 @@ void SensorSet::fitEsc(bool fitted)
 Sensor *SensorSet::circuitSensor(const QString &id)
 {
     if (id == QLatin1String("ect")) return &ect;
+    if (id == QLatin1String("ect2")) return &ect2;
+    if (id == QLatin1String("ckp")) return &ckp;
     if (id == QLatin1String("iat")) return &iat;
     if (id == QLatin1String("map")) return &map;
     if (id == QLatin1String("maf")) return &maf;
@@ -343,6 +360,13 @@ void SensorSet::fitCircuit(const QJsonObject &sensors)
         }
         *s = Sensor(c);
     }
+}
+
+void SensorSet::fitOilPressureSensor(bool fitted)
+{
+    Sensor::Config c = eop.config();
+    c.fitted = fitted;
+    eop = Sensor(c);
 }
 
 void SensorSet::fitKind(VehicleKind kind)
@@ -396,7 +420,7 @@ void SensorSet::fitEngineObd(bool fitted)
 QList<Sensor *> SensorSet::all()
 {
     // Table order: wheels, then the engine and transmission sensors.
-    QList<Sensor *> list{&wss[0], &wss[1], &wss[2], &wss[3], &ckp, &ect, &iat, &map,
+    QList<Sensor *> list{&wss[0], &wss[1], &wss[2], &wss[3], &ckp, &ect, &ect2, &iat, &map,
         &tps, &tpsB, &appA, &appB, &maf, &o2};
     if (sas.config().fitted)
         list << &sas << &yaw;

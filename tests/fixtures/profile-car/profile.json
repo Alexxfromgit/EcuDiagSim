@@ -653,6 +653,193 @@
       "source": "fixture",
       "locator": "Synthetic test fixture",
       "note": "Synthetic value for the test suite; not a specification of any vehicle."
+    },
+    "ckp": {
+      "value": [
+        0.07,
+        0.45,
+        -1.75
+      ],
+      "status": "estimated",
+      "source": "fixture",
+      "locator": "Synthetic test fixture",
+      "note": "Synthetic value for the test suite; not a specification of any vehicle."
+    },
+    "el_ckp_output": {
+      "value": [
+        0.07,
+        0.45,
+        -1.75
+      ],
+      "status": "estimated",
+      "source": "fixture",
+      "locator": "Synthetic test fixture",
+      "note": "Synthetic value for the test suite; not a specification of any vehicle."
+    },
+    "el_oil_pressure_switch": {
+      "value": [
+        0.1,
+        0.4,
+        -1.55
+      ],
+      "status": "estimated",
+      "source": "fixture",
+      "locator": "Synthetic test fixture",
+      "note": "Synthetic value for the test suite; not a specification of any vehicle."
+    },
+    "oil_pump": {
+      "value": [
+        0.1,
+        0.4,
+        -1.55
+      ],
+      "status": "estimated",
+      "source": "fixture",
+      "locator": "Synthetic test fixture",
+      "note": "Synthetic value for the test suite; not a specification of any vehicle."
+    },
+    "ect2": {
+      "value": [
+        -0.1,
+        0.55,
+        -2.0
+      ],
+      "status": "estimated",
+      "source": "fixture",
+      "locator": "Synthetic test fixture",
+      "note": "Synthetic value for the test suite; not a specification of any vehicle."
+    },
+    "el_ect2": {
+      "value": [
+        -0.1,
+        0.55,
+        -2.0
+      ],
+      "status": "estimated",
+      "source": "fixture",
+      "locator": "Synthetic test fixture",
+      "note": "Synthetic value for the test suite; not a specification of any vehicle."
+    },
+    "cooling": {
+      "value": [
+        -0.1,
+        0.55,
+        -2.0
+      ],
+      "status": "estimated",
+      "source": "fixture",
+      "locator": "Synthetic test fixture",
+      "note": "Synthetic value for the test suite; not a specification of any vehicle."
+    },
+    "tft": {
+      "value": [
+        -0.45,
+        0.45,
+        -1.45
+      ],
+      "status": "estimated",
+      "source": "fixture",
+      "locator": "Synthetic test fixture",
+      "note": "Synthetic value for the test suite; not a specification of any vehicle."
+    },
+    "o2": {
+      "value": [
+        0.0,
+        0.62,
+        -1.85
+      ],
+      "status": "estimated",
+      "source": "fixture",
+      "locator": "Synthetic test fixture",
+      "note": "Synthetic value for the test suite; not a specification of any vehicle."
+    },
+    "ignition_coils": {
+      "value": [
+        0.0,
+        0.9,
+        -1.55
+      ],
+      "status": "estimated",
+      "source": "fixture",
+      "locator": "Synthetic test fixture",
+      "note": "Synthetic value for the test suite; not a specification of any vehicle."
+    },
+    "throttle_body": {
+      "value": [
+        -0.22,
+        0.8,
+        -1.59
+      ],
+      "status": "estimated",
+      "source": "fixture",
+      "locator": "Synthetic test fixture",
+      "note": "Synthetic value for the test suite; not a specification of any vehicle."
+    },
+    "intake_leak": {
+      "value": [
+        -0.35,
+        0.8,
+        -1.52
+      ],
+      "status": "estimated",
+      "source": "fixture",
+      "locator": "Synthetic test fixture",
+      "note": "Synthetic value for the test suite; not a specification of any vehicle."
+    },
+    "alternator": {
+      "value": [
+        -0.42,
+        0.5,
+        -1.78
+      ],
+      "status": "estimated",
+      "source": "fixture",
+      "locator": "Synthetic test fixture",
+      "note": "Synthetic value for the test suite; not a specification of any vehicle."
+    },
+    "bulb_low_left": {
+      "value": [
+        -0.62,
+        0.74,
+        -2.17
+      ],
+      "status": "estimated",
+      "source": "fixture",
+      "locator": "Synthetic test fixture",
+      "note": "Synthetic value for the test suite; not a specification of any vehicle."
+    },
+    "yaw": {
+      "value": [
+        0.0,
+        0.32,
+        -0.35
+      ],
+      "status": "estimated",
+      "source": "fixture",
+      "locator": "Synthetic test fixture",
+      "note": "Synthetic value for the test suite; not a specification of any vehicle."
+    },
+    "sas": {
+      "value": [
+        -0.37,
+        0.72,
+        -0.62
+      ],
+      "status": "estimated",
+      "source": "fixture",
+      "locator": "Synthetic test fixture",
+      "note": "Synthetic value for the test suite; not a specification of any vehicle."
+    },
+    "srs": {
+      "value": [
+        0.0,
+        0.38,
+        -0.72
+      ],
+      "status": "estimated",
+      "source": "fixture",
+      "locator": "Synthetic test fixture",
+      "note": "Synthetic value for the test suite; not a specification of any vehicle."
     }
   },
   "modelRotationDeg": {
@@ -753,7 +940,16 @@
       "rear_lamps": "Rear lamps",
       "gnd_lamp_l": "Gnd lamp l",
       "gnd_lamp_r": "Gnd lamp r",
-      "gnd_rear": "Gnd rear"
+      "gnd_rear": "Gnd rear",
+      "ckp_ig": "Ckp ig",
+      "ckp_gnd": "Ckp gnd",
+      "ckp_sig": "Ckp sig",
+      "ckp_pcm": "Ckp pcm",
+      "opsw_pcm": "Opsw pcm",
+      "opsw": "Opsw",
+      "ect2_pcm": "Ect2 pcm",
+      "ect2_s": "Ect2 s",
+      "sret6": "Sret6"
     },
     "branches": [
       {
@@ -2739,6 +2935,215 @@
           "locator": "Synthetic test fixture",
           "note": "Synthetic value for the test suite; not a specification of any vehicle."
         }
+      },
+      {
+        "id": "el_ckp_ig_wire",
+        "name": "Ckp ig wire",
+        "from": "efi_main",
+        "to": "ckp_ig",
+        "kind": "wire",
+        "ohms": 0.02,
+        "evidence": {
+          "value": "synthetic",
+          "status": "documented",
+          "source": "fixture",
+          "locator": "Synthetic test fixture",
+          "note": "Synthetic value for the test suite; not a specification of any vehicle."
+        }
+      },
+      {
+        "id": "el_ckp_supply",
+        "name": "Ckp supply",
+        "from": "ckp_ig",
+        "to": "ckp_gnd",
+        "kind": "load",
+        "ohms": 1200,
+        "evidence": {
+          "value": "synthetic",
+          "status": "estimated",
+          "source": "fixture",
+          "locator": "Synthetic test fixture",
+          "note": "Synthetic value for the test suite; not a specification of any vehicle."
+        }
+      },
+      {
+        "id": "el_ckp_ground",
+        "name": "Ckp ground",
+        "from": "pcm_gnd",
+        "to": "ckp_gnd",
+        "kind": "wire",
+        "ohms": 0.02,
+        "evidence": {
+          "value": "synthetic",
+          "status": "documented",
+          "source": "fixture",
+          "locator": "Synthetic test fixture",
+          "note": "Synthetic value for the test suite; not a specification of any vehicle."
+        }
+      },
+      {
+        "id": "el_ckp_output",
+        "name": "Ckp output",
+        "from": "ckp_sig",
+        "to": "ckp_gnd",
+        "kind": "source",
+        "ohms": 100,
+        "volts": 2.5,
+        "control": "always",
+        "coil": "el_ckp_supply",
+        "pullInA": 0.005,
+        "sensor": {
+          "id": "ckp",
+          "role": "output"
+        },
+        "evidence": {
+          "value": "synthetic",
+          "status": "estimated",
+          "source": "fixture",
+          "locator": "Synthetic test fixture",
+          "note": "Synthetic value for the test suite; not a specification of any vehicle."
+        }
+      },
+      {
+        "id": "el_ckp_wire",
+        "name": "Ckp wire",
+        "from": "ckp_pcm",
+        "to": "ckp_sig",
+        "kind": "wire",
+        "ohms": 0.02,
+        "evidence": {
+          "value": "synthetic",
+          "status": "documented",
+          "source": "fixture",
+          "locator": "Synthetic test fixture",
+          "note": "Synthetic value for the test suite; not a specification of any vehicle."
+        }
+      },
+      {
+        "id": "el_ckp_pullup",
+        "name": "Ckp pullup",
+        "from": "pcm_5v",
+        "to": "ckp_pcm",
+        "kind": "load",
+        "ohms": 2200,
+        "evidence": {
+          "value": "synthetic",
+          "status": "derived",
+          "source": "fixture",
+          "locator": "Synthetic test fixture",
+          "note": "Synthetic value for the test suite; not a specification of any vehicle."
+        }
+      },
+      {
+        "id": "el_opsw_pullup",
+        "name": "Opsw pullup",
+        "from": "efi_main",
+        "to": "opsw_pcm",
+        "kind": "load",
+        "ohms": 2200,
+        "evidence": {
+          "value": "synthetic",
+          "status": "derived",
+          "source": "fixture",
+          "locator": "Synthetic test fixture",
+          "note": "Synthetic value for the test suite; not a specification of any vehicle."
+        }
+      },
+      {
+        "id": "el_opsw_wire",
+        "name": "Opsw wire",
+        "from": "opsw_pcm",
+        "to": "opsw",
+        "kind": "wire",
+        "ohms": 0.02,
+        "evidence": {
+          "value": "synthetic",
+          "status": "documented",
+          "source": "fixture",
+          "locator": "Synthetic test fixture",
+          "note": "Synthetic value for the test suite; not a specification of any vehicle."
+        }
+      },
+      {
+        "id": "el_oil_pressure_switch",
+        "name": "Oil pressure switch",
+        "from": "opsw",
+        "to": "engine_ground",
+        "kind": "switch",
+        "ohms": 0.05,
+        "control": "oil_pressure_low",
+        "evidence": {
+          "value": "synthetic",
+          "status": "derived",
+          "source": "fixture",
+          "locator": "Synthetic test fixture",
+          "note": "Synthetic value for the test suite; not a specification of any vehicle."
+        }
+      },
+      {
+        "id": "el_sret6_wire",
+        "name": "Sret6 wire",
+        "from": "pcm_gnd",
+        "to": "sret6",
+        "kind": "wire",
+        "ohms": 0.02,
+        "evidence": {
+          "value": "synthetic",
+          "status": "documented",
+          "source": "fixture",
+          "locator": "Synthetic test fixture",
+          "note": "Synthetic value for the test suite; not a specification of any vehicle."
+        }
+      },
+      {
+        "id": "el_ect2_pullup",
+        "name": "Ect2 pullup",
+        "from": "pcm_5v",
+        "to": "ect2_pcm",
+        "kind": "load",
+        "ohms": 2200,
+        "evidence": {
+          "value": "synthetic",
+          "status": "estimated",
+          "source": "fixture",
+          "locator": "Synthetic test fixture",
+          "note": "Synthetic value for the test suite; not a specification of any vehicle."
+        }
+      },
+      {
+        "id": "el_ect2_wire",
+        "name": "Ect2 wire",
+        "from": "ect2_pcm",
+        "to": "ect2_s",
+        "kind": "wire",
+        "ohms": 0.02,
+        "evidence": {
+          "value": "synthetic",
+          "status": "documented",
+          "source": "fixture",
+          "locator": "Synthetic test fixture",
+          "note": "Synthetic value for the test suite; not a specification of any vehicle."
+        }
+      },
+      {
+        "id": "el_ect2",
+        "name": "Ect2",
+        "from": "ect2_s",
+        "to": "sret6",
+        "kind": "load",
+        "ohms": 2200,
+        "sensor": {
+          "id": "ect2",
+          "role": "thermistor",
+          "pullup": "el_ect2_pullup"
+        },
+        "evidence": {
+          "value": "synthetic",
+          "status": "documented",
+          "source": "fixture",
+          "locator": "Synthetic test fixture",
+          "note": "Synthetic value for the test suite; not a specification of any vehicle."
+        }
       }
     ],
     "consumers": {
@@ -2866,6 +3271,10 @@
       },
       "alt_c": {
         "positive": "altc_pcm",
+        "negative": "pcm_gnd"
+      },
+      "oil_pressure": {
+        "positive": "opsw_pcm",
         "negative": "pcm_gnd"
       }
     },
@@ -3197,6 +3606,89 @@
         },
         "lowV": 0.2,
         "highV": 4.0
+      },
+      "ckp": {
+        "positive": "ckp_pcm",
+        "negative": "pcm_gnd",
+        "lowV": 1.0,
+        "highV": 4.0,
+        "evidence": {
+          "value": "synthetic",
+          "status": "estimated",
+          "source": "fixture",
+          "locator": "Synthetic test fixture",
+          "note": "Synthetic value for the test suite; not a specification of any vehicle."
+        }
+      },
+      "ect2": {
+        "positive": "ect2_pcm",
+        "negative": "pcm_gnd",
+        "lowV": 0.08,
+        "highV": 4.9,
+        "curve": [
+          [
+            -40,
+            4.9
+          ],
+          [
+            -20,
+            4.45
+          ],
+          [
+            0,
+            3.9
+          ],
+          [
+            20,
+            3.1
+          ],
+          [
+            40,
+            2.25
+          ],
+          [
+            60,
+            1.5
+          ],
+          [
+            80,
+            0.95
+          ],
+          [
+            100,
+            0.58
+          ],
+          [
+            120,
+            0.36
+          ],
+          [
+            140,
+            0.2
+          ],
+          [
+            180,
+            0.08
+          ]
+        ],
+        "evidence": {
+          "value": {
+            "endPoints": [
+              [
+                -40,
+                4.9
+              ],
+              [
+                180,
+                0.08
+              ]
+            ]
+          },
+          "status": "estimated",
+          "source": "fixture",
+          "locator": "Synthetic test fixture",
+          "note": "Synthetic value for the test suite; not a specification of any vehicle."
+        }
       }
     },
     "dtcs": {
