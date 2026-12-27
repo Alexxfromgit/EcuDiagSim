@@ -165,6 +165,11 @@ private slots:
     void exhaustSensorHeaters_data();
     void exhaustSensorHeaters();
     void heaterReturnShortsWhileRunning();
+    void ignitionCoils();
+    void ignitionCoilFaults_data();
+    void ignitionCoilFaults();
+    void deadCoilsWeakenAndStopTheEngine();
+    void coilFaultsCountAsMisfires();
     void throttleCodesFollowTheWiring();
     void rejectsInvalidCircuits();
     void measurementExpectationsFailClosed();
@@ -1870,6 +1875,117 @@ void tst_ProfileElectrical::heaterReturnShortsWhileRunning()
     }
 }
 
+void tst_ProfileElectrical::ignitionCoils()
+{
+    // The coil relay follows the main relay driver; the PCM pulses each coil's igniter only while the
+    // engine turns, and the primary then draws current through the shared coil ground.
+    Simulation sim(profileConfig());
+    sim.driver().ignition = Ignition::On; sim.run(500);
+    for (int c = 1; c <= 4; ++c) {
+        const QString supply = QStringLiteral("ign%1_ig").arg(c), trigger = QStringLiteral("ign%1_pcm").arg(c);
+        QVERIFY(*sim.electrical().voltage(supply) > 11);
+        QVERIFY(std::abs(*sim.electrical().voltage(trigger, "pcm_gnd")) < .1);
+        QVERIFY(*sim.electrical().consumerCurrentA(QStringLiteral("ignition_coil_%1").arg(c)) < .001);
+    }
+    QCOMPARE(testutil::ask(sim, DiagId::EcmRequest, "22 10 46"), testutil::hex("62 10 46 00"));
+    testutil::startEngine(sim);
+    for (int c = 1; c <= 4; ++c) {
+        const double average = *sim.electrical().voltage(QStringLiteral("ign%1_pcm").arg(c), "pcm_gnd");
+        QVERIFY2(average > 2.0 && average < 2.6, qPrintable(QString::number(average)));
+        QVERIFY(sim.electrical().supplied(QStringLiteral("ignition_coil_%1").arg(c)));
+        QVERIFY(!sim.ecm().dtcs().testFailed(dtc::ignitionCoilDtc(c)));
+        QCOMPARE(sim.vehicle().misfires(c), quint64(0));
+    }
+    QCOMPARE(testutil::ask(sim, DiagId::EcmRequest, "22 10 46"), testutil::hex("62 10 46 0F"));
+    sim.driver().ignition = Ignition::Off; sim.run(2000);
+    QVERIFY(sim.electrical().voltage("ign_feed").value_or(0.0) < .1);
+}
+
+void tst_ProfileElectrical::ignitionCoilFaults_data()
+{
+    QTest::addColumn<QString>("branch"); QTest::addColumn<bool>("shorted"); QTest::addColumn<int>("cylinders");
+    for (const char *part : {"ig_wire", "primary", "igniter", "ground", "input", "wire", "drive"})
+        QTest::addRow("coil 2 %s open", part) << QStringLiteral("el_ign2_%1").arg(QLatin1String(part)) << false << 0x2;
+    QTest::newRow("coil 4 trigger shorted") << "el_ign4_wire" << true << 0x8;
+    QTest::newRow("coil 3 supply shorted") << "el_ign3_ig_wire" << true << 0xF; // blows the shared fuse
+    for (const char *shared : {"el_ign_fuse", "el_ign_coil", "el_ign_relay", "el_gnd_ign"})
+        QTest::addRow("%s open", shared) << QString::fromLatin1(shared) << false << 0xF;
+}
+
+void tst_ProfileElectrical::ignitionCoilFaults()
+{
+    QFETCH(QString, branch); QFETCH(bool, shorted); QFETCH(int, cylinders);
+    Simulation sim(profileConfig());
+    testutil::startEngine(sim);
+    QVERIFY(sim.injectFault(branch, {shorted ? FaultType::ShortToGround : FaultType::OpenCircuit}));
+    sim.run(2000);
+    const bool all = cylinders == 0xF;
+    const auto check = [&] {
+        for (int c = 1; c <= 4; ++c) {
+            const bool failed = sim.ecm().dtcs().testFailed(dtc::ignitionCoilDtc(c));
+            QVERIFY2(failed == bool(cylinders & (1 << (c - 1))), qPrintable(QString::number(c)));
+        }
+    };
+    check();
+    QCOMPARE(sim.vehicle().engineRunning(), !all);
+    if (!all)
+        for (int c = 1; c <= 4; ++c) QCOMPARE(sim.vehicle().misfires(c) > 0, bool(cylinders & (1 << (c - 1))));
+    QCOMPARE(sim.electrical().blownFuses(), shorted && all ? QStringList{"el_ign_fuse"} : QStringList());
+    QVERIFY(!sim.ecm().dtcs().testFailed(dtc::P0335));
+    if (all) {
+        // Without spark the engine cranks normally, with fuel, but never starts.
+        testutil::ignitionCycle(sim);
+        sim.requestEngineStart(); sim.run(2000);
+        QVERIFY(sim.vehicle().starterEngaged() && sim.vehicle().fuelPumpAvailable);
+        QVERIFY(sim.vehicle().engineRpm() > 100 && !sim.vehicle().engineRunning());
+        check();
+        sim.run(1500);
+    }
+    sim.clearFault(branch);
+    if (shorted && all) sim.clearFault("el_ign_fuse");
+    testutil::ignitionCycle(sim);
+    testutil::startEngine(sim);
+    cylinders = 0;
+    check();
+}
+
+void tst_ProfileElectrical::deadCoilsWeakenAndStopTheEngine()
+{
+    // Each dead cylinder takes a quarter of the torque; fewer than two firing cylinders stall it.
+    Simulation healthy(profileConfig()), sim(profileConfig());
+    for (Simulation *s : {&healthy, &sim}) { testutil::startEngine(*s); s->driver().throttlePedal = .3; }
+    const auto torqueRatio = [&] {
+        healthy.run(3000); sim.run(3000);
+        return sim.vehicle().engineTorque() / healthy.vehicle().engineTorque();
+    };
+    QVERIFY(std::abs(torqueRatio() - 1.0) < .01);
+    QVERIFY(sim.injectFault("el_ign1_wire", openCircuit()));
+    QVERIFY(std::abs(torqueRatio() - .75) < .02);
+    QVERIFY(sim.injectFault("el_ign2_wire", openCircuit()));
+    QVERIFY(std::abs(torqueRatio() - .5) < .02);
+    QVERIFY(sim.vehicle().engineRunning());
+    QVERIFY(sim.injectFault("el_ign3_wire", openCircuit()));
+    sim.run(2000);
+    QVERIFY(!sim.vehicle().engineRunning());
+    QVERIFY(!sim.ecm().dtcs().testFailed(dtc::ignitionCoilDtc(4)));
+}
+
+void tst_ProfileElectrical::coilFaultsCountAsMisfires()
+{
+    // With the engine OBD pack the misfire monitor sees the dead cylinder too. A misfire without a
+    // coil circuit fault (a spark plug, for example) sets no coil code.
+    Simulation sim(profileObdConfig());
+    testutil::startEngine(sim);
+    QVERIFY(sim.injectFault("el_ign2_wire", openCircuit()));
+    QVERIFY(sim.runUntil([&] { return sim.ecm().dtcs().testFailed(dtc::misfireDtc(2)); }, 60000));
+    QVERIFY(sim.ecm().dtcs().testFailed(dtc::ignitionCoilDtc(2)));
+    Simulation plug(profileObdConfig());
+    testutil::startEngine(plug);
+    QVERIFY(plug.injectFault("ignition_coils", {FaultType::Misfire, 3}));
+    QVERIFY(plug.runUntil([&] { return plug.ecm().dtcs().testFailed(dtc::misfireDtc(3)); }, 60000));
+    for (int c = 1; c <= 4; ++c) QVERIFY(!plug.ecm().dtcs().testFailed(dtc::ignitionCoilDtc(c)));
+}
+
 void tst_ProfileElectrical::throttleCodesFollowTheWiring()
 {
     // A wired electronic throttle has its own monitors (P2101/P2118 and the relay checks) in place of
@@ -1877,12 +1993,12 @@ void tst_ProfileElectrical::throttleCodesFollowTheWiring()
     Simulation wired(profileConfig());
     QVERIFY(!wired.ecm().dtcs().find(dtc::P0121));
     for (quint32 code : {kEtcsRelayOn, kEtcsRelayOff, dtc::P2101, dtc::P2118, dtc::P0340, dtc::P0365, dtc::P0325, dtc::P0135,
-                         dtc::P0141})
+                         dtc::P0141, dtc::ignitionCoilDtc(1), dtc::ignitionCoilDtc(4)})
         QVERIFY(wired.ecm().dtcs().find(code));
     Simulation generic{VehicleConfig()};
     QVERIFY(generic.ecm().dtcs().find(dtc::P0121));
     for (quint32 code : {kEtcsRelayOn, kEtcsRelayOff, dtc::P2101, dtc::P2118, dtc::P0340, dtc::P0365, dtc::P0325, dtc::P0135,
-                         dtc::P0141})
+                         dtc::P0141, dtc::ignitionCoilDtc(1), dtc::ignitionCoilDtc(4)})
         QVERIFY(!generic.ecm().dtcs().find(code));
     QVERIFY(!generic.sensors().cmpA.config().fitted && !generic.sensors().ks.config().fitted);
     QVERIFY(!generic.ecm().etcsRelayCommanded());
@@ -1927,6 +2043,29 @@ void tst_ProfileElectrical::rejectsInvalidCircuits()
         QVERIFY2(!VehicleProfile::parse(json, VehicleKind::AutomaticCar, &error), qPrintable(c.value("name").toString()));
         QVERIFY(!error.isEmpty());
     }
+    // Ignition coils come as a set: four consumers and a driver, or no coil circuit at all.
+    const auto coilProfile = [](bool consumers, bool driver) {
+        auto json = profileConfig().profile()->document;
+        auto electrical = json["electrical"].toObject();
+        auto wanted = electrical["consumers"].toObject();
+        for (int c = 1; c <= 4 && !consumers; ++c) wanted.remove(QStringLiteral("ignition_coil_%1").arg(c));
+        auto branches = electrical["branches"].toArray();
+        for (auto &&entry : branches) {
+            auto branch = entry.toObject();
+            if (driver || branch["control"].toString() != "ignition_coils") continue;
+            branch["control"] = "always";
+            entry = branch;
+        }
+        electrical["consumers"] = wanted; electrical["branches"] = branches;
+        json["electrical"] = electrical;
+        return json;
+    };
+    for (const auto &[consumers, driver] : {std::pair{false, true}, std::pair{true, false}}) {
+        QString error;
+        QVERIFY(!VehicleProfile::parse(coilProfile(consumers, driver), VehicleKind::AutomaticCar, &error));
+        QVERIFY2(error.contains("Ignition coils"), qPrintable(error));
+    }
+    QVERIFY(VehicleProfile::parse(coilProfile(false, false), VehicleKind::AutomaticCar, nullptr));
     auto legacy = profileConfig().profile()->document;
     legacy.remove("electrical"); legacy["profileVersion"] = 1;
     QVERIFY(VehicleProfile::parse(legacy, VehicleKind::AutomaticCar, nullptr));

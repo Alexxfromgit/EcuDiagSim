@@ -150,12 +150,14 @@ def validate_profile(profile, simulation):
 SENSORS = ("ect", "ect2", "iat", "map", "maf", "tps", "tps_b", "app_a", "app_b", "ckp", "cmp_a", "cmp_b", "ks")
 SIGNALS = ("eld", "alt_l", "alt_f", "alt_c", "oil_pressure", "etcs_power", "af_heater", "ho2s_heater")
 CONSUMERS = ("ECM", "TCM", "starter", "fuel_pump", "alternator", "throttle_actuator", "throttle_drive", "throttle_return",
-             "af_heater", "ho2s_heater", "low_beam_left", "low_beam_right", "high_beam_left", "high_beam_right",
+             "af_heater", "ho2s_heater", "ignition_coil_1", "ignition_coil_2", "ignition_coil_3", "ignition_coil_4",
+             "low_beam_left", "low_beam_right", "high_beam_left", "high_beam_right",
              "parking", "parking_right", "parking_rear")
 SOURCE_CONSUMERS = ("alternator", "throttle_drive")
 CONTROLS = ("always", "ignition", "start", "park_neutral", "pump", "alternator", "parking", "low_beam", "high_beam",
-            "oil_pressure_low", "etcs_relay", "throttle_drive", "af_heater", "ho2s_heater")
-MAX_NODES, MAX_BRANCHES = 128, 192
+            "oil_pressure_low", "etcs_relay", "throttle_drive", "af_heater", "ho2s_heater", "ignition_coils")
+IGNITION_COILS = {f"ignition_coil_{cylinder}" for cylinder in range(1, 5)}
+MAX_NODES, MAX_BRANCHES = 160, 256
 
 
 def curve(points):
@@ -317,6 +319,10 @@ def validate_electrical(circuit, evidence):
             "The etcs_power signal requires throttle_drive and throttle_actuator consumers")
     for heater in ("af_heater", "ho2s_heater"):
         require(heater not in signals or heater in consumers, "Heater signals require the matching consumers")
+    # Ignition coils are monitored per cylinder: all four are wired, with a driver, or none.
+    coil_driver = any(b.get("control") == "ignition_coils" for b in branches)
+    require(IGNITION_COILS & consumers.keys() == (IGNITION_COILS if coil_driver else set()),
+            "Ignition coils need four consumers and an ignition_coils driver")
     for name, c in consumers.items():
         # The alternator and throttle drive bindings observe a source's output; the others a load.
         load_kind = "source" if name in SOURCE_CONSUMERS else "load"

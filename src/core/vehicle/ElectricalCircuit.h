@@ -44,8 +44,8 @@ struct ProfileDtc
 class ElectricalCircuit
 {
 public:
-    static constexpr int kMaxNodes = 128;
-    static constexpr int kMaxBranches = 192;
+    static constexpr int kMaxNodes = 160;
+    static constexpr int kMaxBranches = 256;
     /// The monitors a profile assigns codes to, each with the signal it reads, and the shared
     /// code rules (resources/vehicle-profiles/dtc-rules.json, also read by the packager).
     static const QHash<QString, QString> &dtcMonitors();

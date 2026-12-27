@@ -148,7 +148,8 @@ const QStringList &ElectricalCircuit::knownSignals()
 const QStringList &ElectricalCircuit::knownConsumers()
 {
     static const QStringList ids{"ECM", "TCM", "starter", "fuel_pump", "alternator", "throttle_actuator",
-                                 "throttle_drive", "throttle_return", "af_heater", "ho2s_heater", "low_beam_left", "low_beam_right",
+                                 "throttle_drive", "throttle_return", "af_heater", "ho2s_heater", "ignition_coil_1", "ignition_coil_2",
+                                 "ignition_coil_3", "ignition_coil_4", "low_beam_left", "low_beam_right",
                                  "high_beam_left", "high_beam_right", "parking", "parking_right", "parking_rear"};
     return ids;
 }
@@ -244,7 +245,8 @@ bool ElectricalCircuit::validate(const QJsonObject &json,
     QHash<QString, QHash<QString, QJsonObject>> sensorElements;
     const QSet<QString> controls{"always", "ignition", "start", "park_neutral", "pump", "alternator",
                                  "parking", "low_beam", "high_beam", "oil_pressure_low",
-                                 "etcs_relay", "throttle_drive", "af_heater", "ho2s_heater"};
+                                 "etcs_relay", "throttle_drive", "af_heater", "ho2s_heater", "ignition_coils"};
+    bool coilDriver = false;
     for (const auto &value : branches) {
         const auto b = value.toObject();
         const QString bid = b.value("id").toString(), kind = b.value("kind").toString();
@@ -281,6 +283,7 @@ bool ElectricalCircuit::validate(const QJsonObject &json,
         const auto control = b.value("control").toString();
         if ((control == "etcs_relay" || control == "throttle_drive") && !inputs.contains("etcs_power"))
             return fail(QStringLiteral("ETCS controls require the etcs_power signal."));
+        coilDriver = coilDriver || control == "ignition_coils";
         if (b.contains("powerSupply") && (kind != "source" || !nodePair(b.value("powerSupply"), nodes)))
             return fail(QStringLiteral("Invalid source power supply: ") + bid);
         if (b.contains("sensor")) {
@@ -331,6 +334,11 @@ bool ElectricalCircuit::validate(const QJsonObject &json,
     for (const auto *heater : {"af_heater", "ho2s_heater"})
         if (inputs.contains(heater) && !consumers.contains(heater))
             return fail(QStringLiteral("Heater signals require the matching consumers."));
+    // Ignition coils are monitored per cylinder: all four are wired, with a driver, or none.
+    int coils = 0;
+    for (int cylinder = 1; cylinder <= 4; ++cylinder) coils += consumers.contains(QStringLiteral("ignition_coil_%1").arg(cylinder)) ? 1 : 0;
+    if (coils != (coilDriver ? 4 : 0))
+        return fail(QStringLiteral("Ignition coils need four consumers and an ignition_coils driver."));
     for (auto it = consumers.begin(); it != consumers.end(); ++it) {
         const auto c = it.value().toObject();
         // The alternator and throttle drive bindings observe a source: its delivered current.

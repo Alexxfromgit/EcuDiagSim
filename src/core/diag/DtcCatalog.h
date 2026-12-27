@@ -85,6 +85,8 @@ constexpr quint32 P2101 = saeDtc('P', 0x2101); ///< electronic throttle control 
 constexpr quint32 P2118 = saeDtc('P', 0x2118); ///< throttle actuator current range/performance
 constexpr quint32 P0135 = saeDtc('P', 0x0135); ///< A/F sensor (sensor 1) heater circuit
 constexpr quint32 P0141 = saeDtc('P', 0x0141); ///< secondary HO2S (sensor 2) heater circuit
+/// Ignition coil circuit of a cylinder (P0351..P0354): only with wired ignition coils.
+constexpr quint32 ignitionCoilDtc(int cylinder) { return saeDtc('P', 0x0350 + static_cast<quint32>(cylinder)); }
 // ABS: wheel speed sensors FL, FR, RL, RR with a failure type byte
 constexpr quint32 kWheelBase[4] = {0x0035, 0x0040, 0x0045, 0x0050};
 constexpr quint8 FtbShortGround = 0x11;

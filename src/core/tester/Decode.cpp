@@ -87,6 +87,7 @@ const QList<DidInfo> &didCatalog()
         {0x1043, "A/F sensor heater driver voltage", DidInfo::U16, 2, 0.001, 0, "V"},
         {0x1044, "Secondary HO2S heater driver voltage", DidInfo::U16, 2, 0.001, 0, "V"},
         {0x1045, "ETCS state (bit0 relay energised, bit1 shut down)", DidInfo::U8, 1, 1, 0, ""},
+        {0x1046, "Ignition coil primary current (bit0..3 = cylinder 1..4)", DidInfo::U8, 1, 1, 0, ""},
         // TCM
         {0x2001, "Current gear", DidInfo::U8, 1, 1, 0, ""},
         {0x2002, "Transmission fluid temperature", DidInfo::U8, 1, 1, -40, "°C"},

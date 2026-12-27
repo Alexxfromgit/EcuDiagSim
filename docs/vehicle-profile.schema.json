@@ -395,6 +395,52 @@
         },
         {
           "if": {
+            "properties": {
+              "branches": {
+                "contains": {
+                  "required": [
+                    "control"
+                  ],
+                  "properties": {
+                    "control": {
+                      "const": "ignition_coils"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "consumers": {
+                "required": [
+                  "ignition_coil_1",
+                  "ignition_coil_2",
+                  "ignition_coil_3",
+                  "ignition_coil_4"
+                ]
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "consumers": {
+                "propertyNames": {
+                  "not": {
+                    "enum": [
+                      "ignition_coil_1",
+                      "ignition_coil_2",
+                      "ignition_coil_3",
+                      "ignition_coil_4"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
             "required": [
               "signals"
             ],
@@ -459,7 +505,7 @@
         "nodes": {
           "type": "object",
           "minProperties": 2,
-          "maxProperties": 128,
+          "maxProperties": 160,
           "required": [
             "battery",
             "ground"
@@ -481,7 +527,7 @@
         "branches": {
           "type": "array",
           "minItems": 1,
-          "maxItems": 192,
+          "maxItems": 256,
           "items": {
             "$ref": "#/$defs/electricalBranch"
           }
@@ -501,6 +547,10 @@
               "throttle_return",
               "af_heater",
               "ho2s_heater",
+              "ignition_coil_1",
+              "ignition_coil_2",
+              "ignition_coil_3",
+              "ignition_coil_4",
               "low_beam_left",
               "low_beam_right",
               "high_beam_left",
@@ -831,7 +881,8 @@
             "etcs_relay",
             "throttle_drive",
             "af_heater",
-            "ho2s_heater"
+            "ho2s_heater",
+            "ignition_coils"
           ]
         },
         "coil": {

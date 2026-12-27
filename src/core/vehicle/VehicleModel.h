@@ -92,6 +92,9 @@ public:
         std::optional<double> driveA, returnA;      ///< current delivered and returned through the driver
         std::optional<double> afHeater, ho2sHeater; ///< heater driver terminals against the PCM ground
         bool afHeaterSupplied = true, ho2sHeaterSupplied = true; ///< latest current check while the heaters were commanded on
+        bool ignitionCoilsWired = false;
+        /// Primary current through each cylinder's ignition coil, last checked while the coils were driven.
+        std::array<bool, 4> coilSupplied{true, true, true, true};
     } pcmPower;
     /// The throttle actuator receives drive current. Without it the plate's return springs hold
     /// it at the default position (an estimated 6 % opening): a fast idle that ignores the pedal.
@@ -135,6 +138,14 @@ public:
     bool oilPumpFailed = false;        ///< worn pump / oil level far too low
     double vacuumLeakGps = 0.0;        ///< unmetered air entering behind the air flow meter
     int misfireCylinder = 0;           ///< 1..4: that cylinder does not fire, 0 = none
+    /// The cylinder (1..4) burns its charge: no misfire fault, and current through its wired coil.
+    bool cylinderFires(int cylinder) const
+    {
+        return cylinder != misfireCylinder && pcmPower.coilSupplied[static_cast<size_t>(cylinder - 1)];
+    }
+    int firingCylinders() const;
+    /// Fewer firing cylinders than this cannot keep the engine turning (an estimate).
+    static constexpr int kMinFiringCylinders = 2;
     std::array<double, 4> tyreLeakBarPerS{}; ///< slow puncture per tyre FL, FR, RL, RR
 
     // --- restraints (airbag system) ---

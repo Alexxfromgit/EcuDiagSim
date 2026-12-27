@@ -38,6 +38,7 @@ Simulation::Simulation(const VehicleConfig &config)
     m_vehicle.pcmPower.etcsWired = wired.contains(QStringLiteral("etcs_power"));
     m_vehicle.pcmPower.afHeaterWired = wired.contains(QStringLiteral("af_heater"));
     m_vehicle.pcmPower.ho2sHeaterWired = wired.contains(QStringLiteral("ho2s_heater"));
+    m_vehicle.pcmPower.ignitionCoilsWired = m_electrical.hasConsumer(QStringLiteral("ignition_coil_1"));
     m_ctx = std::make_unique<SimContext>(SimContext{m_bus, m_dbc, m_vehicle, m_driver, m_sensors, m_config, m_electrical});
     m_abs = std::make_unique<AbsEcu>(*m_ctx);
     m_ecm = std::make_unique<Ecm>(*m_ctx);
@@ -161,13 +162,16 @@ void Simulation::updateElectrical()
     // With a battery model the circuit sees its EMF and returns the terminal voltage under load;
     // otherwise the plant's generic voltage is an ideal reference.
     const double source = m_battery ? m_battery->emf() : m_vehicle.batteryVoltage();
-    // The PCM's own outputs: the ETCS relay and actuator drive, and the exhaust sensor heaters.
+    // The PCM's own outputs: the ETCS relay and actuator drive, the exhaust sensor heaters and the
+    // ignition coil pulses.
     const bool etcs = m_ecm->etcsRelayCommanded(), heaters = m_ecm->heatersCommanded();
+    const bool coils = m_ecm->ignitionCoilsCommanded();
     m_electrical.setLevels({{"throttle_drive", m_ecm->etcsDriveLevel()}});
     const bool bcmPowered = !m_bcm->powerFault();
     const bool batteryDepleted = m_battery && m_battery->depleted();
     m_electrical.step(nowMs(), source, {{"ignition", ignition},
         {"etcs_relay", etcs}, {"throttle_drive", etcs}, {"af_heater", heaters}, {"ho2s_heater", heaters},
+        {"ignition_coils", coils},
         {"start", m_driver.ignition == Ignition::Start}, // ST stays live while the key is held
         {"park_neutral", m_driver.selector == Selector::P || m_driver.selector == Selector::N}, {"pump", pump},
         {"alternator", m_vehicle.engineRunning() && !m_vehicle.alternatorFailed},
@@ -192,6 +196,12 @@ void Simulation::updateElectrical()
     if (heaters) {
         power.afHeaterSupplied = m_electrical.supplied(QStringLiteral("af_heater"));
         power.ho2sHeaterSupplied = m_electrical.supplied(QStringLiteral("ho2s_heater"));
+    }
+    if (coils) {
+        static const QStringList ids{QStringLiteral("ignition_coil_1"), QStringLiteral("ignition_coil_2"),
+                                     QStringLiteral("ignition_coil_3"), QStringLiteral("ignition_coil_4")};
+        for (size_t i = 0; i < power.coilSupplied.size(); ++i)
+            power.coilSupplied[i] = m_electrical.supplied(ids.at(static_cast<qsizetype>(i)));
     }
     m_vehicle.throttleActuatorAvailable = m_electrical.supplied(QStringLiteral("throttle_actuator"));
     for (Ecu *e : ecus()) {

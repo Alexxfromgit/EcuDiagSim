@@ -95,6 +95,8 @@ Ecm::Ecm(SimContext &ctx)
     }
     if (power.afHeaterWired) d.define(dtcDef(P0135, 20, true));
     if (power.ho2sHeaterWired) d.define(dtcDef(P0141, 20, true));
+    if (power.ignitionCoilsWired)
+        for (int c = 1; c <= 4; ++c) d.define(dtcDef(ignitionCoilDtc(c), 20, true));
     if (!ctx.config.manual()) d.define(dtcDef(P0700, 3, true));
     d.define(dtcDef(P2176, 20, true));
     d.define(dtcDef(P0462, 20, true));
@@ -230,6 +232,13 @@ Ecm::Ecm(SimContext &ctx)
         }
         if (power.afHeaterWired) s.addDid(0x1043, [this, volts] { return volts(m_ctx.vehicle.pcmPower.afHeater); });
         if (power.ho2sHeaterWired) s.addDid(0x1044, [this, volts] { return volts(m_ctx.vehicle.pcmPower.ho2sHeater); });
+        if (power.ignitionCoilsWired)
+            s.addDid(0x1046, [this] {
+                int bits = 0;
+                for (int c = 0; c < 4; ++c)
+                    bits |= ignitionCoilsCommanded() && m_ctx.vehicle.pcmPower.coilSupplied[static_cast<size_t>(c)] ? 1 << c : 0;
+                return encU8(bits);
+            });
         if (ctx.vehicle.oilSwitchWired) {
             s.addDid(0x103A, [this] { return encU16(std::max(0.0, m_ctx.vehicle.oilSwitchVolts.value_or(0.0)) * 1000.0); });
             s.addDid(0x103B, [this] { return encU8(m_oilSwitchClosed ? 1 : 0); });
@@ -385,6 +394,13 @@ bool Ecm::heatersCommanded() const
         && m_running && awakeForMs() % 100 < 98;
 }
 
+bool Ecm::ignitionCoilsCommanded() const
+{
+    // The coils are pulsed from the crankshaft signal, while cranking and running.
+    return m_ctx.vehicle.pcmPower.ignitionCoilsWired && m_ctx.driver.ignition != Ignition::Off && awake()
+        && !powerFault() && m_noSignalMs < 100;
+}
+
 void Ecm::etcs10ms()
 {
     // Electronic throttle power: at key-on the PCM checks that its throttle power input is dead
@@ -435,6 +451,17 @@ void Ecm::camSensors10ms()
     };
     check(m_ctx.sensors.cmpA, P0340);
     check(m_ctx.sensors.cmpB, P0365);
+}
+
+void Ecm::ignitionCoils10ms()
+{
+    // A coil that draws no primary current while it is pulsed: its supply, ground or trigger wire is
+    // open, the trigger is shorted, or the coil itself has failed. How the PCM recognises this is not
+    // documented; the current check and its 0.2 s debounce are estimates. Fuelling is unchanged.
+    const bool turning = (m_running || m_crankMs > 300) && m_rpm >= 50.0;
+    if (!turning || !ignitionCoilsCommanded()) return;
+    for (int c = 1; c <= 4; ++c)
+        dtcs().report(dtc::ignitionCoilDtc(c), !m_ctx.vehicle.pcmPower.coilSupplied[static_cast<size_t>(c - 1)]);
 }
 
 void Ecm::powerOutputs100ms()
@@ -711,6 +738,7 @@ void Ecm::task10ms()
     if (m_running)
         m_runMs += 10;
     camSensors10ms();
+    ignitionCoils10ms();
 
     // --- throttle -------------------------------------------------------------
     const bool tpsLow = rangeLow(sensors.tps);

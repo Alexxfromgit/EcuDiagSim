@@ -58,6 +58,14 @@ double VehicleModel::o2SensorVolts() const
     return 0.47 + 0.39 * std::tanh((1.0 - m_lambda) * 40.0);
 }
 
+int VehicleModel::firingCylinders() const
+{
+    int count = 0;
+    for (int cylinder = 1; cylinder <= 4; ++cylinder)
+        count += cylinderFires(cylinder) ? 1 : 0;
+    return count;
+}
+
 quint64 VehicleModel::misfires(int cylinder) const
 {
     return cylinder >= 1 && cylinder <= 4 ? m_misfires[static_cast<size_t>(cylinder - 1)] : 0;
@@ -135,11 +143,14 @@ void VehicleModel::step(double dt, const DriverInputs &driver)
                      : (driver.selector == Selector::P || driver.selector == Selector::N))
         && starterAllowed && starterSupplyAvailable && runAllowed && m_voltage > 9.0;
     // An empty tank starves the engine like a closed injector: it stops, and cranks without starting.
-    if (m_running && (!fuelEnable || !fuelPumpAvailable || !runAllowed || !ignitionOn || m_fuel <= 0.0))
+    // So does an engine without spark on most of its cylinders.
+    const int firing = firingCylinders();
+    const bool spark = firing >= kMinFiringCylinders;
+    if (m_running && (!fuelEnable || !fuelPumpAvailable || !spark || !runAllowed || !ignitionOn || m_fuel <= 0.0))
         m_running = false;
     if (m_starter) {
         m_crankTime += dt;
-        if (fuelEnable && fuelPumpAvailable && m_fuel > 0.0 && m_crankTime > 0.6) {
+        if (fuelEnable && fuelPumpAvailable && spark && m_fuel > 0.0 && m_crankTime > 0.6) {
             m_running = true;
             m_rpm = std::max(m_rpm, 500.0);
         }
@@ -188,8 +199,8 @@ void VehicleModel::step(double dt, const DriverInputs &driver)
             m_torque += p.idleHoldTorqueNm * (1.0 - effThrottle); // idle controller holds the engine up
         else
             m_torque -= p.engineBrakeNm * (1.0 - effThrottle);    // engine braking
-        if (misfireCylinder >= 1 && misfireCylinder <= 4 && m_torque > 0.0)
-            m_torque *= 0.75;                                 // one of four cylinders does no work
+        if (m_torque > 0.0)
+            m_torque *= firing / 4.0;                         // a dead cylinder does no work
     } else {
         m_rpm = approach(m_rpm, m_starter ? p.crankRpm : 0.0, dt, m_starter ? 0.1 : 0.3);
         if (m_rpm < 1.0)
@@ -218,7 +229,7 @@ void VehicleModel::step(double dt, const DriverInputs &driver)
         const int cylinder = kFiringOrder[m_firingIndex];
         m_firingIndex = (m_firingIndex + 1) % 4;
         ++m_firings;
-        if (cylinder == misfireCylinder)
+        if (!cylinderFires(cylinder))
             ++m_misfires[static_cast<size_t>(cylinder - 1)];
     }
 
@@ -230,8 +241,8 @@ void VehicleModel::step(double dt, const DriverInputs &driver)
     else if (m_running && mixtureControl && fuelMassGps > 0.0)
         lambdaRaw = (m_air + vacuumLeakGps) / (fuelMassGps * kInjectorFlow * 14.7);
     // Unburned charge from a misfiring cylinder carries its oxygen past the sensor: reads lean.
-    if (m_running && misfireCylinder >= 1 && misfireCylinder <= 4)
-        lambdaRaw *= 1.15;
+    if (m_running)
+        lambdaRaw *= 1.0 + 0.15 * (4 - firing);
     // Dead time first (shorter at higher engine speed), then the cell's own response.
     const double deadTime = 0.03 + 0.12 * p.idleRpm / std::max(m_rpm, 400.0);
     const size_t delay = std::clamp<size_t>(static_cast<size_t>(deadTime / std::max(dt, 1e-4)), 1, m_exhaust.size() - 1);
