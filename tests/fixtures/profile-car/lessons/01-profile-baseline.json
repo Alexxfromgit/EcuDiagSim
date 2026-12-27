@@ -1,6 +1,6 @@
 {
   "name": "Profile car: fuel capacity and starting baseline",
-  "description": "Check the profile's 65-litre tank, the starting interlock and out-of-fuel behavior. Engine diagnostics remain generic.",
+  "description": "Check the profile's 72-litre tank, the starting interlock and out-of-fuel behavior. Engine diagnostics remain generic.",
   "simulations": [
     "automatic-car"
   ],
@@ -17,7 +17,7 @@
     },
     {
       "action": "fuel",
-      "value": 65
+      "value": 72
     },
     {
       "action": "ignition",
@@ -31,7 +31,7 @@
       "action": "expect",
       "signal": "FuelLevelExtended",
       "op": "==",
-      "value": 65
+      "value": 72
     },
     {
       "action": "expect",
