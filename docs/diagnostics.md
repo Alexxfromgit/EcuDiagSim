@@ -123,6 +123,7 @@ ECU would reject a request meant for one of them.
 | 1010 | ECM (engine OBD pack) | misfires per cylinder 1…4 in the last 200-revolution window | 4 bytes |
 | 1011 | ECM (engine OBD pack) | air flow sensor voltage | 2 bytes, mV |
 | 1006 / 1007 | ECM | oil pressure sensor / fuel level sender voltage | 2 bytes, mV |
+| 1046 | ECM (wired ignition coils) | primary current present: bit 0…3 = cylinder 1…4 | 1 byte |
 | 0100 | ABS | variant coding, **writable**: flags (bit 0 stability control — only with that equipment, its default flags are `01`), rolling circumference in mm (1600…2400) | 3 bytes, `FF FF FF` = blank |
 | 0100 | BCM | variant coding, **writable**: bit 0 lamp monitoring, bit 1 auto-lock above 15 km/h, bit 2 daytime running lights, bit 3 tyre pressure monitoring (only with that equipment; its default coding is `09`) | 1 byte, `FF` = blank |
 | 4020…4023 | BCM (TPMS) | tyre pressure FL, FR, RL, RR | 1 byte, 0.02 bar |

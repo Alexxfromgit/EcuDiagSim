@@ -53,6 +53,8 @@ public:
     bool etcsShutDown() const { return m_etcsShutdownCode != 0; }
     /// The exhaust heater outputs pause briefly before each 100 ms diagnostic sample.
     bool heatersCommanded() const;
+    /// The ignition coils are pulsed (wired circuits only): the crankshaft signal is present.
+    bool ignitionCoilsCommanded() const;
     // --- engine OBD pack ---
     bool hasObdPack() const { return m_obdPack; }
     double shortTermTrim() const { return m_stft; } ///< -0.25..+0.25
@@ -82,6 +84,7 @@ private:
     void obdMonitors100ms();
     void etcs10ms();          ///< ETCS relay, throttle power input and actuator current (wired circuits only)
     void camSensors10ms();    ///< CMP sensor A/B signals (wired circuits only)
+    void ignitionCoils10ms(); ///< primary current of each ignition coil (wired circuits only)
     void powerOutputs100ms(); ///< knock sensor and exhaust sensor heater circuits (wired only)
 
     Learn m_learn = Learn::Idle;

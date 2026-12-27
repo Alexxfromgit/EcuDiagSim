@@ -240,6 +240,20 @@ class AddonPackaging(unittest.TestCase):
         integral = copy.deepcopy(profile)
         integral["profileVersion"] = 2.0  # Qt reads JSON numbers as doubles and accepts this too
         pack._profile_module.validate_profile(integral, "automatic-car")
+        # Ignition coils come as a set: four consumers and a driver, or no coil circuit at all.
+        coils = [f"ignition_coil_{cylinder}" for cylinder in range(1, 5)]
+        no_consumers, no_driver = copy.deepcopy(profile), copy.deepcopy(profile)
+        for coil in coils:
+            del no_consumers["electrical"]["consumers"][coil]
+        for branch in no_driver["electrical"]["branches"]:
+            if branch.get("control") == "ignition_coils":
+                branch["control"] = "always"
+        for name, invalid in (("consumers", no_consumers), ("driver", no_driver)):
+            with self.subTest(name), self.assertRaisesRegex(ValueError, "Ignition coils"):
+                pack._profile_module.validate_profile(invalid, "automatic-car")
+        for coil in coils:
+            del no_driver["electrical"]["consumers"][coil]
+        pack._profile_module.validate_profile(no_driver, "automatic-car")
         legacy = copy.deepcopy(profile)
         del legacy["electrical"]
         legacy["profileVersion"] = 1

@@ -180,8 +180,8 @@ The generic packager validates schema-2 packages, profiles included, and builds 
 platform installers as schema-1 packages.
 
 
-Profile version 2 optionally adds `electrical` for automatic cars: 2–128 named nodes including
-`battery` and `ground`, 1–192 branches (`wire`, `switch`, `fuse`, `relay`, `load`, `source`), consumer
+Profile version 2 optionally adds `electrical` for automatic cars: 2–160 named nodes including
+`battery` and `ground`, 1–256 branches (`wire`, `switch`, `fuse`, `relay`, `load`, `source`), consumer
 bindings and pump `primeMs`. Optional `shortReturn` names the node used for shorts to ground and
 defaults to `ground`. Use the chassis side of the battery return cable when the profile models it.
 Branches require source evidence and bounded resistance. Relay coils refer
@@ -196,7 +196,8 @@ be a source, following its active state; `normallyClosed` inverts a relay contac
 `high_beam` and `oil_pressure_low`, plus the engine controller's outputs `etcs_relay` (its ETCS control relay driver, released
 during a key-on check and after an ETCS shutdown), `throttle_drive` (the throttle actuator driver) and
 `af_heater` / `ho2s_heater` (exhaust sensor heater drivers, briefly released for diagnostics while
-the engine runs). A source whose control is `throttle_drive` scales its final EMF by the controller's
+the engine runs) and `ignition_coils` (the coil trigger outputs, active while the controller sees the
+engine turn). A source whose control is `throttle_drive` scales its final EMF by the controller's
 drive level (0–1, an averaged PWM duty). Optional `powerSupply` on a source names the positive
 and negative input nodes. The source draws the equivalent of its delivered power across those
 nodes on the next solve. An optional `battery` section (`ohms`, `capacityAh`, `initialSoc`) replaces the ideal
@@ -245,7 +246,11 @@ lighting controls and the circuit determines which lamps light and whether a com
 low beam draws current. The `throttle_actuator` load determines whether the plate is driven or rests at its
 estimated 6 % default opening. The `throttle_drive` source exposes driver current. An optional
 `throttle_return` load enables a drive/return current comparison to detect a grounded lead.
-The `af_heater` and `ho2s_heater` loads expose heater current. These bindings accept
+The `af_heater` and `ho2s_heater` loads expose heater current. The `ignition_coil_1` to
+`ignition_coil_4` loads are the coil primaries, carrying their average current. A cylinder fires only
+while its coil draws current: each dead one costs a quarter of the torque and counts as misfires, and
+the engine needs at least two firing cylinders to start and run. They enable P0351–P0354 and come as
+a set, together with a branch on the `ignition_coils` control. These bindings accept
 minimum voltages of 0.1–16 V. See the published schema and the
 profile fixture for the contract. Application/package validation additionally checks node references,
 unique branch IDs, relay/load references and consumer terminal consistency. These are local DC

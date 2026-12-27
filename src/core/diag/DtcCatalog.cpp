@@ -5,6 +5,10 @@ namespace ecusim {
 const QList<DtcCatalogEntry> &dtcCatalog()
 {
     using namespace dtc;
+    static constexpr const char *kIgnitionCoilDetection =
+        "Wired ignition coil without primary current for 0.2 s while it is pulsed: the shared fuse, relay or "
+        "ground (all cylinders), or one coil, its supply, ground or trigger wire. The check and its debounce are "
+        "simulator estimates.";
     static const QList<DtcCatalogEntry> catalog = {
         {P1601, "ECM", "Side stand switch circuit (simulator code)",
             "Motorcycle: switch input outside 0.2..4.8 V for 0.2 s. Simulator-defined code, not a manufacturer's."},
@@ -93,6 +97,10 @@ const QList<DtcCatalogEntry> &dtcCatalog()
             "Wired heater driver: no heater current while switched on, or no battery voltage at the driver while "
             "off, for 2 s. The heater fuse, the heater or its wiring. Thresholds and debounce are simulator "
             "estimates."},
+        {ignitionCoilDtc(1), "ECM", "Cylinder 1 ignition coil circuit", kIgnitionCoilDetection},
+        {ignitionCoilDtc(2), "ECM", "Cylinder 2 ignition coil circuit", kIgnitionCoilDetection},
+        {ignitionCoilDtc(3), "ECM", "Cylinder 3 ignition coil circuit", kIgnitionCoilDetection},
+        {ignitionCoilDtc(4), "ECM", "Cylinder 4 ignition coil circuit", kIgnitionCoilDetection},
         {P2138, "ECM", "Accelerator pedal position sensor A/B voltage correlation",
             "Both tracks in range but more than 10 % apart for 0.5 s. The tolerance and debounce are "
             "simulator estimates."},

@@ -77,6 +77,7 @@ its scan-tool title; the application has no built-in text for it.
 | `eld_high` | from the profile | electrical load detector input > 4.92 V for 3 s with the controller powered | 1 |
 | `etcs_relay_on` | from the profile | throttle power input above 6 V during the key-on check, with the throttle control relay released (relay stuck on) | 1 |
 | `etcs_relay_off` | from the profile | throttle power input below 6 V for 0.5 s with the relay energised; the electronic throttle shuts down for the drive cycle | 1 |
+| ignition coils | P0351…P0354 | no primary current in the coil of cylinder 1…4 for 0.2 s while the controller triggers it (engine turning) | 1 |
 
 ## TCM — transmission
 

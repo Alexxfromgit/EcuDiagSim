@@ -1,7 +1,7 @@
 {
   "profileVersion": 2,
   "simulation": "automatic-car",
-  "summary": "Synthetic automatic car for the test suite: starting, fuel, charging, lighting, sensor, electronic throttle and heater circuits with a battery model. All values are invented.",
+  "summary": "Synthetic automatic car for the test suite: starting, fuel, charging, lighting, sensor, electronic throttle, heater and ignition coil circuits with a battery model. All values are invented.",
   "sources": {
     "fixture": {
       "title": "Synthetic test fixture",
@@ -978,7 +978,30 @@
       "ho2s_ig": "Ho2s ig",
       "ho2s_ret": "Ho2s ret",
       "ho2sh_pcm": "Ho2sh pcm",
-      "pcm_power_gnd": "Pcm power gnd"
+      "pcm_power_gnd": "Pcm power gnd",
+      "ign_fuse": "Ign fuse",
+      "ign_feed": "Ign feed",
+      "gnd_ign": "Gnd ign",
+      "ign1_ig": "Ign1 ig",
+      "ign1_sw": "Ign1 sw",
+      "ign1_gnd": "Ign1 gnd",
+      "ign1_sig": "Ign1 sig",
+      "ign1_pcm": "Ign1 pcm",
+      "ign2_ig": "Ign2 ig",
+      "ign2_sw": "Ign2 sw",
+      "ign2_gnd": "Ign2 gnd",
+      "ign2_sig": "Ign2 sig",
+      "ign2_pcm": "Ign2 pcm",
+      "ign3_ig": "Ign3 ig",
+      "ign3_sw": "Ign3 sw",
+      "ign3_gnd": "Ign3 gnd",
+      "ign3_sig": "Ign3 sig",
+      "ign3_pcm": "Ign3 pcm",
+      "ign4_ig": "Ign4 ig",
+      "ign4_sw": "Ign4 sw",
+      "ign4_gnd": "Ign4 gnd",
+      "ign4_sig": "Ign4 sig",
+      "ign4_pcm": "Ign4 pcm"
     },
     "branches": [
       {
@@ -3871,6 +3894,509 @@
           "locator": "Synthetic test fixture",
           "note": "Synthetic value for the test suite; not a specification of any vehicle."
         }
+      },
+      {
+        "id": "el_ign_fuse",
+        "name": "Ign fuse",
+        "from": "battery",
+        "to": "ign_fuse",
+        "kind": "fuse",
+        "ohms": 0.008,
+        "ratingA": 20,
+        "evidence": {
+          "value": "synthetic",
+          "status": "estimated",
+          "source": "fixture",
+          "locator": "Synthetic test fixture",
+          "note": "Synthetic value for the test suite; not a specification of any vehicle."
+        }
+      },
+      {
+        "id": "el_ign_coil",
+        "name": "Ign coil",
+        "from": "ign_fuse",
+        "to": "main_coil_return",
+        "kind": "load",
+        "ohms": 90,
+        "evidence": {
+          "value": "synthetic",
+          "status": "estimated",
+          "source": "fixture",
+          "locator": "Synthetic test fixture",
+          "note": "Synthetic value for the test suite; not a specification of any vehicle."
+        }
+      },
+      {
+        "id": "el_ign_relay",
+        "name": "Ign relay",
+        "from": "ign_fuse",
+        "to": "ign_feed",
+        "kind": "relay",
+        "ohms": 0.008,
+        "coil": "el_ign_coil",
+        "pullInA": 0.06,
+        "evidence": {
+          "value": "synthetic",
+          "status": "estimated",
+          "source": "fixture",
+          "locator": "Synthetic test fixture",
+          "note": "Synthetic value for the test suite; not a specification of any vehicle."
+        }
+      },
+      {
+        "id": "el_gnd_ign",
+        "name": "Gnd ign",
+        "from": "gnd_ign",
+        "to": "engine_ground",
+        "kind": "wire",
+        "ohms": 0.006,
+        "evidence": {
+          "value": "synthetic",
+          "status": "estimated",
+          "source": "fixture",
+          "locator": "Synthetic test fixture",
+          "note": "Synthetic value for the test suite; not a specification of any vehicle."
+        }
+      },
+      {
+        "id": "el_ign1_ig_wire",
+        "name": "Ign1 ig wire",
+        "from": "ign_feed",
+        "to": "ign1_ig",
+        "kind": "wire",
+        "ohms": 0.015,
+        "evidence": {
+          "value": "synthetic",
+          "status": "estimated",
+          "source": "fixture",
+          "locator": "Synthetic test fixture",
+          "note": "Synthetic value for the test suite; not a specification of any vehicle."
+        }
+      },
+      {
+        "id": "el_ign1_primary",
+        "name": "Ign1 primary",
+        "from": "ign1_ig",
+        "to": "ign1_sw",
+        "kind": "load",
+        "ohms": 32,
+        "evidence": {
+          "value": "synthetic",
+          "status": "estimated",
+          "source": "fixture",
+          "locator": "Synthetic test fixture",
+          "note": "Synthetic value for the test suite; not a specification of any vehicle."
+        }
+      },
+      {
+        "id": "el_ign1_igniter",
+        "name": "Ign1 igniter",
+        "from": "ign1_sw",
+        "to": "ign1_gnd",
+        "kind": "relay",
+        "ohms": 0.06,
+        "coil": "el_ign1_input",
+        "pullInA": 0.0012,
+        "evidence": {
+          "value": "synthetic",
+          "status": "estimated",
+          "source": "fixture",
+          "locator": "Synthetic test fixture",
+          "note": "Synthetic value for the test suite; not a specification of any vehicle."
+        }
+      },
+      {
+        "id": "el_ign1_ground",
+        "name": "Ign1 ground",
+        "from": "ign1_gnd",
+        "to": "gnd_ign",
+        "kind": "wire",
+        "ohms": 0.015,
+        "evidence": {
+          "value": "synthetic",
+          "status": "estimated",
+          "source": "fixture",
+          "locator": "Synthetic test fixture",
+          "note": "Synthetic value for the test suite; not a specification of any vehicle."
+        }
+      },
+      {
+        "id": "el_ign1_input",
+        "name": "Ign1 input",
+        "from": "ign1_sig",
+        "to": "ign1_gnd",
+        "kind": "load",
+        "ohms": 1200,
+        "evidence": {
+          "value": "synthetic",
+          "status": "estimated",
+          "source": "fixture",
+          "locator": "Synthetic test fixture",
+          "note": "Synthetic value for the test suite; not a specification of any vehicle."
+        }
+      },
+      {
+        "id": "el_ign1_wire",
+        "name": "Ign1 wire",
+        "from": "ign1_pcm",
+        "to": "ign1_sig",
+        "kind": "wire",
+        "ohms": 0.015,
+        "evidence": {
+          "value": "synthetic",
+          "status": "estimated",
+          "source": "fixture",
+          "locator": "Synthetic test fixture",
+          "note": "Synthetic value for the test suite; not a specification of any vehicle."
+        }
+      },
+      {
+        "id": "el_ign1_drive",
+        "name": "Ign1 drive",
+        "from": "ign1_pcm",
+        "to": "pcm_gnd",
+        "kind": "source",
+        "ohms": 150,
+        "volts": 2.5,
+        "control": "ignition_coils",
+        "maxA": 0.04,
+        "evidence": {
+          "value": "synthetic",
+          "status": "estimated",
+          "source": "fixture",
+          "locator": "Synthetic test fixture",
+          "note": "Synthetic value for the test suite; not a specification of any vehicle."
+        }
+      },
+      {
+        "id": "el_ign2_ig_wire",
+        "name": "Ign2 ig wire",
+        "from": "ign_feed",
+        "to": "ign2_ig",
+        "kind": "wire",
+        "ohms": 0.015,
+        "evidence": {
+          "value": "synthetic",
+          "status": "estimated",
+          "source": "fixture",
+          "locator": "Synthetic test fixture",
+          "note": "Synthetic value for the test suite; not a specification of any vehicle."
+        }
+      },
+      {
+        "id": "el_ign2_primary",
+        "name": "Ign2 primary",
+        "from": "ign2_ig",
+        "to": "ign2_sw",
+        "kind": "load",
+        "ohms": 32,
+        "evidence": {
+          "value": "synthetic",
+          "status": "estimated",
+          "source": "fixture",
+          "locator": "Synthetic test fixture",
+          "note": "Synthetic value for the test suite; not a specification of any vehicle."
+        }
+      },
+      {
+        "id": "el_ign2_igniter",
+        "name": "Ign2 igniter",
+        "from": "ign2_sw",
+        "to": "ign2_gnd",
+        "kind": "relay",
+        "ohms": 0.06,
+        "coil": "el_ign2_input",
+        "pullInA": 0.0012,
+        "evidence": {
+          "value": "synthetic",
+          "status": "estimated",
+          "source": "fixture",
+          "locator": "Synthetic test fixture",
+          "note": "Synthetic value for the test suite; not a specification of any vehicle."
+        }
+      },
+      {
+        "id": "el_ign2_ground",
+        "name": "Ign2 ground",
+        "from": "ign2_gnd",
+        "to": "gnd_ign",
+        "kind": "wire",
+        "ohms": 0.015,
+        "evidence": {
+          "value": "synthetic",
+          "status": "estimated",
+          "source": "fixture",
+          "locator": "Synthetic test fixture",
+          "note": "Synthetic value for the test suite; not a specification of any vehicle."
+        }
+      },
+      {
+        "id": "el_ign2_input",
+        "name": "Ign2 input",
+        "from": "ign2_sig",
+        "to": "ign2_gnd",
+        "kind": "load",
+        "ohms": 1200,
+        "evidence": {
+          "value": "synthetic",
+          "status": "estimated",
+          "source": "fixture",
+          "locator": "Synthetic test fixture",
+          "note": "Synthetic value for the test suite; not a specification of any vehicle."
+        }
+      },
+      {
+        "id": "el_ign2_wire",
+        "name": "Ign2 wire",
+        "from": "ign2_pcm",
+        "to": "ign2_sig",
+        "kind": "wire",
+        "ohms": 0.015,
+        "evidence": {
+          "value": "synthetic",
+          "status": "estimated",
+          "source": "fixture",
+          "locator": "Synthetic test fixture",
+          "note": "Synthetic value for the test suite; not a specification of any vehicle."
+        }
+      },
+      {
+        "id": "el_ign2_drive",
+        "name": "Ign2 drive",
+        "from": "ign2_pcm",
+        "to": "pcm_gnd",
+        "kind": "source",
+        "ohms": 150,
+        "volts": 2.5,
+        "control": "ignition_coils",
+        "maxA": 0.04,
+        "evidence": {
+          "value": "synthetic",
+          "status": "estimated",
+          "source": "fixture",
+          "locator": "Synthetic test fixture",
+          "note": "Synthetic value for the test suite; not a specification of any vehicle."
+        }
+      },
+      {
+        "id": "el_ign3_ig_wire",
+        "name": "Ign3 ig wire",
+        "from": "ign_feed",
+        "to": "ign3_ig",
+        "kind": "wire",
+        "ohms": 0.015,
+        "evidence": {
+          "value": "synthetic",
+          "status": "estimated",
+          "source": "fixture",
+          "locator": "Synthetic test fixture",
+          "note": "Synthetic value for the test suite; not a specification of any vehicle."
+        }
+      },
+      {
+        "id": "el_ign3_primary",
+        "name": "Ign3 primary",
+        "from": "ign3_ig",
+        "to": "ign3_sw",
+        "kind": "load",
+        "ohms": 32,
+        "evidence": {
+          "value": "synthetic",
+          "status": "estimated",
+          "source": "fixture",
+          "locator": "Synthetic test fixture",
+          "note": "Synthetic value for the test suite; not a specification of any vehicle."
+        }
+      },
+      {
+        "id": "el_ign3_igniter",
+        "name": "Ign3 igniter",
+        "from": "ign3_sw",
+        "to": "ign3_gnd",
+        "kind": "relay",
+        "ohms": 0.06,
+        "coil": "el_ign3_input",
+        "pullInA": 0.0012,
+        "evidence": {
+          "value": "synthetic",
+          "status": "estimated",
+          "source": "fixture",
+          "locator": "Synthetic test fixture",
+          "note": "Synthetic value for the test suite; not a specification of any vehicle."
+        }
+      },
+      {
+        "id": "el_ign3_ground",
+        "name": "Ign3 ground",
+        "from": "ign3_gnd",
+        "to": "gnd_ign",
+        "kind": "wire",
+        "ohms": 0.015,
+        "evidence": {
+          "value": "synthetic",
+          "status": "estimated",
+          "source": "fixture",
+          "locator": "Synthetic test fixture",
+          "note": "Synthetic value for the test suite; not a specification of any vehicle."
+        }
+      },
+      {
+        "id": "el_ign3_input",
+        "name": "Ign3 input",
+        "from": "ign3_sig",
+        "to": "ign3_gnd",
+        "kind": "load",
+        "ohms": 1200,
+        "evidence": {
+          "value": "synthetic",
+          "status": "estimated",
+          "source": "fixture",
+          "locator": "Synthetic test fixture",
+          "note": "Synthetic value for the test suite; not a specification of any vehicle."
+        }
+      },
+      {
+        "id": "el_ign3_wire",
+        "name": "Ign3 wire",
+        "from": "ign3_pcm",
+        "to": "ign3_sig",
+        "kind": "wire",
+        "ohms": 0.015,
+        "evidence": {
+          "value": "synthetic",
+          "status": "estimated",
+          "source": "fixture",
+          "locator": "Synthetic test fixture",
+          "note": "Synthetic value for the test suite; not a specification of any vehicle."
+        }
+      },
+      {
+        "id": "el_ign3_drive",
+        "name": "Ign3 drive",
+        "from": "ign3_pcm",
+        "to": "pcm_gnd",
+        "kind": "source",
+        "ohms": 150,
+        "volts": 2.5,
+        "control": "ignition_coils",
+        "maxA": 0.04,
+        "evidence": {
+          "value": "synthetic",
+          "status": "estimated",
+          "source": "fixture",
+          "locator": "Synthetic test fixture",
+          "note": "Synthetic value for the test suite; not a specification of any vehicle."
+        }
+      },
+      {
+        "id": "el_ign4_ig_wire",
+        "name": "Ign4 ig wire",
+        "from": "ign_feed",
+        "to": "ign4_ig",
+        "kind": "wire",
+        "ohms": 0.015,
+        "evidence": {
+          "value": "synthetic",
+          "status": "estimated",
+          "source": "fixture",
+          "locator": "Synthetic test fixture",
+          "note": "Synthetic value for the test suite; not a specification of any vehicle."
+        }
+      },
+      {
+        "id": "el_ign4_primary",
+        "name": "Ign4 primary",
+        "from": "ign4_ig",
+        "to": "ign4_sw",
+        "kind": "load",
+        "ohms": 32,
+        "evidence": {
+          "value": "synthetic",
+          "status": "estimated",
+          "source": "fixture",
+          "locator": "Synthetic test fixture",
+          "note": "Synthetic value for the test suite; not a specification of any vehicle."
+        }
+      },
+      {
+        "id": "el_ign4_igniter",
+        "name": "Ign4 igniter",
+        "from": "ign4_sw",
+        "to": "ign4_gnd",
+        "kind": "relay",
+        "ohms": 0.06,
+        "coil": "el_ign4_input",
+        "pullInA": 0.0012,
+        "evidence": {
+          "value": "synthetic",
+          "status": "estimated",
+          "source": "fixture",
+          "locator": "Synthetic test fixture",
+          "note": "Synthetic value for the test suite; not a specification of any vehicle."
+        }
+      },
+      {
+        "id": "el_ign4_ground",
+        "name": "Ign4 ground",
+        "from": "ign4_gnd",
+        "to": "gnd_ign",
+        "kind": "wire",
+        "ohms": 0.015,
+        "evidence": {
+          "value": "synthetic",
+          "status": "estimated",
+          "source": "fixture",
+          "locator": "Synthetic test fixture",
+          "note": "Synthetic value for the test suite; not a specification of any vehicle."
+        }
+      },
+      {
+        "id": "el_ign4_input",
+        "name": "Ign4 input",
+        "from": "ign4_sig",
+        "to": "ign4_gnd",
+        "kind": "load",
+        "ohms": 1200,
+        "evidence": {
+          "value": "synthetic",
+          "status": "estimated",
+          "source": "fixture",
+          "locator": "Synthetic test fixture",
+          "note": "Synthetic value for the test suite; not a specification of any vehicle."
+        }
+      },
+      {
+        "id": "el_ign4_wire",
+        "name": "Ign4 wire",
+        "from": "ign4_pcm",
+        "to": "ign4_sig",
+        "kind": "wire",
+        "ohms": 0.015,
+        "evidence": {
+          "value": "synthetic",
+          "status": "estimated",
+          "source": "fixture",
+          "locator": "Synthetic test fixture",
+          "note": "Synthetic value for the test suite; not a specification of any vehicle."
+        }
+      },
+      {
+        "id": "el_ign4_drive",
+        "name": "Ign4 drive",
+        "from": "ign4_pcm",
+        "to": "pcm_gnd",
+        "kind": "source",
+        "ohms": 150,
+        "volts": 2.5,
+        "control": "ignition_coils",
+        "maxA": 0.04,
+        "evidence": {
+          "value": "synthetic",
+          "status": "estimated",
+          "source": "fixture",
+          "locator": "Synthetic test fixture",
+          "note": "Synthetic value for the test suite; not a specification of any vehicle."
+        }
       }
     ],
     "consumers": {
@@ -3992,6 +4518,34 @@
         "minimumV": 1.5,
         "load": "el_rear_lamps",
         "minimumA": 0.15
+      },
+      "ignition_coil_1": {
+        "positive": "ign1_ig",
+        "negative": "ign1_sw",
+        "minimumV": 4.5,
+        "load": "el_ign1_primary",
+        "minimumA": 0.12
+      },
+      "ignition_coil_2": {
+        "positive": "ign2_ig",
+        "negative": "ign2_sw",
+        "minimumV": 4.5,
+        "load": "el_ign2_primary",
+        "minimumA": 0.12
+      },
+      "ignition_coil_3": {
+        "positive": "ign3_ig",
+        "negative": "ign3_sw",
+        "minimumV": 4.5,
+        "load": "el_ign3_primary",
+        "minimumA": 0.12
+      },
+      "ignition_coil_4": {
+        "positive": "ign4_ig",
+        "negative": "ign4_sw",
+        "minimumV": 4.5,
+        "load": "el_ign4_primary",
+        "minimumA": 0.12
       }
     },
     "primeMs": 1800,

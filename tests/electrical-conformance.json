@@ -1102,6 +1102,29 @@
     ]
   },
   {
+    "name": "ignition coil without its consumer",
+    "path": [
+      "electrical",
+      "consumers",
+      "ignition_coil_3"
+    ]
+  },
+  {
+    "name": "ignition coil consumer for a fifth cylinder",
+    "path": [
+      "electrical",
+      "consumers",
+      "ignition_coil_5"
+    ],
+    "value": {
+      "positive": "ign4_ig",
+      "negative": "ign4_sw",
+      "minimumV": 4.5,
+      "load": "el_ign4_primary",
+      "minimumA": 0.12
+    }
+  },
+  {
     "name": "ETCS controls without the etcs_power signal",
     "path": [
       "electrical",
