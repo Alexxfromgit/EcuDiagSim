@@ -75,6 +75,8 @@ its scan-tool title; the application has no built-in text for it.
 |---|---|---|---|
 | `eld_low` | from the profile | electrical load detector input < 0.08 V for 3 s with the controller powered | 1 |
 | `eld_high` | from the profile | electrical load detector input > 4.92 V for 3 s with the controller powered | 1 |
+| `etcs_relay_on` | from the profile | throttle power input above 6 V during the key-on check, with the throttle control relay released (relay stuck on) | 1 |
+| `etcs_relay_off` | from the profile | throttle power input below 6 V for 0.5 s with the relay energised; the electronic throttle shuts down for the drive cycle | 1 |
 
 ## TCM — transmission
 

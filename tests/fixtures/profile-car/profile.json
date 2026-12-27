@@ -949,7 +949,36 @@
       "opsw": "Opsw",
       "ect2_pcm": "Ect2 pcm",
       "ect2_s": "Ect2 s",
-      "sret6": "Sret6"
+      "sret6": "Sret6",
+      "etcs_fuse": "Etcs fuse",
+      "etcs_coil_ret": "Etcs coil ret",
+      "etcs_drv_pcm": "Etcs drv pcm",
+      "etcs_out": "Etcs out",
+      "etcs_power_pcm": "Etcs power pcm",
+      "etcs_gnd": "Etcs gnd",
+      "etcs_motor_n_pcm": "Etcs motor n pcm",
+      "etcs_motor_p_pcm": "Etcs motor p pcm",
+      "tb_motor_a": "Tb motor a",
+      "tb_motor_b": "Tb motor b",
+      "cmpa_ig": "Cmpa ig",
+      "cmpa_gnd": "Cmpa gnd",
+      "cmpa_sig": "Cmpa sig",
+      "cmpa_pcm": "Cmpa pcm",
+      "cmpb_ig": "Cmpb ig",
+      "cmpb_gnd": "Cmpb gnd",
+      "cmpb_sig": "Cmpb sig",
+      "cmpb_pcm": "Cmpb pcm",
+      "ks_pcm": "Ks pcm",
+      "ks_s": "Ks s",
+      "heater_fuse": "Heater fuse",
+      "sub_coil_ret": "Sub coil ret",
+      "afh_supply": "Afh supply",
+      "afh_ret": "Afh ret",
+      "afh_pcm": "Afh pcm",
+      "ho2s_ig": "Ho2s ig",
+      "ho2s_ret": "Ho2s ret",
+      "ho2sh_pcm": "Ho2sh pcm",
+      "pcm_power_gnd": "Pcm power gnd"
     },
     "branches": [
       {
@@ -3144,6 +3173,688 @@
           "locator": "Synthetic test fixture",
           "note": "Synthetic value for the test suite; not a specification of any vehicle."
         }
+      },
+      {
+        "id": "el_etcs_fuse",
+        "name": "Etcs fuse",
+        "from": "main100",
+        "to": "etcs_fuse",
+        "kind": "fuse",
+        "ohms": 0.01,
+        "ratingA": 15,
+        "evidence": {
+          "value": "synthetic",
+          "status": "documented",
+          "source": "fixture",
+          "locator": "Synthetic test fixture",
+          "note": "Synthetic value for the test suite; not a specification of any vehicle."
+        }
+      },
+      {
+        "id": "el_etcs_coil",
+        "name": "Etcs coil",
+        "from": "efi_main",
+        "to": "etcs_coil_ret",
+        "kind": "load",
+        "ohms": 80,
+        "evidence": {
+          "value": "synthetic",
+          "status": "derived",
+          "source": "fixture",
+          "locator": "Synthetic test fixture",
+          "note": "Synthetic value for the test suite; not a specification of any vehicle."
+        }
+      },
+      {
+        "id": "el_etcs_relay_ctl_wire",
+        "name": "Etcs relay ctl wire",
+        "from": "etcs_coil_ret",
+        "to": "etcs_drv_pcm",
+        "kind": "wire",
+        "ohms": 0.02,
+        "evidence": {
+          "value": "synthetic",
+          "status": "documented",
+          "source": "fixture",
+          "locator": "Synthetic test fixture",
+          "note": "Synthetic value for the test suite; not a specification of any vehicle."
+        }
+      },
+      {
+        "id": "el_etcs_driver",
+        "name": "Etcs driver",
+        "from": "etcs_drv_pcm",
+        "to": "pcm_gnd",
+        "kind": "switch",
+        "ohms": 0.01,
+        "control": "etcs_relay",
+        "evidence": {
+          "value": "synthetic",
+          "status": "derived",
+          "source": "fixture",
+          "locator": "Synthetic test fixture",
+          "note": "Synthetic value for the test suite; not a specification of any vehicle."
+        }
+      },
+      {
+        "id": "el_etcs_relay",
+        "name": "Etcs relay",
+        "from": "etcs_fuse",
+        "to": "etcs_out",
+        "kind": "relay",
+        "ohms": 0.01,
+        "coil": "el_etcs_coil",
+        "pullInA": 0.07,
+        "evidence": {
+          "value": "synthetic",
+          "status": "derived",
+          "source": "fixture",
+          "locator": "Synthetic test fixture",
+          "note": "Synthetic value for the test suite; not a specification of any vehicle."
+        }
+      },
+      {
+        "id": "el_etcs_power_wire",
+        "name": "Etcs power wire",
+        "from": "etcs_out",
+        "to": "etcs_power_pcm",
+        "kind": "wire",
+        "ohms": 0.02,
+        "evidence": {
+          "value": "synthetic",
+          "status": "documented",
+          "source": "fixture",
+          "locator": "Synthetic test fixture",
+          "note": "Synthetic value for the test suite; not a specification of any vehicle."
+        }
+      },
+      {
+        "id": "el_etcs_power_input",
+        "name": "Etcs power input",
+        "from": "etcs_power_pcm",
+        "to": "etcs_gnd",
+        "kind": "load",
+        "ohms": 1000,
+        "evidence": {
+          "value": "synthetic",
+          "status": "derived",
+          "source": "fixture",
+          "locator": "Synthetic test fixture",
+          "note": "Synthetic value for the test suite; not a specification of any vehicle."
+        }
+      },
+      {
+        "id": "el_etcs_gnd_ground",
+        "name": "Etcs gnd ground",
+        "from": "etcs_gnd",
+        "to": "gnd_engine",
+        "kind": "wire",
+        "ohms": 0.01,
+        "evidence": {
+          "value": "synthetic",
+          "status": "documented",
+          "source": "fixture",
+          "locator": "Synthetic test fixture",
+          "note": "Synthetic value for the test suite; not a specification of any vehicle."
+        }
+      },
+      {
+        "id": "el_etcs_drive",
+        "name": "Etcs drive",
+        "from": "etcs_motor_n_pcm",
+        "to": "etcs_gnd",
+        "kind": "source",
+        "ohms": 0.1,
+        "volts": 2.0,
+        "control": "throttle_drive",
+        "powerSupply": {
+          "positive": "etcs_power_pcm",
+          "negative": "etcs_gnd"
+        },
+        "coil": "el_etcs_power_input",
+        "pullInA": 0.005,
+        "maxA": 10,
+        "evidence": {
+          "value": "synthetic",
+          "status": "estimated",
+          "source": "fixture",
+          "locator": "Synthetic test fixture",
+          "note": "Synthetic value for the test suite; not a specification of any vehicle."
+        }
+      },
+      {
+        "id": "el_etcs_low_side",
+        "name": "Etcs low side",
+        "from": "etcs_motor_p_pcm",
+        "to": "etcs_gnd",
+        "kind": "load",
+        "ohms": 0.1,
+        "evidence": {
+          "value": "synthetic",
+          "status": "estimated",
+          "source": "fixture",
+          "locator": "Synthetic test fixture",
+          "note": "Synthetic value for the test suite; not a specification of any vehicle."
+        }
+      },
+      {
+        "id": "el_etcs_motor_n_wire",
+        "name": "Etcs motor n wire",
+        "from": "etcs_motor_n_pcm",
+        "to": "tb_motor_a",
+        "kind": "wire",
+        "ohms": 0.02,
+        "evidence": {
+          "value": "synthetic",
+          "status": "documented",
+          "source": "fixture",
+          "locator": "Synthetic test fixture",
+          "note": "Synthetic value for the test suite; not a specification of any vehicle."
+        }
+      },
+      {
+        "id": "el_throttle_actuator",
+        "name": "Throttle actuator",
+        "from": "tb_motor_a",
+        "to": "tb_motor_b",
+        "kind": "load",
+        "ohms": 1.5,
+        "evidence": {
+          "value": "synthetic",
+          "status": "estimated",
+          "source": "fixture",
+          "locator": "Synthetic test fixture",
+          "note": "Synthetic value for the test suite; not a specification of any vehicle."
+        }
+      },
+      {
+        "id": "el_etcs_motor_p_wire",
+        "name": "Etcs motor p wire",
+        "from": "tb_motor_b",
+        "to": "etcs_motor_p_pcm",
+        "kind": "wire",
+        "ohms": 0.02,
+        "evidence": {
+          "value": "synthetic",
+          "status": "documented",
+          "source": "fixture",
+          "locator": "Synthetic test fixture",
+          "note": "Synthetic value for the test suite; not a specification of any vehicle."
+        }
+      },
+      {
+        "id": "el_cmpa_ig_wire",
+        "name": "Cmpa ig wire",
+        "from": "charge_feed",
+        "to": "cmpa_ig",
+        "kind": "wire",
+        "ohms": 0.02,
+        "evidence": {
+          "value": "synthetic",
+          "status": "documented",
+          "source": "fixture",
+          "locator": "Synthetic test fixture",
+          "note": "Synthetic value for the test suite; not a specification of any vehicle."
+        }
+      },
+      {
+        "id": "el_cmpa_supply",
+        "name": "Cmpa supply",
+        "from": "cmpa_ig",
+        "to": "cmpa_gnd",
+        "kind": "load",
+        "ohms": 1200,
+        "evidence": {
+          "value": "synthetic",
+          "status": "estimated",
+          "source": "fixture",
+          "locator": "Synthetic test fixture",
+          "note": "Synthetic value for the test suite; not a specification of any vehicle."
+        }
+      },
+      {
+        "id": "el_cmpa_ground",
+        "name": "Cmpa ground",
+        "from": "pcm_gnd",
+        "to": "cmpa_gnd",
+        "kind": "wire",
+        "ohms": 0.02,
+        "evidence": {
+          "value": "synthetic",
+          "status": "documented",
+          "source": "fixture",
+          "locator": "Synthetic test fixture",
+          "note": "Synthetic value for the test suite; not a specification of any vehicle."
+        }
+      },
+      {
+        "id": "el_cmpa_output",
+        "name": "Cmpa output",
+        "from": "cmpa_sig",
+        "to": "cmpa_gnd",
+        "kind": "source",
+        "ohms": 100,
+        "volts": 2.5,
+        "control": "always",
+        "coil": "el_cmpa_supply",
+        "pullInA": 0.005,
+        "sensor": {
+          "id": "cmp_a",
+          "role": "output"
+        },
+        "evidence": {
+          "value": "synthetic",
+          "status": "estimated",
+          "source": "fixture",
+          "locator": "Synthetic test fixture",
+          "note": "Synthetic value for the test suite; not a specification of any vehicle."
+        }
+      },
+      {
+        "id": "el_cmpa_wire",
+        "name": "Cmpa wire",
+        "from": "cmpa_pcm",
+        "to": "cmpa_sig",
+        "kind": "wire",
+        "ohms": 0.02,
+        "evidence": {
+          "value": "synthetic",
+          "status": "documented",
+          "source": "fixture",
+          "locator": "Synthetic test fixture",
+          "note": "Synthetic value for the test suite; not a specification of any vehicle."
+        }
+      },
+      {
+        "id": "el_cmpa_pullup",
+        "name": "Cmpa pullup",
+        "from": "pcm_5v",
+        "to": "cmpa_pcm",
+        "kind": "load",
+        "ohms": 2200,
+        "evidence": {
+          "value": "synthetic",
+          "status": "derived",
+          "source": "fixture",
+          "locator": "Synthetic test fixture",
+          "note": "Synthetic value for the test suite; not a specification of any vehicle."
+        }
+      },
+      {
+        "id": "el_cmpb_ig_wire",
+        "name": "Cmpb ig wire",
+        "from": "efi_main",
+        "to": "cmpb_ig",
+        "kind": "wire",
+        "ohms": 0.02,
+        "evidence": {
+          "value": "synthetic",
+          "status": "documented",
+          "source": "fixture",
+          "locator": "Synthetic test fixture",
+          "note": "Synthetic value for the test suite; not a specification of any vehicle."
+        }
+      },
+      {
+        "id": "el_cmpb_supply",
+        "name": "Cmpb supply",
+        "from": "cmpb_ig",
+        "to": "cmpb_gnd",
+        "kind": "load",
+        "ohms": 1200,
+        "evidence": {
+          "value": "synthetic",
+          "status": "estimated",
+          "source": "fixture",
+          "locator": "Synthetic test fixture",
+          "note": "Synthetic value for the test suite; not a specification of any vehicle."
+        }
+      },
+      {
+        "id": "el_cmpb_ground",
+        "name": "Cmpb ground",
+        "from": "pcm_gnd",
+        "to": "cmpb_gnd",
+        "kind": "wire",
+        "ohms": 0.02,
+        "evidence": {
+          "value": "synthetic",
+          "status": "documented",
+          "source": "fixture",
+          "locator": "Synthetic test fixture",
+          "note": "Synthetic value for the test suite; not a specification of any vehicle."
+        }
+      },
+      {
+        "id": "el_cmpb_output",
+        "name": "Cmpb output",
+        "from": "cmpb_sig",
+        "to": "cmpb_gnd",
+        "kind": "source",
+        "ohms": 100,
+        "volts": 2.5,
+        "control": "always",
+        "coil": "el_cmpb_supply",
+        "pullInA": 0.005,
+        "sensor": {
+          "id": "cmp_b",
+          "role": "output"
+        },
+        "evidence": {
+          "value": "synthetic",
+          "status": "estimated",
+          "source": "fixture",
+          "locator": "Synthetic test fixture",
+          "note": "Synthetic value for the test suite; not a specification of any vehicle."
+        }
+      },
+      {
+        "id": "el_cmpb_wire",
+        "name": "Cmpb wire",
+        "from": "cmpb_pcm",
+        "to": "cmpb_sig",
+        "kind": "wire",
+        "ohms": 0.02,
+        "evidence": {
+          "value": "synthetic",
+          "status": "documented",
+          "source": "fixture",
+          "locator": "Synthetic test fixture",
+          "note": "Synthetic value for the test suite; not a specification of any vehicle."
+        }
+      },
+      {
+        "id": "el_cmpb_pullup",
+        "name": "Cmpb pullup",
+        "from": "pcm_5v",
+        "to": "cmpb_pcm",
+        "kind": "load",
+        "ohms": 2200,
+        "evidence": {
+          "value": "synthetic",
+          "status": "derived",
+          "source": "fixture",
+          "locator": "Synthetic test fixture",
+          "note": "Synthetic value for the test suite; not a specification of any vehicle."
+        }
+      },
+      {
+        "id": "el_ks_pullup",
+        "name": "Ks pullup",
+        "from": "pcm_5v",
+        "to": "ks_pcm",
+        "kind": "load",
+        "ohms": 47000,
+        "evidence": {
+          "value": "synthetic",
+          "status": "estimated",
+          "source": "fixture",
+          "locator": "Synthetic test fixture",
+          "note": "Synthetic value for the test suite; not a specification of any vehicle."
+        }
+      },
+      {
+        "id": "el_ks_wire",
+        "name": "Ks wire",
+        "from": "ks_pcm",
+        "to": "ks_s",
+        "kind": "wire",
+        "ohms": 0.02,
+        "evidence": {
+          "value": "synthetic",
+          "status": "documented",
+          "source": "fixture",
+          "locator": "Synthetic test fixture",
+          "note": "Synthetic value for the test suite; not a specification of any vehicle."
+        }
+      },
+      {
+        "id": "el_ks_output",
+        "name": "Ks output",
+        "from": "ks_s",
+        "to": "engine_ground",
+        "kind": "source",
+        "ohms": 1000,
+        "volts": 2.5,
+        "control": "always",
+        "sensor": {
+          "id": "ks",
+          "role": "output"
+        },
+        "evidence": {
+          "value": "synthetic",
+          "status": "estimated",
+          "source": "fixture",
+          "locator": "Synthetic test fixture",
+          "note": "Synthetic value for the test suite; not a specification of any vehicle."
+        }
+      },
+      {
+        "id": "el_heater_fuse",
+        "name": "Heater fuse",
+        "from": "eld_bus",
+        "to": "heater_fuse",
+        "kind": "fuse",
+        "ohms": 0.01,
+        "ratingA": 15,
+        "evidence": {
+          "value": "synthetic",
+          "status": "documented",
+          "source": "fixture",
+          "locator": "Synthetic test fixture",
+          "note": "Synthetic value for the test suite; not a specification of any vehicle."
+        }
+      },
+      {
+        "id": "el_sub_coil",
+        "name": "Sub coil",
+        "from": "heater_fuse",
+        "to": "sub_coil_ret",
+        "kind": "load",
+        "ohms": 80,
+        "evidence": {
+          "value": "synthetic",
+          "status": "derived",
+          "source": "fixture",
+          "locator": "Synthetic test fixture",
+          "note": "Synthetic value for the test suite; not a specification of any vehicle."
+        }
+      },
+      {
+        "id": "el_subrly_driver",
+        "name": "Subrly driver",
+        "from": "sub_coil_ret",
+        "to": "pcm_gnd",
+        "kind": "relay",
+        "ohms": 0.01,
+        "coil": "el_pcm_load",
+        "pullInA": 0.07,
+        "evidence": {
+          "value": "synthetic",
+          "status": "derived",
+          "source": "fixture",
+          "locator": "Synthetic test fixture",
+          "note": "Synthetic value for the test suite; not a specification of any vehicle."
+        }
+      },
+      {
+        "id": "el_sub_relay",
+        "name": "Sub relay",
+        "from": "heater_fuse",
+        "to": "afh_supply",
+        "kind": "relay",
+        "ohms": 0.01,
+        "coil": "el_sub_coil",
+        "pullInA": 0.07,
+        "evidence": {
+          "value": "synthetic",
+          "status": "derived",
+          "source": "fixture",
+          "locator": "Synthetic test fixture",
+          "note": "Synthetic value for the test suite; not a specification of any vehicle."
+        }
+      },
+      {
+        "id": "el_afs_heater",
+        "name": "Afs heater",
+        "from": "afh_supply",
+        "to": "afh_ret",
+        "kind": "load",
+        "ohms": 2.35,
+        "evidence": {
+          "value": {
+            "ohms": [
+              2.0,
+              2.7
+            ]
+          },
+          "status": "documented",
+          "source": "fixture",
+          "locator": "Synthetic test fixture",
+          "note": "Synthetic value for the test suite; not a specification of any vehicle."
+        }
+      },
+      {
+        "id": "el_afs_heater_ctl_wire",
+        "name": "Afs heater ctl wire",
+        "from": "afh_ret",
+        "to": "afh_pcm",
+        "kind": "wire",
+        "ohms": 0.02,
+        "evidence": {
+          "value": "synthetic",
+          "status": "documented",
+          "source": "fixture",
+          "locator": "Synthetic test fixture",
+          "note": "Synthetic value for the test suite; not a specification of any vehicle."
+        }
+      },
+      {
+        "id": "el_pcm_power_ground",
+        "name": "Pcm power ground",
+        "from": "pcm_power_gnd",
+        "to": "gnd_engine",
+        "kind": "wire",
+        "ohms": 0.005,
+        "evidence": {
+          "value": "synthetic",
+          "status": "documented",
+          "source": "fixture",
+          "locator": "Synthetic test fixture",
+          "note": "Synthetic value for the test suite; not a specification of any vehicle."
+        }
+      },
+      {
+        "id": "el_afs_heater_ctl_driver",
+        "name": "Afs heater ctl driver",
+        "from": "afh_pcm",
+        "to": "pcm_power_gnd",
+        "kind": "switch",
+        "ohms": 0.05,
+        "control": "af_heater",
+        "evidence": {
+          "value": "synthetic",
+          "status": "derived",
+          "source": "fixture",
+          "locator": "Synthetic test fixture",
+          "note": "Synthetic value for the test suite; not a specification of any vehicle."
+        }
+      },
+      {
+        "id": "el_afs_heater_ctl_sense",
+        "name": "Afs heater ctl sense",
+        "from": "afh_pcm",
+        "to": "pcm_power_gnd",
+        "kind": "load",
+        "ohms": 10000,
+        "evidence": {
+          "value": "synthetic",
+          "status": "estimated",
+          "source": "fixture",
+          "locator": "Synthetic test fixture",
+          "note": "Synthetic value for the test suite; not a specification of any vehicle."
+        }
+      },
+      {
+        "id": "el_ho2s_ig_wire",
+        "name": "Ho2s ig wire",
+        "from": "charge_feed",
+        "to": "ho2s_ig",
+        "kind": "wire",
+        "ohms": 0.02,
+        "evidence": {
+          "value": "synthetic",
+          "status": "documented",
+          "source": "fixture",
+          "locator": "Synthetic test fixture",
+          "note": "Synthetic value for the test suite; not a specification of any vehicle."
+        }
+      },
+      {
+        "id": "el_ho2s_heater",
+        "name": "Ho2s heater",
+        "from": "ho2s_ig",
+        "to": "ho2s_ret",
+        "kind": "load",
+        "ohms": 6.35,
+        "evidence": {
+          "value": {
+            "ohms": [
+              5.4,
+              7.3
+            ]
+          },
+          "status": "documented",
+          "source": "fixture",
+          "locator": "Synthetic test fixture",
+          "note": "Synthetic value for the test suite; not a specification of any vehicle."
+        }
+      },
+      {
+        "id": "el_ho2s_heater_ctl_wire",
+        "name": "Ho2s heater ctl wire",
+        "from": "ho2s_ret",
+        "to": "ho2sh_pcm",
+        "kind": "wire",
+        "ohms": 0.02,
+        "evidence": {
+          "value": "synthetic",
+          "status": "documented",
+          "source": "fixture",
+          "locator": "Synthetic test fixture",
+          "note": "Synthetic value for the test suite; not a specification of any vehicle."
+        }
+      },
+      {
+        "id": "el_ho2s_heater_ctl_driver",
+        "name": "Ho2s heater ctl driver",
+        "from": "ho2sh_pcm",
+        "to": "pcm_power_gnd",
+        "kind": "switch",
+        "ohms": 0.05,
+        "control": "ho2s_heater",
+        "evidence": {
+          "value": "synthetic",
+          "status": "derived",
+          "source": "fixture",
+          "locator": "Synthetic test fixture",
+          "note": "Synthetic value for the test suite; not a specification of any vehicle."
+        }
+      },
+      {
+        "id": "el_ho2s_heater_ctl_sense",
+        "name": "Ho2s heater ctl sense",
+        "from": "ho2sh_pcm",
+        "to": "pcm_power_gnd",
+        "kind": "load",
+        "ohms": 10000,
+        "evidence": {
+          "value": "synthetic",
+          "status": "estimated",
+          "source": "fixture",
+          "locator": "Synthetic test fixture",
+          "note": "Synthetic value for the test suite; not a specification of any vehicle."
+        }
       }
     ],
     "consumers": {
@@ -3181,6 +3892,41 @@
         "minimumV": 1,
         "load": "el_alternator",
         "minimumA": 0.05
+      },
+      "throttle_actuator": {
+        "positive": "tb_motor_a",
+        "negative": "tb_motor_b",
+        "minimumV": 0.1,
+        "load": "el_throttle_actuator",
+        "minimumA": 0.03
+      },
+      "af_heater": {
+        "positive": "afh_supply",
+        "negative": "afh_ret",
+        "minimumV": 8,
+        "load": "el_afs_heater",
+        "minimumA": 1
+      },
+      "ho2s_heater": {
+        "positive": "ho2s_ig",
+        "negative": "ho2s_ret",
+        "minimumV": 8,
+        "load": "el_ho2s_heater",
+        "minimumA": 1
+      },
+      "throttle_drive": {
+        "positive": "etcs_motor_n_pcm",
+        "negative": "etcs_gnd",
+        "minimumV": 0.1,
+        "load": "el_etcs_drive",
+        "minimumA": 0.03
+      },
+      "throttle_return": {
+        "positive": "etcs_motor_p_pcm",
+        "negative": "etcs_gnd",
+        "minimumV": 0.1,
+        "load": "el_etcs_low_side",
+        "minimumA": 0.03
       },
       "low_beam_left": {
         "positive": "hl_lo_l",
@@ -3275,6 +4021,18 @@
       },
       "oil_pressure": {
         "positive": "opsw_pcm",
+        "negative": "pcm_gnd"
+      },
+      "etcs_power": {
+        "positive": "etcs_power_pcm",
+        "negative": "pcm_gnd"
+      },
+      "af_heater": {
+        "positive": "afh_pcm",
+        "negative": "pcm_gnd"
+      },
+      "ho2s_heater": {
+        "positive": "ho2sh_pcm",
         "negative": "pcm_gnd"
       }
     },
@@ -3689,6 +4447,45 @@
           "locator": "Synthetic test fixture",
           "note": "Synthetic value for the test suite; not a specification of any vehicle."
         }
+      },
+      "cmp_a": {
+        "positive": "cmpa_pcm",
+        "negative": "pcm_gnd",
+        "lowV": 1.0,
+        "highV": 4.0,
+        "evidence": {
+          "value": "synthetic",
+          "status": "estimated",
+          "source": "fixture",
+          "locator": "Synthetic test fixture",
+          "note": "Synthetic value for the test suite; not a specification of any vehicle."
+        }
+      },
+      "cmp_b": {
+        "positive": "cmpb_pcm",
+        "negative": "pcm_gnd",
+        "lowV": 1.0,
+        "highV": 4.0,
+        "evidence": {
+          "value": "synthetic",
+          "status": "estimated",
+          "source": "fixture",
+          "locator": "Synthetic test fixture",
+          "note": "Synthetic value for the test suite; not a specification of any vehicle."
+        }
+      },
+      "ks": {
+        "positive": "ks_pcm",
+        "negative": "pcm_gnd",
+        "lowV": 1.0,
+        "highV": 4.0,
+        "evidence": {
+          "value": "synthetic",
+          "status": "estimated",
+          "source": "fixture",
+          "locator": "Synthetic test fixture",
+          "note": "Synthetic value for the test suite; not a specification of any vehicle."
+        }
       }
     },
     "dtcs": {
@@ -3706,6 +4503,28 @@
       "eld_high": {
         "code": "P1E02",
         "title": "Electrical load detector circuit high voltage",
+        "evidence": {
+          "value": "synthetic",
+          "status": "estimated",
+          "source": "fixture",
+          "locator": "Synthetic test fixture",
+          "note": "Synthetic value for the test suite; not a specification of any vehicle."
+        }
+      },
+      "etcs_relay_on": {
+        "code": "P1E11",
+        "title": "Throttle control relay stuck on",
+        "evidence": {
+          "value": "synthetic",
+          "status": "estimated",
+          "source": "fixture",
+          "locator": "Synthetic test fixture",
+          "note": "Synthetic value for the test suite; not a specification of any vehicle."
+        }
+      },
+      "etcs_relay_off": {
+        "code": "P1E12",
+        "title": "Throttle control relay off malfunction",
         "evidence": {
           "value": "synthetic",
           "status": "estimated",

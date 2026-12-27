@@ -28,9 +28,13 @@ function(ecusim_register_test name)
     endif()
 endfunction()
 
+set(ECUSIM_TESTS_DIR "${CMAKE_CURRENT_SOURCE_DIR}")
+
+# Adds the Qt Test executable `name` from name.cpp in the calling directory.
 function(ecusim_add_test name)
     cmake_parse_arguments(PARSE_ARGV 1 arg "" "SHARDS" "")
-    qt_add_executable(${name} ${name}.cpp TestUtil.h)
+    qt_add_executable(${name} ${name}.cpp "${ECUSIM_TESTS_DIR}/TestUtil.h")
+    target_include_directories(${name} PRIVATE "${ECUSIM_TESTS_DIR}")
     target_link_libraries(${name} PRIVATE ecusim_core ecusim_options Qt6::Test)
     ecusim_register_test(${name} SHARDS ${arg_SHARDS})
 endfunction()
@@ -100,3 +104,12 @@ if(TARGET Qt6::Qml)
             ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software")
     endif()
 endif()
+
+# Test directories kept outside this repository, for example the tests of privately maintained
+# add-on packages. Each holds a CMakeLists.txt that calls ecusim_add_test(); separate several
+# directories with ";". ECUSIM_SOURCE_DIR in those tests is this repository.
+set(ECUSIM_EXTRA_TEST_DIRS "" CACHE STRING "Additional test source directories, ;-separated")
+foreach(dir IN LISTS ECUSIM_EXTRA_TEST_DIRS)
+    cmake_path(GET dir FILENAME leaf)
+    add_subdirectory("${dir}" "${CMAKE_CURRENT_BINARY_DIR}/extra/${leaf}")
+endforeach()

@@ -69,6 +69,30 @@ const QList<DtcCatalogEntry> &dtcCatalog()
         {P2185, "ECM", "Engine coolant temperature sensor 2 circuit high",
             "Wired sensor input at or above its high limit for 2 s: sensor, signal or return open. The debounce "
             "is a simulator estimate."},
+        {P0340, "ECM", "Camshaft position sensor A no signal",
+            "Wired sensor input without pulses for 0.1 s while the crankshaft turns: sensor supply, ground or "
+            "signal open, or the signal shorted. The debounce is a simulator estimate."},
+        {P0365, "ECM", "Camshaft position sensor B no signal",
+            "Wired sensor input without pulses for 0.1 s while the crankshaft turns: sensor supply, ground or "
+            "signal open, or the signal shorted. The debounce is a simulator estimate."},
+        {P0325, "ECM", "Knock sensor circuit",
+            "Wired sensor input without a signal for 5 s at 3,000 rpm or more: signal open or shorted to "
+            "ground. The debounce is a simulator estimate."},
+        {P2101, "ECM", "Electronic throttle control system (ETCS) malfunction",
+            "No throttle actuator current for 0.5 s with the throttle power input live: actuator or its wiring "
+            "open. The electronic throttle shuts down; the plate rests at its default position. Threshold and "
+            "debounce are simulator estimates."},
+        {P2118, "ECM", "Throttle actuator current range/performance",
+            "Throttle actuator current above 4 A for 0.2 s (a short in the actuator wiring), typically once the "
+            "pedal is pressed. The electronic throttle shuts down. Threshold and debounce are simulator estimates."},
+        {P0135, "ECM", "A/F sensor (sensor 1) heater circuit",
+            "Wired heater driver: no heater current while switched on, or no battery voltage at the driver while "
+            "off, for 2 s. The heater fuse or relay, the heater or its wiring. Thresholds and debounce are "
+            "simulator estimates."},
+        {P0141, "ECM", "Secondary HO2S (sensor 2) heater circuit",
+            "Wired heater driver: no heater current while switched on, or no battery voltage at the driver while "
+            "off, for 2 s. The heater fuse, the heater or its wiring. Thresholds and debounce are simulator "
+            "estimates."},
         {P2138, "ECM", "Accelerator pedal position sensor A/B voltage correlation",
             "Both tracks in range but more than 10 % apart for 0.5 s. The tolerance and debounce are "
             "simulator estimates."},

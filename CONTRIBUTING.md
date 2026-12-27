@@ -39,7 +39,9 @@ See [docs/architecture.md](docs/architecture.md) for how the simulator is put to
   Write the subject for users: it shows up as-is in the changelog.
 - Add or update tests in `tests/` (Qt Test). CI runs them on Windows (MSVC), macOS (Clang) and
   Linux (GCC with AddressSanitizer and UndefinedBehaviorSanitizer). Builds must stay warning-free:
-  the `ci` preset treats warnings as errors.
+  the `ci` preset treats warnings as errors. Tests that need assets this repository does not carry,
+  such as a privately licensed add-on, live with those assets: configure with
+  `-DECUSIM_EXTRA_TEST_DIRS=<dir>`, and that directory's `CMakeLists.txt` calls `ecusim_add_test()`.
 - Follow the existing style; `.clang-format` and `.editorconfig` cover formatting.
 
 ## Keeping the simulation honest

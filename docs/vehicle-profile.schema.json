@@ -289,6 +289,165 @@
     "electrical": {
       "type": "object",
       "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "required": [
+              "signals"
+            ],
+            "properties": {
+              "signals": {
+                "required": [
+                  "etcs_power"
+                ]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "consumers": {
+                "required": [
+                  "throttle_drive",
+                  "throttle_actuator"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "signals"
+            ],
+            "properties": {
+              "signals": {
+                "required": [
+                  "af_heater"
+                ]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "consumers": {
+                "required": [
+                  "af_heater"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "signals"
+            ],
+            "properties": {
+              "signals": {
+                "required": [
+                  "ho2s_heater"
+                ]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "consumers": {
+                "required": [
+                  "ho2s_heater"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "branches": {
+                "contains": {
+                  "required": [
+                    "control"
+                  ],
+                  "properties": {
+                    "control": {
+                      "enum": [
+                        "etcs_relay",
+                        "throttle_drive"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "signals"
+            ],
+            "properties": {
+              "signals": {
+                "required": [
+                  "etcs_power"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "signals"
+            ],
+            "properties": {
+              "signals": {
+                "required": [
+                  "eld"
+                ]
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "dtcs"
+            ],
+            "properties": {
+              "dtcs": {
+                "required": [
+                  "eld_high",
+                  "eld_low"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "signals"
+            ],
+            "properties": {
+              "signals": {
+                "required": [
+                  "etcs_power"
+                ]
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "dtcs"
+            ],
+            "properties": {
+              "dtcs": {
+                "required": [
+                  "etcs_relay_off",
+                  "etcs_relay_on"
+                ]
+              }
+            }
+          }
+        }
+      ],
       "required": [
         "nodes",
         "branches",
@@ -300,7 +459,7 @@
         "nodes": {
           "type": "object",
           "minProperties": 2,
-          "maxProperties": 96,
+          "maxProperties": 128,
           "required": [
             "battery",
             "ground"
@@ -322,7 +481,7 @@
         "branches": {
           "type": "array",
           "minItems": 1,
-          "maxItems": 160,
+          "maxItems": 192,
           "items": {
             "$ref": "#/$defs/electricalBranch"
           }
@@ -337,6 +496,11 @@
               "starter",
               "fuel_pump",
               "alternator",
+              "throttle_actuator",
+              "throttle_drive",
+              "throttle_return",
+              "af_heater",
+              "ho2s_heater",
               "low_beam_left",
               "low_beam_right",
               "high_beam_left",
@@ -405,7 +569,10 @@
               "alt_l",
               "alt_f",
               "alt_c",
-              "oil_pressure"
+              "oil_pressure",
+              "etcs_power",
+              "af_heater",
+              "ho2s_heater"
             ]
           },
           "additionalProperties": {
@@ -434,7 +601,9 @@
           "propertyNames": {
             "enum": [
               "eld_high",
-              "eld_low"
+              "eld_low",
+              "etcs_relay_off",
+              "etcs_relay_on"
             ]
           },
           "additionalProperties": {
@@ -487,7 +656,10 @@
               "tps_b",
               "app_a",
               "app_b",
-              "ckp"
+              "ckp",
+              "cmp_a",
+              "cmp_b",
+              "ks"
             ]
           },
           "additionalProperties": {
@@ -545,36 +717,7 @@
             }
           }
         }
-      },
-      "allOf": [
-        {
-          "if": {
-            "required": [
-              "signals"
-            ],
-            "properties": {
-              "signals": {
-                "required": [
-                  "eld"
-                ]
-              }
-            }
-          },
-          "then": {
-            "required": [
-              "dtcs"
-            ],
-            "properties": {
-              "dtcs": {
-                "required": [
-                  "eld_high",
-                  "eld_low"
-                ]
-              }
-            }
-          }
-        }
-      ]
+      }
     }
   },
   "$defs": {
@@ -684,7 +827,11 @@
             "parking",
             "low_beam",
             "high_beam",
-            "oil_pressure_low"
+            "oil_pressure_low",
+            "etcs_relay",
+            "throttle_drive",
+            "af_heater",
+            "ho2s_heater"
           ]
         },
         "coil": {
@@ -708,6 +855,24 @@
           "type": "number",
           "minimum": 0.1,
           "maximum": 60
+        },
+        "powerSupply": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "positive",
+            "negative"
+          ],
+          "properties": {
+            "positive": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]{0,63}(?![\\s\\S])"
+            },
+            "negative": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]{0,63}(?![\\s\\S])"
+            }
+          }
         },
         "lowSense": {
           "type": "object",
@@ -791,7 +956,10 @@
                 "tps_b",
                 "app_a",
                 "app_b",
-                "ckp"
+                "ckp",
+                "cmp_a",
+                "cmp_b",
+                "ks"
               ]
             },
             "role": {
@@ -1018,6 +1186,11 @@
                   "required": [
                     "rectifier"
                   ]
+                },
+                {
+                  "required": [
+                    "powerSupply"
+                  ]
                 }
               ]
             }
@@ -1125,7 +1298,7 @@
         },
         "minimumV": {
           "type": "number",
-          "minimum": 1,
+          "minimum": 0.1,
           "maximum": 16
         },
         "minimumA": {

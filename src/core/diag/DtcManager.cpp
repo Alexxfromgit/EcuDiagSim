@@ -132,6 +132,14 @@ void DtcManager::report(quint32 code, bool failed)
     }
 }
 
+void DtcManager::reportDebouncedFailure(quint32 code)
+{
+    if (auto *e = lookup(code); e && m_cycleActive) {
+        e->debounce = e->def.failThreshold;
+        setFailed(*e);
+    }
+}
+
 void DtcManager::setFailed(DtcEntry &e)
 {
     if (!(e.status & DtcStatus::TestFailed))
