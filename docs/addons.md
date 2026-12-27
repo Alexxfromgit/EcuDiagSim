@@ -180,8 +180,8 @@ The generic packager validates schema-2 packages, profiles included, and builds 
 platform installers as schema-1 packages.
 
 
-Profile version 2 optionally adds `electrical` for automatic cars: 2–48 named nodes including
-`battery` and `ground`, 1–96 branches (`wire`, `switch`, `fuse`, `relay`, `load`, `source`), consumer
+Profile version 2 optionally adds `electrical` for automatic cars: 2–96 named nodes including
+`battery` and `ground`, 1–160 branches (`wire`, `switch`, `fuse`, `relay`, `load`, `source`), consumer
 bindings and pump `primeMs`. Optional `shortReturn` names the node used for shorts to ground and
 defaults to `ground`. Use the chassis side of the battery return cable when the profile models it.
 Branches require source evidence and bounded resistance. Relay coils refer
@@ -205,6 +205,16 @@ scan-tool `title` and `evidence`. A wired signal needs the codes of the monitors
 Codes are manufacturer-controlled powertrain codes (P1xxx, P30xx-P33xx) that the application
 does not use itself ([dtc-rules.json](../resources/vehicle-profiles/dtc-rules.json)), each at
 most once. The scan tool shows the profile's title for them.
+Optional `sensors` (`ect`, `iat`, `map`, `maf`, `tps`, `tps_b`, `app_a`, `app_b`) name the node pair
+each sensor is read at, with evidence and an optional monotonic `curve` of 2–16 `[physical, volts]`
+points that replaces the generic characteristic. A branch `sensor` (`id`, `role`) makes it follow
+the plant value: `thermistor` (a load sized against its `pullup` load), `upper` / `lower` (the two
+halves of a potentiometer track, joined at the wiper and using the same whole-track `ohms`) or
+`output` (a source whose EMF is the nominal voltage). A sensor element cannot also use branch
+current tracking or a regulator sense input. Every listed sensor needs a complete element. The
+engine controller then reads the solved pin voltage, so open supplies, returns and signals, shorts
+and shared references act through the wiring. It defines the matching circuit codes only for wired sensors. Wired sensors offer only
+element faults (stuck, offset, gain, noise, erratic); their wiring faults are branch faults.
 Consumers bind both terminals, a matching branch and minimum voltage/current. `ECM`, `TCM`,
 `starter` and `fuel_pump` bind to loads, while `alternator` binds to a source. Optional lighting
 consumers (`low_beam_left`, `low_beam_right`, `high_beam_left`, `high_beam_right`, `parking`)

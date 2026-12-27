@@ -317,7 +317,7 @@ test("motorcycle topology uses its two wheel positions and rider wiring, then re
 
 test("profile markers use sourced positions and leave unmapped components in the list", () => {
     const snapshot = { vehicle: { simulation: "automatic-car", profile: { profileVersion: 1,
-        markers: { ecm: { value: [-.6, .75, -1.62], status: "estimated", source: "repair", locator: "397", note: "PCM area" } } } },
+        markers: { ecm: { value: [-.6, .75, -1.62], status: "estimated", source: "fixture", locator: "fixture", note: "PCM area" } } } },
         targets: [{ id: "ecm", ecu: "ECM" }, { id: "ect", ecu: "ECM" }], ecus: [{ name: "ECM" }] };
     const targets = targetsFromSnapshot(snapshot);
     assert.deepEqual(targets[0].position, [-.6, .75, -1.62]);

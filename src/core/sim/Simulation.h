@@ -131,6 +131,7 @@ public:
 private:
     void buildFaultTargets();
     void updateElectrical();
+    void updateCircuitSensors();
     void applyFault(const QString &targetId, const Fault &fault);
 
     VehicleConfig m_config;
