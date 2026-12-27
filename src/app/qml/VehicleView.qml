@@ -63,7 +63,9 @@ Panel {
     readonly property bool lowRight: v.lowBeamRight
     readonly property bool highLeft: v.highBeamLeft
     readonly property bool highRight: v.highBeamRight
-    readonly property bool parkLamps: v.parkLamps
+    readonly property bool parkLeft: v.parkLeft
+    readonly property bool parkRight: v.parkRight
+    readonly property bool tailLamps: v.tailLamps
     readonly property bool braking: v.brake > 0.02
     readonly property bool reversing: v.ignition && v.selector === 1
     readonly property bool animate: App.running && root.visible
@@ -447,8 +449,8 @@ Panel {
                     Beam { x0: 128; y0: 24; yEnd: -44; skew: -2; halfWidth: 9; spread: 8; tint: root.coolWhite; strength: 0.5; on: root.highLeft }
                     Beam { x0: 252; y0: 24; yEnd: -44; skew: 2; halfWidth: 9; spread: 8; tint: root.coolWhite; strength: 0.5; on: root.highRight }
                     // red glow on the road behind the car
-                    Glow { cx: 122; cy: 462; r: root.braking ? 34 : 22; tint: root.tailRed; strength: root.braking ? 0.5 : 0.22; on: root.braking || root.parkLamps }
-                    Glow { cx: 258; cy: 462; r: root.braking ? 34 : 22; tint: root.tailRed; strength: root.braking ? 0.5 : 0.22; on: root.braking || root.parkLamps }
+                    Glow { cx: 122; cy: 462; r: root.braking ? 34 : 22; tint: root.tailRed; strength: root.braking ? 0.5 : 0.22; on: root.braking || root.tailLamps }
+                    Glow { cx: 258; cy: 462; r: root.braking ? 34 : 22; tint: root.tailRed; strength: root.braking ? 0.5 : 0.22; on: root.braking || root.tailLamps }
                     Glow { cx: 190; cy: 470; r: 30; tint: "white"; strength: 0.3; on: root.reversing }
 
                     // ---------- exhaust ----------
@@ -654,8 +656,8 @@ Panel {
                     LampLens { x: 126; y: 20; width: 16; height: 8; rotation: -10; tint: root.highLeft ? root.coolWhite : root.warmWhite; on: root.lowLeft || root.highLeft; haloRadius: 16 }
                     LampLens { x: 238; y: 20; width: 16; height: 8; rotation: 10; tint: root.highRight ? root.coolWhite : root.warmWhite; on: root.lowRight || root.highRight; haloRadius: 16 }
                     // position lamps (daytime strip)
-                    LampLens { x: 112; y: 25; width: 12; height: 4; rotation: -10; tint: root.coolWhite; on: root.parkLamps; level: 0.7; haloRadius: 9 }
-                    LampLens { x: 256; y: 25; width: 12; height: 4; rotation: 10; tint: root.coolWhite; on: root.parkLamps; level: 0.7; haloRadius: 9 }
+                    LampLens { x: 112; y: 25; width: 12; height: 4; rotation: -10; tint: root.coolWhite; on: root.parkLeft; level: 0.7; haloRadius: 9 }
+                    LampLens { x: 256; y: 25; width: 12; height: 4; rotation: 10; tint: root.coolWhite; on: root.parkRight; level: 0.7; haloRadius: 9 }
                     // front indicators, mirror repeaters, rear indicators
                     LampLens { x: 100; y: 38; width: 8; height: 10; offColor: "#3a3020"; tint: root.amber; on: root.v.turnLeftLamp; haloRadius: 16 }
                     LampLens { x: 272; y: 38; width: 8; height: 10; offColor: "#3a3020"; tint: root.amber; on: root.v.turnRightLamp; haloRadius: 16 }
@@ -667,14 +669,14 @@ Panel {
                     LampLens {
                         x: 110; y: 452; width: 34; height: 7; rotation: 8
                         offColor: "#3a1a1f"; tint: root.tailRed
-                        on: root.parkLamps || root.braking
+                        on: root.tailLamps || root.braking
                         level: root.braking ? 1.0 : 0.45
                         haloRadius: root.braking ? 18 : 12
                     }
                     LampLens {
                         x: 236; y: 452; width: 34; height: 7; rotation: -8
                         offColor: "#3a1a1f"; tint: root.tailRed
-                        on: root.parkLamps || root.braking
+                        on: root.tailLamps || root.braking
                         level: root.braking ? 1.0 : 0.45
                         haloRadius: root.braking ? 18 : 12
                     }

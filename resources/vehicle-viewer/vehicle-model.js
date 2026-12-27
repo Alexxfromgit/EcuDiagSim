@@ -329,8 +329,9 @@ export function createVehicle() {
             const high = Boolean((side === "l" ? v.highBeamLeft : v.highBeamRight) ?? v.highBeam);
             setLamp("low:" + side, low, 0xf5f1de, 2.8);
             setLamp("high:" + side, high, 0xe2f2ff, 5);
-            setLamp("park:" + side, Boolean(v.parkLamps), 0xd6eaff, 1.1);
-            setLamp("tail:" + side, Boolean(v.parkLamps || v.braking), 0xff0010, v.braking ? 1.6 : .3);
+            const park = Boolean((side === "l" ? v.parkLeft : v.parkRight) ?? v.parkLamps);
+            setLamp("park:" + side, park, 0xd6eaff, 1.1);
+            setLamp("tail:" + side, Boolean((v.tailLamps ?? v.parkLamps) || v.braking), 0xff0010, v.braking ? 1.6 : .3);
             setLamp("turn:" + side, side === "l" ? v.turnLeftLamp : v.turnRightLamp, 0xff7500, 2.2);
             setLamp("mirror:" + side, side === "l" ? v.turnLeftLamp : v.turnRightLamp, 0xff7500, 1.5);
             setLamp("reverse:" + side, Boolean(v.reversing), 0xe7f4ff, 3);

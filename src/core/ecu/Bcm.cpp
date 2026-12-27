@@ -28,9 +28,28 @@ bool Bcm::highRightLampOn() const
     return highBeamOn() && m_ctx.electrical.supplied(QStringLiteral("high_beam_right"));
 }
 
-bool Bcm::parkingLampsLit() const
+bool Bcm::parkingLeftLampOn() const
 {
     return parkLampsOn() && m_ctx.electrical.supplied(QStringLiteral("parking"));
+}
+
+bool Bcm::parkingRightLampOn() const
+{
+    const auto &circuit = m_ctx.electrical;
+    const auto binding = QStringLiteral("parking_right");
+    return circuit.hasConsumer(binding) ? parkLampsOn() && circuit.supplied(binding) : parkingLeftLampOn();
+}
+
+bool Bcm::tailLampsOn() const
+{
+    const auto &circuit = m_ctx.electrical;
+    const auto binding = QStringLiteral("parking_rear");
+    return circuit.hasConsumer(binding) ? parkLampsOn() && circuit.supplied(binding) : parkingLeftLampOn();
+}
+
+bool Bcm::parkingLampsLit() const
+{
+    return parkingLeftLampOn() || parkingRightLampOn() || tailLampsOn();
 }
 
 Bcm::Bcm(SimContext &ctx)

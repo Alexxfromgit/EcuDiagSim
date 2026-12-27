@@ -24,7 +24,7 @@
       "note": "Synthetic value for the test suite; not a specification of any vehicle."
     },
     "trackM": {
-      "value": 1.5875,
+      "value": 1.5925,
       "status": "derived",
       "source": "fixture",
       "locator": "Synthetic test fixture",
@@ -45,8 +45,8 @@
       "note": "Synthetic value for the test suite; not a specification of any vehicle."
     },
     "massKg": {
-      "value": 1560,
-      "status": "estimated",
+      "value": 1607,
+      "status": "documented",
       "source": "fixture",
       "locator": "Synthetic test fixture",
       "note": "Synthetic value for the test suite; not a specification of any vehicle."
@@ -73,15 +73,15 @@
       "note": "Synthetic value for the test suite; not a specification of any vehicle."
     },
     "redlineRpm": {
-      "value": 7200,
-      "status": "estimated",
+      "value": 7300,
+      "status": "documented",
       "source": "fixture",
       "locator": "Synthetic test fixture",
       "note": "Synthetic value for the test suite; not a specification of any vehicle."
     },
     "idleRpm": {
-      "value": 750,
-      "status": "estimated",
+      "value": 800,
+      "status": "documented",
       "source": "fixture",
       "locator": "Synthetic test fixture",
       "note": "Synthetic value for the test suite; not a specification of any vehicle."
@@ -94,21 +94,21 @@
         0.772,
         0.566
       ],
-      "status": "estimated",
+      "status": "documented",
       "source": "fixture",
       "locator": "Synthetic test fixture",
       "note": "Synthetic value for the test suite; not a specification of any vehicle."
     },
     "finalDrive": {
       "value": 4.437,
-      "status": "estimated",
+      "status": "documented",
       "source": "fixture",
       "locator": "Synthetic test fixture",
       "note": "Synthetic value for the test suite; not a specification of any vehicle."
     },
     "reverseRatio": {
       "value": 2.0,
-      "status": "estimated",
+      "status": "documented",
       "source": "fixture",
       "locator": "Synthetic test fixture",
       "note": "Synthetic value for the test suite; not a specification of any vehicle."
@@ -499,6 +499,160 @@
       "source": "fixture",
       "locator": "Synthetic test fixture",
       "note": "Synthetic value for the test suite; not a specification of any vehicle."
+    },
+    "ect": {
+      "value": [
+        -0.18,
+        0.8,
+        -1.65
+      ],
+      "status": "estimated",
+      "source": "fixture",
+      "locator": "Synthetic test fixture",
+      "note": "Synthetic value for the test suite; not a specification of any vehicle."
+    },
+    "el_ect": {
+      "value": [
+        -0.18,
+        0.8,
+        -1.65
+      ],
+      "status": "estimated",
+      "source": "fixture",
+      "locator": "Synthetic test fixture",
+      "note": "Synthetic value for the test suite; not a specification of any vehicle."
+    },
+    "map": {
+      "value": [
+        -0.08,
+        0.82,
+        -1.67
+      ],
+      "status": "estimated",
+      "source": "fixture",
+      "locator": "Synthetic test fixture",
+      "note": "Synthetic value for the test suite; not a specification of any vehicle."
+    },
+    "el_map_upper": {
+      "value": [
+        -0.08,
+        0.82,
+        -1.67
+      ],
+      "status": "estimated",
+      "source": "fixture",
+      "locator": "Synthetic test fixture",
+      "note": "Synthetic value for the test suite; not a specification of any vehicle."
+    },
+    "maf": {
+      "value": [
+        -0.5,
+        0.78,
+        -1.48
+      ],
+      "status": "estimated",
+      "source": "fixture",
+      "locator": "Synthetic test fixture",
+      "note": "Synthetic value for the test suite; not a specification of any vehicle."
+    },
+    "iat": {
+      "value": [
+        -0.5,
+        0.78,
+        -1.48
+      ],
+      "status": "estimated",
+      "source": "fixture",
+      "locator": "Synthetic test fixture",
+      "note": "Synthetic value for the test suite; not a specification of any vehicle."
+    },
+    "el_maf_output": {
+      "value": [
+        -0.5,
+        0.78,
+        -1.48
+      ],
+      "status": "estimated",
+      "source": "fixture",
+      "locator": "Synthetic test fixture",
+      "note": "Synthetic value for the test suite; not a specification of any vehicle."
+    },
+    "el_iat": {
+      "value": [
+        -0.5,
+        0.78,
+        -1.48
+      ],
+      "status": "estimated",
+      "source": "fixture",
+      "locator": "Synthetic test fixture",
+      "note": "Synthetic value for the test suite; not a specification of any vehicle."
+    },
+    "tps": {
+      "value": [
+        -0.22,
+        0.8,
+        -1.59
+      ],
+      "status": "estimated",
+      "source": "fixture",
+      "locator": "Synthetic test fixture",
+      "note": "Synthetic value for the test suite; not a specification of any vehicle."
+    },
+    "tps_b": {
+      "value": [
+        -0.22,
+        0.8,
+        -1.59
+      ],
+      "status": "estimated",
+      "source": "fixture",
+      "locator": "Synthetic test fixture",
+      "note": "Synthetic value for the test suite; not a specification of any vehicle."
+    },
+    "el_tpsa_upper": {
+      "value": [
+        -0.22,
+        0.8,
+        -1.59
+      ],
+      "status": "estimated",
+      "source": "fixture",
+      "locator": "Synthetic test fixture",
+      "note": "Synthetic value for the test suite; not a specification of any vehicle."
+    },
+    "app_a": {
+      "value": [
+        -0.35,
+        0.32,
+        -0.98
+      ],
+      "status": "estimated",
+      "source": "fixture",
+      "locator": "Synthetic test fixture",
+      "note": "Synthetic value for the test suite; not a specification of any vehicle."
+    },
+    "app_b": {
+      "value": [
+        -0.35,
+        0.32,
+        -0.98
+      ],
+      "status": "estimated",
+      "source": "fixture",
+      "locator": "Synthetic test fixture",
+      "note": "Synthetic value for the test suite; not a specification of any vehicle."
+    },
+    "el_appa_upper": {
+      "value": [
+        -0.35,
+        0.32,
+        -0.98
+      ],
+      "status": "estimated",
+      "source": "fixture",
+      "locator": "Synthetic test fixture",
+      "note": "Synthetic value for the test suite; not a specification of any vehicle."
     }
   },
   "modelRotationDeg": {
@@ -588,7 +742,18 @@
       "maf_ig": "Maf ig",
       "maf_gnd": "Maf gnd",
       "maf_vg": "Maf vg",
-      "maf_vg_pcm": "Maf vg pcm"
+      "maf_vg_pcm": "Maf vg pcm",
+      "lamp_fuse_l1": "Lamp fuse l1",
+      "lamp_fuse_l2": "Lamp fuse l2",
+      "lamp_fuse_l3": "Lamp fuse l3",
+      "lamp_fuse_r1": "Lamp fuse r1",
+      "lamp_fuse_r2": "Lamp fuse r2",
+      "lamp_fuse_r3": "Lamp fuse r3",
+      "park_r": "Park r",
+      "rear_lamps": "Rear lamps",
+      "gnd_lamp_l": "Gnd lamp l",
+      "gnd_lamp_r": "Gnd lamp r",
+      "gnd_rear": "Gnd rear"
     },
     "branches": [
       {
@@ -1054,7 +1219,7 @@
         "ratingA": 15,
         "evidence": {
           "value": "synthetic",
-          "status": "derived",
+          "status": "documented",
           "source": "fixture",
           "locator": "Synthetic test fixture",
           "note": "Synthetic value for the test suite; not a specification of any vehicle."
@@ -1081,19 +1246,20 @@
         "from": "alt_b",
         "to": "engine_ground",
         "kind": "source",
-        "ohms": 0.0114,
+        "ohms": 0.00952,
         "volts": 14.5,
         "control": "alternator",
         "coil": "el_alt_ig",
         "pullInA": 0.05,
         "evidence": {
           "value": {
+            "ratedOutputA": 105,
+            "atV": 13.5,
             "regulatedV": [
               13.9,
               15.1
             ],
-            "minimumOutputA": 87.5,
-            "atV": 13.5
+            "minimumServiceA": 87.5
           },
           "status": "derived",
           "source": "fixture",
@@ -1106,7 +1272,7 @@
           "negative": "engine_ground",
           "belowV": 2.0
         },
-        "maxA": 100,
+        "maxA": 105,
         "rectifier": true
       },
       {
@@ -1148,7 +1314,7 @@
         "ohms": 0.005,
         "evidence": {
           "value": "synthetic",
-          "status": "derived",
+          "status": "documented",
           "source": "fixture",
           "locator": "Synthetic test fixture",
           "note": "Synthetic value for the test suite; not a specification of any vehicle."
@@ -1164,7 +1330,7 @@
         "ohms": 0.005,
         "evidence": {
           "value": "synthetic",
-          "status": "derived",
+          "status": "documented",
           "source": "fixture",
           "locator": "Synthetic test fixture",
           "note": "Synthetic value for the test suite; not a specification of any vehicle."
@@ -1174,13 +1340,13 @@
       {
         "id": "el_hl_lo_l_drv",
         "name": "Hl lo l drv",
-        "from": "lamp_main_l",
+        "from": "lamp_fuse_l1",
         "to": "hl_lo_l",
         "kind": "switch",
         "ohms": 0.05,
         "evidence": {
           "value": "synthetic",
-          "status": "derived",
+          "status": "documented",
           "source": "fixture",
           "locator": "Synthetic test fixture",
           "note": "Synthetic value for the test suite; not a specification of any vehicle."
@@ -1191,12 +1357,12 @@
         "id": "el_hl_lo_l",
         "name": "Hl lo l",
         "from": "hl_lo_l",
-        "to": "body_ground",
+        "to": "gnd_lamp_l",
         "kind": "load",
         "ohms": 3.3,
         "evidence": {
           "value": "synthetic",
-          "status": "derived",
+          "status": "documented",
           "source": "fixture",
           "locator": "Synthetic test fixture",
           "note": "Synthetic value for the test suite; not a specification of any vehicle."
@@ -1205,13 +1371,13 @@
       {
         "id": "el_hl_hi_l_drv",
         "name": "Hl hi l drv",
-        "from": "lamp_main_l",
+        "from": "lamp_fuse_l2",
         "to": "hl_hi_l",
         "kind": "switch",
         "ohms": 0.05,
         "evidence": {
           "value": "synthetic",
-          "status": "derived",
+          "status": "documented",
           "source": "fixture",
           "locator": "Synthetic test fixture",
           "note": "Synthetic value for the test suite; not a specification of any vehicle."
@@ -1222,12 +1388,12 @@
         "id": "el_hl_hi_l",
         "name": "Hl hi l",
         "from": "hl_hi_l",
-        "to": "body_ground",
+        "to": "gnd_lamp_l",
         "kind": "load",
         "ohms": 3.04,
         "evidence": {
           "value": "synthetic",
-          "status": "derived",
+          "status": "documented",
           "source": "fixture",
           "locator": "Synthetic test fixture",
           "note": "Synthetic value for the test suite; not a specification of any vehicle."
@@ -1236,13 +1402,13 @@
       {
         "id": "el_hl_lo_r_drv",
         "name": "Hl lo r drv",
-        "from": "lamp_main_r",
+        "from": "lamp_fuse_r1",
         "to": "hl_lo_r",
         "kind": "switch",
         "ohms": 0.05,
         "evidence": {
           "value": "synthetic",
-          "status": "derived",
+          "status": "documented",
           "source": "fixture",
           "locator": "Synthetic test fixture",
           "note": "Synthetic value for the test suite; not a specification of any vehicle."
@@ -1253,12 +1419,12 @@
         "id": "el_hl_lo_r",
         "name": "Hl lo r",
         "from": "hl_lo_r",
-        "to": "body_ground",
+        "to": "gnd_lamp_r",
         "kind": "load",
         "ohms": 3.3,
         "evidence": {
           "value": "synthetic",
-          "status": "derived",
+          "status": "documented",
           "source": "fixture",
           "locator": "Synthetic test fixture",
           "note": "Synthetic value for the test suite; not a specification of any vehicle."
@@ -1267,13 +1433,13 @@
       {
         "id": "el_hl_hi_r_drv",
         "name": "Hl hi r drv",
-        "from": "lamp_main_r",
+        "from": "lamp_fuse_r2",
         "to": "hl_hi_r",
         "kind": "switch",
         "ohms": 0.05,
         "evidence": {
           "value": "synthetic",
-          "status": "derived",
+          "status": "documented",
           "source": "fixture",
           "locator": "Synthetic test fixture",
           "note": "Synthetic value for the test suite; not a specification of any vehicle."
@@ -1284,12 +1450,12 @@
         "id": "el_hl_hi_r",
         "name": "Hl hi r",
         "from": "hl_hi_r",
-        "to": "body_ground",
+        "to": "gnd_lamp_r",
         "kind": "load",
         "ohms": 3.04,
         "evidence": {
           "value": "synthetic",
-          "status": "derived",
+          "status": "documented",
           "source": "fixture",
           "locator": "Synthetic test fixture",
           "note": "Synthetic value for the test suite; not a specification of any vehicle."
@@ -1298,13 +1464,13 @@
       {
         "id": "el_park_drv",
         "name": "Park drv",
-        "from": "lamp_main_l",
+        "from": "lamp_fuse_l3",
         "to": "park",
         "kind": "switch",
         "ohms": 0.05,
         "evidence": {
           "value": "synthetic",
-          "status": "derived",
+          "status": "documented",
           "source": "fixture",
           "locator": "Synthetic test fixture",
           "note": "Synthetic value for the test suite; not a specification of any vehicle."
@@ -1315,12 +1481,12 @@
         "id": "el_park_lamps",
         "name": "Park lamps",
         "from": "park",
-        "to": "body_ground",
+        "to": "gnd_lamp_l",
         "kind": "load",
-        "ohms": 6.08,
+        "ohms": 36.45,
         "evidence": {
           "value": "synthetic",
-          "status": "derived",
+          "status": "documented",
           "source": "fixture",
           "locator": "Synthetic test fixture",
           "note": "Synthetic value for the test suite; not a specification of any vehicle."
@@ -2371,6 +2537,208 @@
           "locator": "Synthetic test fixture",
           "note": "Synthetic value for the test suite; not a specification of any vehicle."
         }
+      },
+      {
+        "id": "el_lamp_fuse_l1",
+        "name": "Lamp fuse l1",
+        "from": "lamp_main_l",
+        "to": "lamp_fuse_l1",
+        "kind": "fuse",
+        "ohms": 0.01,
+        "ratingA": 15,
+        "evidence": {
+          "value": "synthetic",
+          "status": "documented",
+          "source": "fixture",
+          "locator": "Synthetic test fixture",
+          "note": "Synthetic value for the test suite; not a specification of any vehicle."
+        }
+      },
+      {
+        "id": "el_lamp_fuse_l2",
+        "name": "Lamp fuse l2",
+        "from": "lamp_main_l",
+        "to": "lamp_fuse_l2",
+        "kind": "fuse",
+        "ohms": 0.01,
+        "ratingA": 10,
+        "evidence": {
+          "value": "synthetic",
+          "status": "documented",
+          "source": "fixture",
+          "locator": "Synthetic test fixture",
+          "note": "Synthetic value for the test suite; not a specification of any vehicle."
+        }
+      },
+      {
+        "id": "el_lamp_fuse_l3",
+        "name": "Lamp fuse l3",
+        "from": "lamp_main_l",
+        "to": "lamp_fuse_l3",
+        "kind": "fuse",
+        "ohms": 0.01,
+        "ratingA": 10,
+        "evidence": {
+          "value": "synthetic",
+          "status": "documented",
+          "source": "fixture",
+          "locator": "Synthetic test fixture",
+          "note": "Synthetic value for the test suite; not a specification of any vehicle."
+        }
+      },
+      {
+        "id": "el_lamp_fuse_r1",
+        "name": "Lamp fuse r1",
+        "from": "lamp_main_r",
+        "to": "lamp_fuse_r1",
+        "kind": "fuse",
+        "ohms": 0.01,
+        "ratingA": 15,
+        "evidence": {
+          "value": "synthetic",
+          "status": "documented",
+          "source": "fixture",
+          "locator": "Synthetic test fixture",
+          "note": "Synthetic value for the test suite; not a specification of any vehicle."
+        }
+      },
+      {
+        "id": "el_lamp_fuse_r2",
+        "name": "Lamp fuse r2",
+        "from": "lamp_main_r",
+        "to": "lamp_fuse_r2",
+        "kind": "fuse",
+        "ohms": 0.01,
+        "ratingA": 10,
+        "evidence": {
+          "value": "synthetic",
+          "status": "documented",
+          "source": "fixture",
+          "locator": "Synthetic test fixture",
+          "note": "Synthetic value for the test suite; not a specification of any vehicle."
+        }
+      },
+      {
+        "id": "el_lamp_fuse_r3",
+        "name": "Lamp fuse r3",
+        "from": "lamp_main_r",
+        "to": "lamp_fuse_r3",
+        "kind": "fuse",
+        "ohms": 0.01,
+        "ratingA": 10,
+        "evidence": {
+          "value": "synthetic",
+          "status": "documented",
+          "source": "fixture",
+          "locator": "Synthetic test fixture",
+          "note": "Synthetic value for the test suite; not a specification of any vehicle."
+        }
+      },
+      {
+        "id": "el_park_r_drv",
+        "name": "Park r drv",
+        "from": "lamp_fuse_r3",
+        "to": "park_r",
+        "kind": "switch",
+        "ohms": 0.05,
+        "control": "parking",
+        "evidence": {
+          "value": "synthetic",
+          "status": "documented",
+          "source": "fixture",
+          "locator": "Synthetic test fixture",
+          "note": "Synthetic value for the test suite; not a specification of any vehicle."
+        }
+      },
+      {
+        "id": "el_park_r",
+        "name": "Park r",
+        "from": "park_r",
+        "to": "gnd_lamp_r",
+        "kind": "load",
+        "ohms": 36.45,
+        "evidence": {
+          "value": "synthetic",
+          "status": "documented",
+          "source": "fixture",
+          "locator": "Synthetic test fixture",
+          "note": "Synthetic value for the test suite; not a specification of any vehicle."
+        }
+      },
+      {
+        "id": "el_rear_lamp_wire",
+        "name": "Rear lamp wire",
+        "from": "park",
+        "to": "rear_lamps",
+        "kind": "wire",
+        "ohms": 0.05,
+        "evidence": {
+          "value": "synthetic",
+          "status": "documented",
+          "source": "fixture",
+          "locator": "Synthetic test fixture",
+          "note": "Synthetic value for the test suite; not a specification of any vehicle."
+        }
+      },
+      {
+        "id": "el_rear_lamps",
+        "name": "Rear lamps",
+        "from": "rear_lamps",
+        "to": "gnd_rear",
+        "kind": "load",
+        "ohms": 9.11,
+        "evidence": {
+          "value": "synthetic",
+          "status": "documented",
+          "source": "fixture",
+          "locator": "Synthetic test fixture",
+          "note": "Synthetic value for the test suite; not a specification of any vehicle."
+        }
+      },
+      {
+        "id": "el_gnd_lamp_l",
+        "name": "Gnd lamp l",
+        "from": "gnd_lamp_l",
+        "to": "body_ground",
+        "kind": "wire",
+        "ohms": 0.01,
+        "evidence": {
+          "value": "synthetic",
+          "status": "documented",
+          "source": "fixture",
+          "locator": "Synthetic test fixture",
+          "note": "Synthetic value for the test suite; not a specification of any vehicle."
+        }
+      },
+      {
+        "id": "el_gnd_lamp_r",
+        "name": "Gnd lamp r",
+        "from": "gnd_lamp_r",
+        "to": "body_ground",
+        "kind": "wire",
+        "ohms": 0.01,
+        "evidence": {
+          "value": "synthetic",
+          "status": "documented",
+          "source": "fixture",
+          "locator": "Synthetic test fixture",
+          "note": "Synthetic value for the test suite; not a specification of any vehicle."
+        }
+      },
+      {
+        "id": "el_gnd_rear",
+        "name": "Gnd rear",
+        "from": "gnd_rear",
+        "to": "body_ground",
+        "kind": "wire",
+        "ohms": 0.01,
+        "evidence": {
+          "value": "synthetic",
+          "status": "documented",
+          "source": "fixture",
+          "locator": "Synthetic test fixture",
+          "note": "Synthetic value for the test suite; not a specification of any vehicle."
+        }
       }
     ],
     "consumers": {
@@ -2411,37 +2779,51 @@
       },
       "low_beam_left": {
         "positive": "hl_lo_l",
-        "negative": "body_ground",
+        "negative": "gnd_lamp_l",
         "minimumV": 1,
         "load": "el_hl_lo_l",
         "minimumA": 0.1
       },
       "low_beam_right": {
         "positive": "hl_lo_r",
-        "negative": "body_ground",
+        "negative": "gnd_lamp_r",
         "minimumV": 1,
         "load": "el_hl_lo_r",
         "minimumA": 0.1
       },
       "high_beam_left": {
         "positive": "hl_hi_l",
-        "negative": "body_ground",
+        "negative": "gnd_lamp_l",
         "minimumV": 1,
         "load": "el_hl_hi_l",
         "minimumA": 0.1
       },
       "high_beam_right": {
         "positive": "hl_hi_r",
-        "negative": "body_ground",
+        "negative": "gnd_lamp_r",
         "minimumV": 1,
         "load": "el_hl_hi_r",
         "minimumA": 0.1
       },
       "parking": {
         "positive": "park",
-        "negative": "body_ground",
+        "negative": "gnd_lamp_l",
         "minimumV": 1,
         "load": "el_park_lamps",
+        "minimumA": 0.1
+      },
+      "parking_right": {
+        "positive": "park_r",
+        "negative": "gnd_lamp_r",
+        "minimumV": 1,
+        "load": "el_park_r",
+        "minimumA": 0.1
+      },
+      "parking_rear": {
+        "positive": "rear_lamps",
+        "negative": "gnd_rear",
+        "minimumV": 1,
+        "load": "el_rear_lamps",
         "minimumA": 0.1
       }
     },
@@ -2455,11 +2837,11 @@
     },
     "battery": {
       "ohms": 0.01,
-      "capacityAh": 60,
+      "capacityAh": 45,
       "initialSoc": 0.85,
       "evidence": {
         "value": {
-          "capacityAh": 60,
+          "capacityAh": 45,
           "ohms": 0.01,
           "initialSoc": 0.85
         },
@@ -2494,7 +2876,7 @@
         "curve": [
           [
             -40,
-            4.75
+            4.9
           ],
           [
             -20,
@@ -2531,20 +2913,32 @@
           [
             140,
             0.2
+          ],
+          [
+            180,
+            0.08
           ]
         ],
         "evidence": {
           "value": {
-            "volts": [
-              0.1,
-              4.8
+            "endPoints": [
+              [
+                -40,
+                4.9
+              ],
+              [
+                180,
+                0.08
+              ]
             ]
           },
           "status": "estimated",
           "source": "fixture",
           "locator": "Synthetic test fixture",
           "note": "Synthetic value for the test suite; not a specification of any vehicle."
-        }
+        },
+        "lowV": 0.08,
+        "highV": 4.9
       },
       "iat": {
         "positive": "iat_pcm",
@@ -2552,7 +2946,7 @@
         "curve": [
           [
             -40,
-            4.0
+            4.9
           ],
           [
             -20,
@@ -2589,13 +2983,23 @@
           [
             150,
             0.12
+          ],
+          [
+            180,
+            0.08
           ]
         ],
         "evidence": {
           "value": {
-            "volts": [
-              0.1,
-              4.0
+            "endPoints": [
+              [
+                -40,
+                4.9
+              ],
+              [
+                180,
+                0.08
+              ]
             ],
             "warmVolts": 1.8
           },
@@ -2603,39 +3007,43 @@
           "source": "fixture",
           "locator": "Synthetic test fixture",
           "note": "Synthetic value for the test suite; not a specification of any vehicle."
-        }
+        },
+        "lowV": 0.08,
+        "highV": 4.9
       },
       "map": {
         "positive": "map_pcm",
         "negative": "pcm_gnd",
         "curve": [
           [
-            10,
-            0.44
+            3,
+            0.23
           ],
           [
-            30,
-            1.0
-          ],
-          [
-            101.3,
-            3.0
-          ],
-          [
-            120,
-            3.53
+            160,
+            4.49
           ]
         ],
         "evidence": {
           "value": {
-            "keyOnVolts": 3.0,
-            "idleVolts": 1.0
+            "points": [
+              [
+                3,
+                0.23
+              ],
+              [
+                160,
+                4.49
+              ]
+            ]
           },
           "status": "derived",
           "source": "fixture",
           "locator": "Synthetic test fixture",
           "note": "Synthetic value for the test suite; not a specification of any vehicle."
-        }
+        },
+        "lowV": 0.23,
+        "highV": 4.49
       },
       "maf": {
         "positive": "maf_vg_pcm",
@@ -2666,19 +3074,25 @@
             3.8
           ],
           [
-            200,
-            4.6
+            202,
+            4.89
           ]
         ],
         "evidence": {
           "value": {
-            "idleVolts": 1.3
+            "idleVolts": 1.3,
+            "top": [
+              202,
+              4.89
+            ]
           },
           "status": "estimated",
           "source": "fixture",
           "locator": "Synthetic test fixture",
           "note": "Synthetic value for the test suite; not a specification of any vehicle."
-        }
+        },
+        "lowV": 0.1,
+        "highV": 4.89
       },
       "tps": {
         "positive": "tpsa_pcm",
@@ -2702,7 +3116,9 @@
           "source": "fixture",
           "locator": "Synthetic test fixture",
           "note": "Synthetic value for the test suite; not a specification of any vehicle."
-        }
+        },
+        "lowV": 0.3,
+        "highV": 4.8
       },
       "tps_b": {
         "positive": "tpsb_pcm",
@@ -2726,7 +3142,9 @@
           "source": "fixture",
           "locator": "Synthetic test fixture",
           "note": "Synthetic value for the test suite; not a specification of any vehicle."
-        }
+        },
+        "lowV": 0.3,
+        "highV": 4.8
       },
       "app_a": {
         "positive": "appa_pcm",
@@ -2750,7 +3168,9 @@
           "source": "fixture",
           "locator": "Synthetic test fixture",
           "note": "Synthetic value for the test suite; not a specification of any vehicle."
-        }
+        },
+        "lowV": 0.2,
+        "highV": 4.9
       },
       "app_b": {
         "positive": "appb_pcm",
@@ -2774,7 +3194,9 @@
           "source": "fixture",
           "locator": "Synthetic test fixture",
           "note": "Synthetic value for the test suite; not a specification of any vehicle."
-        }
+        },
+        "lowV": 0.2,
+        "highV": 4.0
       }
     },
     "dtcs": {
