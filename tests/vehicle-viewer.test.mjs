@@ -327,10 +327,10 @@ test("motorcycle topology uses its two wheel positions and rider wiring, then re
 
 test("profile markers use sourced positions and leave unmapped components in the list", () => {
     const snapshot = { vehicle: { simulation: "automatic-car", profile: { profileVersion: 1,
-        markers: { ecm: { value: [-.6, .75, -1.62], status: "estimated", source: "fixture", locator: "fixture", note: "PCM area" } } } },
+        markers: { ecm: { value: [.5, .8, -1.2], status: "estimated", source: "fixture", locator: "fixture", note: "PCM area" } } } },
         targets: [{ id: "ecm", ecu: "ECM" }, { id: "ect", ecu: "ECM" }], ecus: [{ name: "ECM" }] };
     const targets = targetsFromSnapshot(snapshot);
-    assert.deepEqual(targets[0].position, [-.6, .75, -1.62]);
+    assert.deepEqual(targets[0].position, [.5, .8, -1.2]);
     assert.equal(targets[0].locationInfo.status, "estimated");
     assert.equal(targets[1].position, undefined);
     assert.equal(targets.length, 2);
@@ -340,7 +340,7 @@ test("profile markers use sourced positions and leave unmapped components in the
 test("network geometry refreshes when a profile changes a component location", () => {
     const network = createVehicleNetwork();
     const snapshot = { vehicle: { simulation: "automatic-car", profile: { profileVersion: 1,
-        markers: { ecm: { value: [-.6, .75, -1.62] } } } },
+        markers: { ecm: { value: [.5, .8, -1.2] } } } },
         targets: [{ id: "ecm", ecu: "ECM" }], ecus: [{ name: "ECM", state: "ok" }] };
     network.applyState(snapshot);
     const before = network.records.get("can:ecm");
@@ -355,12 +355,12 @@ test("network geometry refreshes when a profile changes a component location", (
 test("electrical branches expose measurements and automatic fuse faults without invented harness leads", () => {
     const branch = { id: "el_pump_fuse", dropV: 12, currentA: 0, known: true, blown: true, faulted: true };
     const snapshot = { vehicle: { simulation: "automatic-car", electrical: { branches: [branch] },
-        profile: { profileVersion: 2, markers: { el_pump_fuse: { value: [-.6, .5, -.7] } } } },
+        profile: { profileVersion: 2, markers: { el_pump_fuse: { value: [.6, .4, -.5] } } } },
         targets: [{ id: "el_pump_fuse", ecu: "ECM" }], ecus: [{ name: "ECM", state: "ok" }] };
     const target = targetsFromSnapshot(snapshot)[0];
     assert.equal(target.electrical, branch);
     assert.equal(target.faulted, true);
-    assert.deepEqual(target.position, [-.6, .5, -.7]);
+    assert.deepEqual(target.position, [.6, .4, -.5]);
     assert.deepEqual(connectionsFromSnapshot(snapshot), []);
 });
 

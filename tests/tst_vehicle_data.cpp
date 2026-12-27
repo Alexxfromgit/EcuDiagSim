@@ -12,6 +12,7 @@
 #include <cmath>
 #include <initializer_list>
 #include <limits>
+#include <numbers>
 #include <utility>
 
 using namespace ecusim;
@@ -23,6 +24,18 @@ QJsonObject fixture()
     if (!file.open(QIODevice::ReadOnly)) qFatal("Cannot read the profile fixture");
     return QJsonDocument::fromJson(file.readAll()).object();
 }
+
+/// A numeric parameter of the fixture.
+double parameter(const char *name)
+{
+    const auto value = fixture().value(QStringLiteral("parameters")).toObject().value(QLatin1String(name))
+                           .toObject().value(QStringLiteral("value"));
+    if (!value.isDouble()) qFatal("The profile fixture has no number %s", name);
+    return value.toDouble();
+}
+
+/// The rolling circumference of the fixture's tyres, as the ABS coding stores it.
+int circumferenceMm() { return static_cast<int>(std::lround(2.0 * std::numbers::pi * parameter("wheelRadiusM") * 1000.0)); }
 
 /// The fixture profile with some parameters overridden (evidence borrowed from tankL).
 QJsonObject fixtureWith(std::initializer_list<std::pair<const char *, double>> values)
@@ -65,6 +78,7 @@ private slots:
     void automaticStopsAtFifth();
     void reverseFollowsTheProfile();
     void fullTankSurvivesBusAndObd();
+    void evidenceStatuses();
     void invalidProfiles_data();
     void invalidProfiles();
     void registryRequiresSchemaTwo();
@@ -88,15 +102,20 @@ void tst_VehicleData::profileDrivesPlantAndSensors()
     QVERIFY(withEquipment.profile() == profile);
     QVERIFY(withEquipment.has(Equipment::Srs));
     Simulation sim(withEquipment);
-    QCOMPARE(sim.vehicle().params().displacementL, 2.354);
-    QCOMPARE(sim.vehicle().tankLitres(), 65.0);
-    QCOMPARE(sim.sensors().fls.config().physMax, 65.0);
+    const double tank = parameter("tankL");
+    QCOMPARE(sim.vehicle().params().displacementL, parameter("displacementL"));
+    QCOMPARE(sim.vehicle().tankLitres(), tank);
+    QCOMPARE(sim.sensors().fls.config().physMax, tank);
+    const auto ratios = fixture().value(QStringLiteral("parameters")).toObject().value(QStringLiteral("ratios"))
+                            .toObject().value(QStringLiteral("value")).toArray();
+    QCOMPARE(ratios.size(), 5); // one fewer than the generic car
     QCOMPARE(sim.vehicle().params().gearCount, 5);
-    QCOMPARE(sim.vehicle().gearRatio(5), .566);
+    for (int gear = 1; gear <= 5; ++gear)
+        QCOMPARE(sim.vehicle().gearRatio(gear), ratios.at(gear - 1).toDouble());
     QCOMPARE(sim.vehicle().gearRatio(6), 0.0);
-    QCOMPARE(sim.vehicle().gearRatio(-1), 2.0);
-    sim.vehicle().setFuelLevel(100);
-    QCOMPARE(sim.vehicle().fuelLevel(), 65.0);
+    QCOMPARE(sim.vehicle().gearRatio(-1), parameter("reverseRatio"));
+    sim.vehicle().setFuelLevel(tank + 35);
+    QCOMPARE(sim.vehicle().fuelLevel(), tank);
     sim.driver().selector = Selector::D;
     sim.vehicle().gearCmd = 6;
     sim.step();
@@ -139,12 +158,14 @@ void tst_VehicleData::fullTankSurvivesBusAndObd()
     config.setProfile(VehicleProfile::parse(fixture(), VehicleKind::AutomaticCar, &error));
     QVERIFY2(config.profile(), qPrintable(error));
     Simulation sim(config);
-    sim.vehicle().setFuelLevel(65);
+    const double tank = parameter("tankL");
+    QVERIFY(tank > 63.75); // more than the 8-bit FuelLevel signal can carry
+    sim.vehicle().setFuelLevel(tank);
     sim.driver().ignition = Ignition::On;
     sim.run(1500);
     QCOMPARE(sim.signal(QStringLiteral("FuelLevel")), 63.75);
-    QCOMPARE(sim.signal(QStringLiteral("FuelLevelExtended")), 65.0);
-    QCOMPARE(sim.ipc().state().fuelLevel, 65.0);
+    QCOMPARE(sim.signal(QStringLiteral("FuelLevelExtended")), tank);
+    QCOMPARE(sim.ipc().state().fuelLevel, tank);
     QCOMPARE(testutil::ask(sim, DiagId::EcmRequest, "01 2F"), testutil::hex("41 2F FF"));
 }
 
@@ -198,6 +219,25 @@ void tst_VehicleData::reverseFollowsTheProfile()
     QVERIFY(!shiftReachable(config.parameters(), -1, 1));
 }
 
+// The fixture's values are invented, so none is "documented"; profiles of real vehicles use it.
+void tst_VehicleData::evidenceStatuses()
+{
+    const auto withStatus = [](const char *status) {
+        auto json = fixture();
+        auto parameters = json.value(QStringLiteral("parameters")).toObject();
+        auto record = parameters.value(QStringLiteral("tankL")).toObject();
+        record[QStringLiteral("status")] = QLatin1String(status);
+        parameters[QStringLiteral("tankL")] = record;
+        json[QStringLiteral("parameters")] = parameters;
+        return json;
+    };
+    for (const char *status : {"documented", "derived", "estimated"})
+        QVERIFY2(parsed(withStatus(status)), status);
+    QString error;
+    QVERIFY(!VehicleProfile::parse(withStatus("invented"), VehicleKind::AutomaticCar, &error));
+    QVERIFY(error.contains(QStringLiteral("tankL")));
+}
+
 void tst_VehicleData::invalidProfiles_data()
 {
     QTest::addColumn<QString>("field");
@@ -206,14 +246,14 @@ void tst_VehicleData::invalidProfiles_data()
     QTest::newRow("boolean displacement") << QStringLiteral("displacementL") << QJsonValue(true);
     QTest::newRow("unknown field") << QStringLiteral("firmware") << QJsonValue(1);
     QTest::newRow("too small tank for starting fuel") << QStringLiteral("tankL") << QJsonValue(20);
-    QTest::newRow("redline below torque peak") << QStringLiteral("redlineRpm") << QJsonValue(4000);
+    QTest::newRow("redline below torque peak") << QStringLiteral("redlineRpm") << QJsonValue(parameter("peakTorqueRpm") - 100);
     QTest::newRow("seven ratios") << QStringLiteral("ratios") << QJsonValue(QJsonArray{7, 6, 5, 4, 3, 2, 1});
     QTest::newRow("non-decreasing ratios") << QStringLiteral("ratios") << QJsonValue(QJsonArray{3, 3, 1});
     QTest::newRow("zero ratio") << QStringLiteral("ratios") << QJsonValue(QJsonArray{3, 0});
     // Review findings: limits the transport, the sensors and the inherited thresholds cannot carry.
     QTest::newRow("redline beyond CAN and OBD rpm") << QStringLiteral("redlineRpm") << QJsonValue(16000);
     QTest::newRow("torque beyond CAN EngineTorque") << QStringLiteral("peakTorqueNm") << QJsonValue(1600);
-    QTest::newRow("crank range below the limiter overshoot") << QStringLiteral("ckpMaxRpm") << QJsonValue(7300);
+    QTest::newRow("crank range below the limiter overshoot") << QStringLiteral("ckpMaxRpm") << QJsonValue(parameter("redlineRpm") + 100);
     QTest::newRow("idle at the idle-hold speed") << QStringLiteral("idleRpm") << QJsonValue(1100);
     QTest::newRow("idle above the fuel cut-off") << QStringLiteral("idleRpm") << QJsonValue(1500);
     QTest::newRow("tyres outside the ABS coding range") << QStringLiteral("wheelRadiusM") << QJsonValue(.4);
@@ -356,12 +396,12 @@ void tst_VehicleData::speedAndFuelStayWithinTheBus()
         return json;
     };
     QString error;
-    // The reviewer's example: the fast engine through a 1:1 gear and a 3.2 final drive (630 km/h).
+    // The reviewer's example: the fast engine through a 1:1 gear and a 3.2 final drive (over 600 km/h).
     QVERIFY(!VehicleProfile::parse(withRatios(fixtureWith({{"redlineRpm", 15800}, {"ckpMaxRpm", 16000},
         {"finalDrive", 3.2}}), QJsonArray{1.0}), VehicleKind::AutomaticCar, &error));
     QVERIFY(error.contains(QStringLiteral("speed")));
     // Review finding: the reverse gear counts too. The fast engine through a 10 final drive is
-    // within the limit in top gear (0.566: ~356 km/h) but not through a 0.5 reverse (~403 km/h).
+    // within the limit in the fixture's top gear but not through a 0.5 reverse (over 380 km/h).
     // Without the circuit, as above: the fixture's own MAF characteristic ends below this air flow.
     QVERIFY(VehicleProfile::parse(withoutCircuit(fixtureWith({{"redlineRpm", 15800}, {"ckpMaxRpm", 16000},
         {"finalDrive", 10}})), VehicleKind::AutomaticCar, &error));
@@ -434,7 +474,7 @@ void tst_VehicleData::absCodingLessonUsesTheFittedTyres()
 void tst_VehicleData::largeEngineMafStaysHealthy()
 {
     auto large = fixtureWith({{"displacementL", 6.0}, {"redlineRpm", 5800}});
-    // The fixture wires its own meter, whose sourced characteristic ends at 200 g/s: too short.
+    // The fixture wires its own meter, whose characteristic is made for a smaller engine: too short.
     QString error;
     QVERIFY(!VehicleProfile::parse(large, VehicleKind::AutomaticCar, &error));
     QVERIFY(error.contains(QStringLiteral("MAF")));
@@ -461,12 +501,16 @@ void tst_VehicleData::largeEngineMafStaysHealthy()
 void tst_VehicleData::absCodingFollowsTheWheels()
 {
     VehicleConfig config;
-    config.setProfile(parsed(fixture())); // 0.33435 m: 2101 mm
+    config.setProfile(parsed(fixture()));
+    const int coding = circumferenceMm();
+    QVERIFY(coding != AbsEcu::kDefaultCircumferenceMm);
     Simulation sim(config);
-    QCOMPARE(sim.abs().factoryCircumferenceMm(), 2101);
-    QCOMPARE(sim.abs().circumferenceMm(), 2101);
+    QCOMPARE(sim.abs().factoryCircumferenceMm(), coding);
+    QCOMPARE(sim.abs().circumferenceMm(), coding);
     testutil::startEngine(sim);
-    QCOMPARE(testutil::ask(sim, DiagId::AbsRequest, "22 01 00"), testutil::hex("62 01 00 00 08 35"));
+    QByteArray expected = testutil::hex("62 01 00 00");
+    expected.append(static_cast<char>(coding >> 8)).append(static_cast<char>(coding & 0xFF));
+    QCOMPARE(testutil::ask(sim, DiagId::AbsRequest, "22 01 00"), expected);
     testutil::driveTo(sim, 50.0);
     sim.run(500);
     QVERIFY(std::abs(sim.signal(QStringLiteral("VehicleSpeed")) - sim.vehicle().speedKph()) < 1.0);
@@ -475,7 +519,7 @@ void tst_VehicleData::absCodingFollowsTheWheels()
     sim.run(200);
     sim.clearFault(QStringLiteral("abs"));
     sim.run(200);
-    QCOMPARE(sim.abs().circumferenceMm(), 2101);
+    QCOMPARE(sim.abs().circumferenceMm(), coding);
     QCOMPARE(Simulation().abs().circumferenceMm(), AbsEcu::kDefaultCircumferenceMm);
 }
 

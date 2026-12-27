@@ -20,6 +20,8 @@
 #include <QTest>
 
 #include <algorithm>
+#include <cmath>
+#include <numbers>
 
 #ifdef Q_OS_WIN
 #ifndef NOMINMAX
@@ -160,16 +162,25 @@ void tst_App::vehicleDataSurvivesRebuilds()
     AppController app;
     QVERIFY(app.waitForAddons());
     app.setVehicleId(QStringLiteral("profile-car"));
+    const auto parameter = [](const char *name) {
+        return fixtureProfile().value(QStringLiteral("parameters")).toObject().value(QLatin1String(name)).toObject()
+            .value(QStringLiteral("value"));
+    };
+    const double tank = parameter("tankL").toDouble(), length = parameter("lengthM").toDouble();
+    const auto gears = parameter("ratios").toArray().size();
+    // Different from the generic car, so the checks below cannot pass on its values.
+    QVERIFY(tank > 0 && tank != kCarParameters.tankL && length > 0 && length != kCarParameters.lengthM
+        && gears != kCarParameters.gearCount);
     const auto check = [&] {
-        QCOMPARE(app.sim().vehicle().tankLitres(), 65.0);
-        QCOMPARE(app.sim().vehicle().params().gearCount, 5);
-        QCOMPARE(app.sim().sensors().fls.config().physMax, 65.0);
-        QCOMPARE(app.vehicle().value(QStringLiteral("lengthM")).toDouble(), 4.725);
+        QCOMPARE(app.sim().vehicle().tankLitres(), tank);
+        QCOMPARE(app.sim().vehicle().params().gearCount, static_cast<int>(gears));
+        QCOMPARE(app.sim().sensors().fls.config().physMax, tank);
+        QCOMPARE(app.vehicle().value(QStringLiteral("lengthM")).toDouble(), length);
         QVERIFY(!app.vehicleProfile().isEmpty());
         // The 3D view receives the same document as JSON, separately from the per-refresh state.
         const auto json = QJsonDocument::fromJson(app.vehicleProfileJson().toUtf8()).object();
         QCOMPARE(json.value(QStringLiteral("parameters")).toObject().value(QStringLiteral("tankL")).toObject()
-                     .value(QStringLiteral("value")).toDouble(), 65.0);
+                     .value(QStringLiteral("value")).toDouble(), tank);
     };
     check();
     QVERIFY(app.electrical().value(QStringLiteral("fitted")).toBool());
@@ -234,9 +245,12 @@ void tst_App::vehicleDataSurvivesRebuilds()
     QCOMPARE(app.scenarioState(), QStringLiteral("running"));
     check();
     // The ABS is coded for the profile's tyres, and the scan tool suggests that coding.
-    QCOMPARE(app.sim().abs().circumferenceMm(), 2101);
+    const int coding = static_cast<int>(std::lround(2.0 * std::numbers::pi * parameter("wheelRadiusM").toDouble() * 1000.0));
+    QVERIFY(coding != AbsEcu::kDefaultCircumferenceMm);
+    QCOMPARE(app.sim().abs().circumferenceMm(), coding);
     app.scanner()->setTarget(2);
-    QCOMPARE(app.scanner()->codings().value(0).toMap().value(QStringLiteral("example")).toString(), QStringLiteral("00 08 35"));
+    QCOMPARE(app.scanner()->codings().value(0).toMap().value(QStringLiteral("example")).toString(),
+        QStringLiteral("00 %1 %2").arg(coding >> 8, 2, 16, QLatin1Char('0')).arg(coding & 0xFF, 2, 16, QLatin1Char('0')).toUpper());
     app.setVehicleId(QStringLiteral("sedan"));
     QCOMPARE(app.sim().vehicle().tankLitres(), 55.0);
     QVERIFY(app.vehicleProfile().isEmpty());

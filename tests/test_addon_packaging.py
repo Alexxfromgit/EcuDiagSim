@@ -150,14 +150,17 @@ class AddonPackaging(unittest.TestCase):
         profile["profileVersion"] = 2.0
         profile_path.write_text(json.dumps(profile), encoding="utf-8")
         pack.validate(self.source)
+        def parameter(name):
+            return profile["parameters"][name]["value"]
+
         for field, value in [("tankL", -1), ("displacementL", True), ("massKg", 10**400), ("firmware", 1),
-                             ("tankL", 20), ("redlineRpm", 4000),
+                             ("tankL", 20), ("redlineRpm", parameter("peakTorqueRpm") - 100),
                              ("ratios", [7, 6, 5, 4, 3, 2, 1]), ("ratios", [3, 3, 1]), ("ratios", [3, 0]),
                              # Same limits as tests/tst_vehicle_data.cpp: transport ranges, crank
                              # sensor overshoot, inherited idle thresholds, ABS coding, MAF range.
-                             ("redlineRpm", 16000), ("peakTorqueNm", 1600), ("ckpMaxRpm", 7300),
+                             ("redlineRpm", 16000), ("peakTorqueNm", 1600), ("ckpMaxRpm", parameter("redlineRpm") + 100),
                              ("idleRpm", 1100), ("idleRpm", 1500), ("wheelRadiusM", .4), ("displacementL", 10),
-                             # The wired MAF characteristic (to 200 g/s) cannot measure 6 l at 7200 rpm.
+                             # The wired MAF characteristic is made for a smaller engine than 6 l.
                              ("displacementL", 6)]:
             with self.subTest(field=field, value=value):
                 invalid = copy.deepcopy(profile)
@@ -267,6 +270,18 @@ class AddonPackaging(unittest.TestCase):
                               ("fuel", changed(finalDrive=10, peakTorqueNm=1500, peakTorqueRpm=9000, torqueSpanRpm=25000, **fast))):
             with self.subTest(name), self.assertRaisesRegex(ValueError, name):
                 validate(invalid, "automatic-car")
+
+    def test_evidence_statuses_match_the_loader(self):
+        """The same examples as tst_VehicleData::evidenceStatuses."""
+        profile = json.loads((ROOT / "tests/fixtures/profile-car/profile.json").read_text(encoding="utf-8"))
+        validate = pack._profile_module.validate_profile
+        for status in ("documented", "derived", "estimated"):
+            with self.subTest(status):
+                profile["parameters"]["tankL"]["status"] = status
+                validate(profile, "automatic-car")
+        profile["parameters"]["tankL"]["status"] = "invented"
+        with self.assertRaisesRegex(ValueError, "tankL"):
+            validate(profile, "automatic-car")
 
     def test_profile_text_and_identifiers_match_the_loader(self):
         profile = json.loads((ROOT / "tests/fixtures/profile-car/profile.json").read_text(encoding="utf-8"))

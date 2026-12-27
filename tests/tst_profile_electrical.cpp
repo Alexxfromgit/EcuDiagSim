@@ -20,6 +20,48 @@ VehicleConfig profileConfig()
     if (!profile) qFatal("Invalid profile fixture: %s", qPrintable(error));
     VehicleConfig config; config.setProfile(profile); return config;
 }
+// Expected values come from the fixture itself, so its invented numbers can change freely.
+QJsonObject fixtureElectrical() { return profileConfig().profile()->document.value("electrical").toObject(); }
+QJsonObject fixtureBranch(const char *id)
+{
+    for (const auto &value : fixtureElectrical().value("branches").toArray())
+        if (value.toObject().value("id").toString() == QLatin1String(id)) return value.toObject();
+    qFatal("The profile fixture has no branch %s", id);
+    return {}; // unreachable; MSVC does not see that qFatal never returns
+}
+double number(const QJsonObject &object, const char *key)
+{
+    const auto value = object.value(QLatin1String(key));
+    if (!value.isDouble()) qFatal("The profile fixture has no number %s", key);
+    return value.toDouble();
+}
+double branchNumber(const char *id, const char *key) { return number(fixtureBranch(id), key); }
+double parameter(const char *name)
+{
+    return number(profileConfig().profile()->document.value("parameters").toObject().value(QLatin1String(name)).toObject(), "value");
+}
+QJsonObject fixtureSensor(const char *id)
+{
+    const auto sensor = fixtureElectrical().value("sensors").toObject().value(QLatin1String(id)).toObject();
+    if (sensor.isEmpty()) qFatal("The profile fixture has no sensor %s", id);
+    return sensor;
+}
+/// The voltage of a sensor's characteristic at a physical value (linear between its points).
+double sensorVolts(const char *id, double physical)
+{
+    const auto curve = fixtureSensor(id).value("curve").toArray();
+    for (qsizetype i = 1; i < curve.size(); ++i) {
+        const auto a = curve.at(i - 1).toArray(), b = curve.at(i).toArray();
+        if (physical >= a.at(0).toDouble() && physical <= b.at(0).toDouble())
+            return a.at(1).toDouble() + (b.at(1).toDouble() - a.at(1).toDouble())
+                * (physical - a.at(0).toDouble()) / (b.at(0).toDouble() - a.at(0).toDouble());
+    }
+    qFatal("%s has no characteristic at %f", id, physical);
+    return 0; // unreachable, as above
+}
+/// The alternator's regulated voltage; a healthy system stays within kChargingDrop of it.
+double chargingSetPoint() { return branchNumber("el_alternator", "volts"); }
+constexpr double kChargingDrop = 0.6;
 Fault openCircuit() { return {FaultType::OpenCircuit}; }
 // The fixture's own codes for monitors whose codes are manufacturer-specific (electrical.dtcs).
 constexpr quint32 kEldLow = saeDtc('P', 0x1E01);
@@ -446,12 +488,13 @@ void tst_ProfileElectrical::chargingCircuit()
     testutil::startEngine(sim);
     sim.run(2000);
     QVERIFY(sim.electrical().supplied("alternator"));
-    // Charging check: 13.9-15.1 V at the alternator with the high beams on.
+    // Charging check: the alternator holds its set-point with the high beams on.
+    const double setPoint = chargingSetPoint(), charged = setPoint - kChargingDrop;
     sim.driver().headlamps = 2; sim.driver().highBeam = true; sim.run(2000);
     const double b = *sim.electrical().voltage("alt_b", "engine_ground");
-    QVERIFY2(b > 13.9 && b < 15.1, qPrintable(QString::number(b)));
+    QVERIFY2(b > charged && b < setPoint + .05, qPrintable(QString::number(b)));
     sim.driver().headlamps = 0; sim.driver().highBeam = false; sim.run(2000);
-    QVERIFY(sim.vehicle().batteryVoltage() > 13.9);
+    QVERIFY(sim.vehicle().batteryVoltage() > charged);
 
     QVERIFY(sim.injectFault(target, openCircuit()));
     sim.run(3000);
@@ -459,11 +502,11 @@ void tst_ProfileElectrical::chargingCircuit()
     QVERIFY(!sim.electrical().supplied("alternator"));
     QVERIFY(sim.vehicle().batteryVoltage() < 13.0);
     const auto atB = sim.electrical().voltage("alt_b", "engine_ground");
-    QCOMPARE(atB && *atB > 13.9, outputAtB);
+    QCOMPARE(atB && *atB > charged, outputAtB);
 
     sim.clearFault(target); sim.run(3000);
     QVERIFY(sim.electrical().supplied("alternator"));
-    QVERIFY(sim.vehicle().batteryVoltage() > 13.9);
+    QVERIFY(sim.vehicle().batteryVoltage() > charged);
 }
 
 void tst_ProfileElectrical::alternatorStaysOpenWithEngineStopped()
@@ -489,16 +532,16 @@ void tst_ProfileElectrical::batterySagsWhileCrankingAndRecovers()
     QVERIFY2(rest > 12.2 && rest < 12.7, qPrintable(QString::number(rest)));
     sim.requestEngineStart(); sim.run(300);
     QVERIFY(sim.vehicle().starterEngaged());
-    // About 190 A through the internal resistance: the terminal sags but stays crankable.
+    // About 170 A through the internal resistance: the terminal sags but stays crankable.
     const double cranking = sim.vehicle().batteryVoltage();
     QVERIFY2(cranking > 9.5 && cranking < 11.5, qPrintable(QString::number(cranking)));
     QVERIFY(*sim.electrical().batteryCurrentA() > 120);
     QVERIFY(sim.runUntil([&] { return sim.vehicle().engineRunning(); }, 3000));
     sim.run(8000);
-    // Charging: current flows into the battery and the terminal settles inside 13.9-15.1 V.
+    // Charging: current flows into the battery and the terminal settles near the set-point.
     QVERIFY(*sim.electrical().batteryCurrentA() < -1);
     const double charging = sim.vehicle().batteryVoltage();
-    QVERIFY2(charging > 13.9 && charging < 15.1, qPrintable(QString::number(charging)));
+    QVERIFY2(charging > chargingSetPoint() - kChargingDrop && charging < chargingSetPoint(), qPrintable(QString::number(charging)));
     QVERIFY(sim.battery()->polarizationV() > 0.3);
 }
 
@@ -536,8 +579,8 @@ void tst_ProfileElectrical::headlampsLoadTheBatteryAndAlternator()
     sim.driver().ignition = Ignition::On; sim.run(3000);
     const double before = sim.vehicle().batteryVoltage(), eldBefore = *sim.vehicle().chargingSignals.eld;
     sim.driver().headlamps = 2; sim.driver().highBeam = true; sim.run(2000);
-    // Two 55 W and two 60 W filaments plus 30 W of small lamps (rated at 13.5 V): about 17 A at
-    // a 12.3 V battery terminal, plus the PCM and ignition loads.
+    // Two 50 W and two 65 W filaments plus 30 W of small lamps (rated at 13.2 V): about 17 A at
+    // the battery's voltage, plus the PCM and ignition loads.
     QVERIFY(sim.electrical().branchCurrent("el_eld_sense") > 16);
     QVERIFY(sim.vehicle().batteryVoltage() < before - 0.15);
     QVERIFY(*sim.vehicle().chargingSignals.eld < eldBefore - 0.5); // ELD falls with load
@@ -551,7 +594,7 @@ void tst_ProfileElectrical::headlampsLoadTheBatteryAndAlternator()
     sim.driver().headlamps = 2; sim.driver().highBeam = true; sim.run(3000);
     QVERIFY(sim.electrical().branchCurrent("el_alternator") > altLight + 10); // the alternator takes the load
     QVERIFY(*sim.vehicle().chargingSignals.altF < altfLight - 0.2);         // FR duty rises
-    QVERIFY(sim.vehicle().batteryVoltage() > 13.5);
+    QVERIFY(sim.vehicle().batteryVoltage() > chargingSetPoint() - 1.0);
 }
 
 void tst_ProfileElectrical::lampsFollowBcmOutputs()
@@ -641,15 +684,17 @@ void tst_ProfileElectrical::chargingTerminalVoltages()
     sim.driver().ignition = Ignition::On; sim.run(3000);
     const auto &pcm = sim.vehicle().chargingSignals;
     QVERIFY(pcm.eldWired && pcm.altLWired && pcm.altFWired && pcm.altCWired);
-    // Sensor supply about 5.0 V; L about 0 V with ignition ON; load detector 0.1-4.8 V.
+    // Sensor supply about 5.0 V; L about 0 V with ignition ON; load detector within its range.
+    const auto detector = fixtureBranch("el_eld_output").value("track").toObject();
+    const auto field = fixtureBranch("el_alt_f_term").value("track").toObject();
     QVERIFY(std::abs(*sim.electrical().voltage("pcm_5v", "pcm_gnd") - 5.0) < .1);
     QVERIFY(*pcm.altL < .5);
-    QVERIFY(*pcm.eld > .1 && *pcm.eld < 4.8);
+    QVERIFY(*pcm.eld > number(detector, "atFullV") && *pcm.eld < number(detector, "atZeroV"));
     testutil::startEngine(sim); sim.run(5000);
-    // Running: L at battery voltage, C about 7.5 V, the field monitor within 0.5-3.0 V.
+    // Running: L at battery voltage, C at its drive voltage, the field monitor within its range.
     QVERIFY(std::abs(*pcm.altL - sim.vehicle().batteryVoltage()) < 1.0);
-    QVERIFY2(std::abs(*pcm.altC - 7.5) < .3, qPrintable(QString::number(*pcm.altC)));
-    QVERIFY(*pcm.altF > .5 && *pcm.altF < 3.0);
+    QVERIFY2(std::abs(*pcm.altC - branchNumber("el_altc_drive", "volts")) < .3, qPrintable(QString::number(*pcm.altC)));
+    QVERIFY(*pcm.altF > number(field, "atFullV") && *pcm.altF < number(field, "atZeroV"));
     QVERIFY(!sim.ecm().dtcs().testFailed(kEldLow) && !sim.ecm().dtcs().testFailed(kEldHigh));
 }
 
@@ -679,17 +724,17 @@ void tst_ProfileElectrical::shortedCLineLowersTheSetPoint()
 {
     Simulation sim(profileConfig());
     testutil::startEngine(sim); sim.run(8000);
-    QVERIFY(sim.vehicle().batteryVoltage() > 13.9);
+    QVERIFY(sim.vehicle().batteryVoltage() > chargingSetPoint() - kChargingDrop);
     QVERIFY(sim.injectFault("el_altc_wire", {FaultType::ShortToGround}));
     sim.run(8000);
     QVERIFY(*sim.vehicle().chargingSignals.altC < .1);
     QVERIFY2(sim.vehicle().batteryVoltage() < 13.0, qPrintable(QString::number(sim.vehicle().batteryVoltage())));
     QVERIFY(!sim.ipc().state().battery); // still generating: L stays high
     sim.clearFault("el_altc_wire"); sim.run(8000);
-    QVERIFY(sim.vehicle().batteryVoltage() > 13.9);
+    QVERIFY(sim.vehicle().batteryVoltage() > chargingSetPoint() - kChargingDrop);
     // An open C line leaves the regulator at its standard set-point.
     QVERIFY(sim.injectFault("el_altc_wire", openCircuit())); sim.run(8000);
-    QVERIFY(sim.vehicle().batteryVoltage() > 13.9);
+    QVERIFY(sim.vehicle().batteryVoltage() > chargingSetPoint() - kChargingDrop);
 }
 
 void tst_ProfileElectrical::eldFaults_data()
@@ -844,7 +889,7 @@ void tst_ProfileElectrical::openOutputCableSettlesEveryStep()
         sim.run(1);
         QVERIFY2(sim.electrical().supplied("ECM") && sim.vehicle().engineRunning(), qPrintable(QString::number(i)));
     }
-    QVERIFY(*sim.electrical().voltage("alt_b", "engine_ground") > 13.9);
+    QVERIFY(*sim.electrical().voltage("alt_b", "engine_ground") > chargingSetPoint() - kChargingDrop);
 }
 
 void tst_ProfileElectrical::chargingInputsAreWiredIndividually()
@@ -902,14 +947,17 @@ void tst_ProfileElectrical::sensorTerminalVoltages()
         QVERIFY2(error.isEmpty(), qPrintable(error));
     }
     for (const auto &[node, volts] : std::initializer_list<std::pair<const char *, double>>{
-             {"tpsa_pcm", .8}, {"tpsb_pcm", 1.7}, {"appa_pcm", 1.0}, {"appb_pcm", .5}, {"map_pcm", 2.9},
-             {"ect_pcm", 3.1}, {"iat_pcm", 2.5}}) {
+             {"tpsa_pcm", sensorVolts("tps", 0)}, {"tpsb_pcm", sensorVolts("tps_b", 0)},
+             {"appa_pcm", sensorVolts("app_a", 0)}, {"appb_pcm", sensorVolts("app_b", 0)},
+             {"map_pcm", sensorVolts("map", VehicleModel::kBarometricKpa)},
+             {"ect_pcm", sensorVolts("ect", 20)}, {"iat_pcm", sensorVolts("iat", 20)}}) {
         const QString error = pinNear(sim, node, volts, .06);
         QVERIFY2(error.isEmpty(), qPrintable(error));
     }
     sim.driver().throttlePedal = 1.0; sim.run(600); // the throttle follows the pedal at key-on
     for (const auto &[node, volts] : std::initializer_list<std::pair<const char *, double>>{
-             {"appa_pcm", 4.8}, {"appb_pcm", 2.4}, {"tpsa_pcm", 3.9}, {"tpsb_pcm", 4.1}}) {
+             {"appa_pcm", sensorVolts("app_a", 100)}, {"appb_pcm", sensorVolts("app_b", 100)},
+             {"tpsa_pcm", sensorVolts("tps", 100)}, {"tpsb_pcm", sensorVolts("tps_b", 100)}}) {
         const QString error = pinNear(sim, node, volts);
         QVERIFY2(error.isEmpty(), qPrintable(error));
     }
@@ -936,12 +984,14 @@ void tst_ProfileElectrical::sensorsFollowTheirCharacteristics()
         QVERIFY2(std::abs(s->voltage() - s->nominalVoltage()) < .03,
             qPrintable(QStringLiteral("%1: %2 V at the PCM, %3 V nominal").arg(id).arg(s->voltage()).arg(s->nominalVoltage())));
     }
-    // Idle values: MAP about 1.0 V, MAF about 1.3 V.
+    // Idle values: about 30 kPa and the air flow of a closed throttle at idle speed.
+    const auto parameters = profileConfig().parameters();
+    const double idleAir = engineAirGps(parameters, parameters.idleRpm, 0);
     QVERIFY(sim.ecm().engineRunning());
     sim.driver().throttlePedal = 0; sim.run(2000);
-    QString error = pinNear(sim, "map_pcm", 1.0, .06);
+    QString error = pinNear(sim, "map_pcm", sensorVolts("map", 30), .06);
     QVERIFY2(error.isEmpty(), qPrintable(error));
-    error = pinNear(sim, "maf_vg_pcm", 1.3, .1);
+    error = pinNear(sim, "maf_vg_pcm", sensorVolts("maf", idleAir), .1);
     QVERIFY2(error.isEmpty(), qPrintable(error));
     QVERIFY(std::abs(sim.ecm().manifoldPressureUsed() - 30.0) < 3.0);
     QVERIFY(sim.ecm().dtcs().matching(DtcStatus::TestFailed).isEmpty());
@@ -951,12 +1001,12 @@ void tst_ProfileElectrical::sensorSolveTracksSlowDrift()
 {
     ElectricalCircuit circuit(profileConfig().profile()->document.value("electrical").toObject());
     const QHash<QString, bool> controls{{"ignition", true}};
-    circuit.setSensorTargets({{"maf", 1.3}});
+    circuit.setSensorTargets({{"maf", 1.5}});
     circuit.step(0, 12.6, controls);
     const auto initial = circuit.sensorSignal("maf");
     QVERIFY(initial);
     for (int i = 1; i <= 500; ++i) {
-        circuit.setSensorTargets({{"maf", 1.3 + .00005 * i}});
+        circuit.setSensorTargets({{"maf", 1.5 + .00005 * i}});
         circuit.step(i * 10, 12.6, controls);
     }
     const auto updated = circuit.sensorSignal("maf");
@@ -1020,7 +1070,7 @@ void tst_ProfileElectrical::throttleSupplyShort()
     QVERIFY(sim.injectFault("el_vref3_wire", {FaultType::ShortToGround}));
     sim.driver().throttlePedal = .5; sim.run(2000);
     QVERIFY(*sim.electrical().voltage("vref3", "pcm_gnd") < .1);
-    QVERIFY(sim.electrical().branchCurrent("el_vref3") <= .05 + 1e-9); // current-limited output
+    QVERIFY(sim.electrical().branchCurrent("el_vref3") <= branchNumber("el_vref3", "maxA") + 1e-9); // current-limited output
     QVERIFY(sim.ecm().dtcs().testFailed(dtc::P0122));
     QVERIFY(sim.ecm().dtcs().testFailed(dtc::P0222));
     QVERIFY(sim.ecm().throttleControlOff());
@@ -1193,12 +1243,12 @@ void tst_ProfileElectrical::pedalCorrelation()
     QVERIFY(sim.ecm().limp());
     QVERIFY(sim.vehicle().throttleCmd <= .25 + 1e-9);
 
-    // A resistive B return lifts the pin above its calibrated endpoint but stays below 4.92 V.
+    // A resistive B return lifts the pin above its calibrated endpoint but stays below its high limit.
     sim.clearFault("el_appb_wire");
     sim.driver().throttlePedal = 1.0;
     sim.run(1000);
     QVERIFY(!sim.ecm().dtcs().testFailed(dtc::P2138));
-    QVERIFY(sim.injectFault("el_sret5_wire", {FaultType::Resistance, 5000, 0, true}));
+    QVERIFY(sim.injectFault("el_sret5_wire", {FaultType::Resistance, branchNumber("el_appb_lower", "ohms") / 2, 0, true}));
     sim.run(1500);
     QCOMPARE(sim.sensors().appB.value(), 100.0);
     QVERIFY(!sim.ecm().dtcs().testFailed(dtc::P2128));
@@ -1211,7 +1261,7 @@ void tst_ProfileElectrical::mapSensorCircuit()
 {
     Simulation sim(profileConfig());
     sim.driver().ignition = Ignition::On; sim.run(500);
-    QVERIFY(std::abs(sim.ecm().manifoldPressureUsed() - 101.3) < 2.0); // key ON: barometric, about 3.0 V
+    QVERIFY(std::abs(sim.ecm().manifoldPressureUsed() - 101.3) < 2.0); // key ON: barometric
     testutil::startEngine(sim); sim.run(2000);
     // An open MAP return lets the sensor output float to its reference (P0108); the PCM substitutes.
     QVERIFY(sim.injectFault("el_sret1_wire", openCircuit()));
@@ -1283,19 +1333,24 @@ void tst_ProfileElectrical::profileSensorThresholds()
     // Each input's range limits come from its profile sensor (lowV / highV).
     Simulation sim(profileObdConfig());
     const auto limits = [&](const Sensor &s) { return std::pair(s.config().lowVolts, s.config().highVolts); };
-    QCOMPARE(limits(sim.sensors().map), std::pair(.23, 4.49));
-    QCOMPARE(limits(sim.sensors().ect), std::pair(.08, 4.9));
-    QCOMPARE(limits(sim.sensors().tpsB), std::pair(.3, 4.8));
-    QCOMPARE(limits(sim.sensors().appB), std::pair(.2, 4.0));
-    QCOMPARE(limits(sim.sensors().maf), std::pair(.1, 4.89));
-    // The MAP scale runs through 3 kPa / 0.23 V and 160 kPa / 4.49 V.
-    QVERIFY(std::abs(sim.sensors().map.toVoltage(101.3) - 2.90) < .01);
-    QVERIFY(std::abs(sim.sensors().map.toPhysical(1.0) - 31.4) < .2);
-    // Pedal B tops out at 2.4 V, so its high limit of 4.0 V catches an open return early.
+    for (const auto &[id, sensor] : std::initializer_list<std::pair<const char *, const Sensor *>>{
+             {"map", &sim.sensors().map}, {"ect", &sim.sensors().ect}, {"tps_b", &sim.sensors().tpsB},
+             {"app_b", &sim.sensors().appB}, {"maf", &sim.sensors().maf}}) {
+        const std::pair expected(number(fixtureSensor(id), "lowV"), number(fixtureSensor(id), "highV"));
+        QVERIFY2(expected != std::pair(Sensor::Config::kDefaultLowVolts, Sensor::Config::kDefaultHighVolts), id);
+        QVERIFY2(limits(*sensor) == expected, id);
+    }
+    // The MAP scale runs through the points of its characteristic.
+    const double idleVolts = sensorVolts("map", 30);
+    QVERIFY(std::abs(sim.sensors().map.toVoltage(101.3) - sensorVolts("map", 101.3)) < .01);
+    QVERIFY(std::abs(sim.sensors().map.toPhysical(idleVolts) - 30) < .2);
+    // Pedal B's range ends far below 5 V, so its own high limit catches an open return early.
+    const double pedalHigh = number(fixtureSensor("app_b"), "highV");
+    QVERIFY(sensorVolts("app_b", 100) < pedalHigh && pedalHigh < 4.0);
     testutil::startEngine(sim); sim.run(1000);
     QVERIFY(sim.injectFault("el_sret5_wire", openCircuit()));
     sim.run(500);
-    QVERIFY(sim.sensors().appB.voltage() >= 4.0);
+    QVERIFY(sim.sensors().appB.voltage() >= pedalHigh);
     QVERIFY(sim.ecm().dtcs().testFailed(dtc::P2128));
 }
 
@@ -1325,7 +1380,7 @@ void tst_ProfileElectrical::lampFusesAndGrounds()
     QVERIFY(sim.bcm().parkingRightLampOn());
     QVERIFY(!sim.bcm().tailLampsOn());
     sim.clearFault("el_gnd_rear"); sim.run(50);
-    // A short on the left low-beam feed blows its own 15 A fuse alone; the high beam stays available.
+    // A short on the left low-beam feed blows its own fuse alone; the high beam stays available.
     QVERIFY(sim.injectFault("el_hl_lo_l_drv", {FaultType::ShortToGround})); sim.run(50);
     QCOMPARE(sim.electrical().blownFuses(), QStringList{QStringLiteral("el_lamp_fuse_l1")});
     sim.driver().highBeam = true; sim.run(50);
@@ -1338,23 +1393,23 @@ void tst_ProfileElectrical::profileSpecifications()
     // Profile parameters and circuit ratings reach the simulation.
     const auto config = profileConfig();
     const auto &p = config.parameters();
-    QCOMPARE(p.massKg, 1607.0);
-    QCOMPARE(p.idleRpm, 800.0);
-    QCOMPARE(p.redlineRpm, 7300.0);
-    QCOMPARE(p.finalDrive, 4.437);
-    Simulation sim(config);
-    QCOMPARE(sim.electrical().batteryCapacityAh(), 45.0);
-    // Alternator: 105 A rated at 13.5 V, at least 87.5 A in a charging check.
-    const auto branches = config.profile()->document.value("electrical").toObject().value("branches").toArray();
-    for (const auto &value : branches) {
-        const auto b = value.toObject();
-        if (b.value("id") == QLatin1String("el_alternator")) {
-            const double amps = (b.value("volts").toDouble() - 13.5) / b.value("ohms").toDouble();
-            QVERIFY2(std::abs(amps - 105) < 1 && amps >= 87.5, qPrintable(QString::number(amps)));
-            QCOMPARE(b.value("maxA").toDouble(), 105.0);
-        }
-        if (b.value("id") == QLatin1String("el_charge_fuse")) QCOMPARE(b.value("ratingA").toDouble(), 15.0);
+    for (const auto &[name, member] : std::initializer_list<std::pair<const char *, double VehicleParameters::*>>{
+             {"massKg", &VehicleParameters::massKg}, {"idleRpm", &VehicleParameters::idleRpm},
+             {"redlineRpm", &VehicleParameters::redlineRpm}, {"finalDrive", &VehicleParameters::finalDrive}}) {
+        QCOMPARE(p.*member, parameter(name));
+        QVERIFY2(p.*member != kCarParameters.*member, name); // otherwise the default would pass too
     }
+    Simulation sim(config);
+    QCOMPARE(sim.electrical().batteryCapacityAh(), number(fixtureElectrical().value("battery").toObject(), "capacityAh"));
+    // The alternator's source resistance and current limit agree with the rating in its evidence,
+    // and the field monitor's full scale lies within that rating.
+    const auto rating = fixtureBranch("el_alternator").value("evidence").toObject().value("value").toObject();
+    const double ratedA = number(rating, "ratedA"), ratedV = number(rating, "ratedVolts");
+    const double fieldFullScaleA = number(fixtureBranch("el_alt_f_term").value("track").toObject(), "fullScaleA");
+    const double amps = (chargingSetPoint() - ratedV) / branchNumber("el_alternator", "ohms");
+    QVERIFY2(std::abs(amps - ratedA) < 1 && amps >= fieldFullScaleA, qPrintable(QString::number(amps)));
+    QCOMPARE(branchNumber("el_alternator", "maxA"), ratedA);
+    QCOMPARE(sim.electrical().branchSnapshot("el_charge_fuse").value("ratingA").toDouble(), branchNumber("el_charge_fuse", "ratingA"));
 }
 
 void tst_ProfileElectrical::chatteringDriverSettles()
@@ -1439,7 +1494,7 @@ void tst_ProfileElectrical::radiatorCoolantSensor()
     sim.driver().ignition = Ignition::On; sim.run(500);
     QVERIFY(sim.sensors().ect2.config().wired);
     QVERIFY(std::abs(sim.ecm().radiatorCoolantUsed() - sim.vehicle().radiatorOutletTemp()) < 2.0);
-    QVERIFY(pinNear(sim, "ect2_pcm", 3.1, .1).isEmpty()); // 20 degC on the shared ECT characteristic
+    QVERIFY(pinNear(sim, "ect2_pcm", sensorVolts("ect2", 20), .1).isEmpty()); // 20 degC
     QVERIFY(sim.injectFault("el_sret6_wire", openCircuit()));
     sim.run(2500);
     QVERIFY(sim.ecm().dtcs().testFailed(dtc::P2185));
@@ -1453,8 +1508,8 @@ void tst_ProfileElectrical::radiatorCoolantSensor()
 void tst_ProfileElectrical::etcsTerminalVoltages()
 {
     // With the ignition ON the throttle power input is at battery voltage and the relay driver
-    // about 0 V; the actuator drive reads about 0 V released and about 2.0 V pressed, its return
-    // about 0 V.
+    // about 0 V; the actuator drive reads about 0 V released and nearly its full EMF pressed, its
+    // return about 0 V.
     Simulation sim(profileConfig());
     sim.driver().ignition = Ignition::On; sim.run(60);
     QVERIFY(*sim.electrical().voltage("etcs_power_pcm", "pcm_gnd") < 1.0); // key-on check: relay released
@@ -1470,7 +1525,8 @@ void tst_ProfileElectrical::etcsTerminalVoltages()
     const double idleC1 = *sim.electrical().voltage("etcs_power_pcm", "pcm_gnd");
     sim.driver().throttlePedal = 1.0; sim.run(500);
     const double drive = *sim.electrical().voltage("etcs_motor_n_pcm", "pcm_gnd");
-    QVERIFY2(drive > 1.7 && drive < 2.1, qPrintable(QString::number(drive)));
+    const double driveEmf = branchNumber("el_etcs_drive", "volts");
+    QVERIFY2(drive > .85 * driveEmf && drive < 1.05 * driveEmf, qPrintable(QString::number(drive)));
     QVERIFY(*sim.electrical().voltage("etcs_motor_p_pcm", "pcm_gnd") < .3);
     QVERIFY(sim.vehicle().throttlePos() > .95);
     const double amps = *sim.electrical().consumerCurrentA("throttle_actuator");
@@ -1765,7 +1821,7 @@ void tst_ProfileElectrical::exhaustSensorHeaters()
     QFETCH(bool, keyOn);
     {
         // Both heater drivers at battery voltage with the ignition ON (heaters off), low
-        // while running. Heater resistances 2.0-2.7 Ohm (A/F) and 5.4-7.3 Ohm (HO2S).
+        // while running. Each heater then draws its supply voltage over its resistance.
         Simulation sim(profileConfig());
         sim.driver().ignition = Ignition::On; sim.run(500);
         QVERIFY(*sim.electrical().voltage("afh_pcm", "pcm_gnd") > 11);
@@ -1774,8 +1830,11 @@ void tst_ProfileElectrical::exhaustSensorHeaters()
         QVERIFY(sim.runUntil([&] { return sim.electrical().controlActive("af_heater"); }, 10));
         QVERIFY(*sim.electrical().voltage("afh_pcm", "pcm_gnd") < .5);
         QVERIFY(*sim.electrical().voltage("ho2sh_pcm", "pcm_gnd") < .5);
-        QVERIFY(*sim.electrical().consumerCurrentA("af_heater") > 4.5);
-        QVERIFY(*sim.electrical().consumerCurrentA("ho2s_heater") > 1.5);
+        const double supply = sim.vehicle().batteryVoltage();
+        for (const auto &[consumer, load] : {std::pair{"af_heater", "el_afs_heater"}, std::pair{"ho2s_heater", "el_ho2s_heater"}}) {
+            const double amps = *sim.electrical().consumerCurrentA(consumer), ideal = supply / branchNumber(load, "ohms");
+            QVERIFY2(amps > .9 * ideal && amps < ideal, qPrintable(QStringLiteral("%1 A, at most %2 A").arg(amps).arg(ideal)));
+        }
         QVERIFY(!sim.ecm().dtcs().testFailed(dtc::P0135) && !sim.ecm().dtcs().testFailed(dtc::P0141));
     }
     Simulation sim(profileConfig());
