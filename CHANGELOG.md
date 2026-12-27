@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.5.0](https://github.com/Alexxfromgit/EcuDiagSim/compare/v0.4.0...v0.5.0) (2026-12-27)
+
+
+### Features
+
+* add battery, charging and lighting circuits with profile-assigned fault codes ([#20](https://github.com/Alexxfromgit/EcuDiagSim/issues/20)) ([ce8c2b4](https://github.com/Alexxfromgit/EcuDiagSim/commit/ce8c2b4af750b9f9006770af484d2f6c78610c31))
+* add sourced vehicle profiles to add-ons ([#18](https://github.com/Alexxfromgit/EcuDiagSim/issues/18)) ([304a5da](https://github.com/Alexxfromgit/EcuDiagSim/commit/304a5dabac66a8500fd0570759c5c2b6252bc93c))
+* give profile sensors their own fault limits and split the lamp circuits ([#22](https://github.com/Alexxfromgit/EcuDiagSim/issues/22)) ([b816869](https://github.com/Alexxfromgit/EcuDiagSim/commit/b816869e48544a86b5d3fd28ef25406576b5a304))
+* model DC electrical circuits in vehicle profiles ([#19](https://github.com/Alexxfromgit/EcuDiagSim/issues/19)) ([d3c6bc7](https://github.com/Alexxfromgit/EcuDiagSim/commit/d3c6bc7376e89f45a1ea429a7af8e03d1410d536))
+* read engine sensors through profile circuits ([#21](https://github.com/Alexxfromgit/EcuDiagSim/issues/21)) ([da5dcca](https://github.com/Alexxfromgit/EcuDiagSim/commit/da5dccad98a0b00d0bf4ce566b40d1c2be72298b))
+* support separately installed vehicle add-ons ([#17](https://github.com/Alexxfromgit/EcuDiagSim/issues/17)) ([3cc6748](https://github.com/Alexxfromgit/EcuDiagSim/commit/3cc67488445e89b563ad9efe7a0efbddf2e89713))
+* wire the crank sensor, an oil pressure switch and a second coolant sensor ([#23](https://github.com/Alexxfromgit/EcuDiagSim/issues/23)) ([93387d4](https://github.com/Alexxfromgit/EcuDiagSim/commit/93387d4337de549a29c1155de3ab7bfa6ce07528))
+* wire the electronic throttle power, camshaft, knock and heater circuits ([#24](https://github.com/Alexxfromgit/EcuDiagSim/issues/24)) ([84b7538](https://github.com/Alexxfromgit/EcuDiagSim/commit/84b75388a894aa09628c5cf51dbc319ebcef066d))
+
+
+### Bug Fixes
+
+* reject add-on ids, versions, paths and digests with a trailing newline ([#28](https://github.com/Alexxfromgit/EcuDiagSim/issues/28)) ([de16daf](https://github.com/Alexxfromgit/EcuDiagSim/commit/de16daf0b751782b91c8de4b1f43c7bc74f97c90))
+
 ## [0.4.0](https://github.com/Alexxfromgit/EcuDiagSim/compare/v0.3.1...v0.4.0) (2026-11-28)
 
 
