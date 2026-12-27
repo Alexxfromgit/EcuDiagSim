@@ -1,0 +1,8 @@
+{
+  "pattern": "P(1[0-9A-F]{3}|3[0-3][0-9A-F]{2})",
+  "reserved": ["P1601", "P1602", "P1603", "P1604"],
+  "monitors": {
+    "eld_low": "eld",
+    "eld_high": "eld"
+  }
+}

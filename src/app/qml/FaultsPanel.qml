@@ -322,6 +322,25 @@ Panel {
             ColumnLayout {
                 visible: App.electricalFitted
                 Layout.fillWidth: true
+                Text {
+                    objectName: "electricalBatteryState"
+                    readonly property var battery: App.electricalBattery
+                    visible: typeof battery.soc === "number"
+                    text: visible ? "BATTERY  " + (typeof battery.terminalV === "number" ? battery.terminalV.toFixed(2) + " V" : "— V")
+                                    + "  ·  " + Math.round(battery.soc * 100) + " % charged  ·  "
+                                    + (typeof battery.currentA !== "number" ? "current unavailable"
+                                       : battery.currentA < -0.05 ? "charging " + (-battery.currentA).toFixed(1) + " A"
+                                       : battery.currentA > 0.05 ? "discharging " + battery.currentA.toFixed(1) + " A" : "no current")
+                                  : ""
+                    color: Theme.text; font { family: Theme.mono; pixelSize: 12 }
+                    wrapMode: Text.WordWrap; Layout.fillWidth: true
+                }
+                Text {
+                    readonly property var battery: App.electricalBattery
+                    visible: battery.restV !== undefined
+                    text: visible ? "Rest " + battery.restV.toFixed(2) + " V. Capacity, internal resistance and charge acceptance are estimates." : ""
+                    color: Theme.textDim; font.pixelSize: 11; wrapMode: Text.WordWrap; Layout.fillWidth: true
+                }
                 Text { text: "VIRTUAL VOLTMETER"; color: Theme.textDim; font { pixelSize: 11; bold: true; letterSpacing: 1 } }
                 ComboBox {
                     id: positiveProbe; objectName: "electricalPositiveProbe"; Layout.fillWidth: true; model: App.electricalNodes; textRole: "name"; valueRole: "id"

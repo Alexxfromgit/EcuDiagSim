@@ -21,7 +21,15 @@ Simulation::Simulation(const VehicleConfig &config)
     m_sensors.fitParameters(m_config.parameters());
     if (m_config.manual())
         m_driver.selector = Selector::N; // the selector mirrors the manual gear: neutral
-    m_ctx = std::make_unique<SimContext>(SimContext{m_bus, m_dbc, m_vehicle, m_driver, m_sensors, m_config});
+    if (m_electrical.internalBattery())
+        m_battery.emplace(m_electrical.batteryCapacityAh(), m_electrical.batteryInitialSoc());
+    // Controllers decide at construction which inputs they monitor.
+    const auto wired = m_electrical.definition().value(QStringLiteral("signals")).toObject();
+    m_vehicle.chargingSignals.eldWired = wired.contains(QStringLiteral("eld"));
+    m_vehicle.chargingSignals.altLWired = wired.contains(QStringLiteral("alt_l"));
+    m_vehicle.chargingSignals.altFWired = wired.contains(QStringLiteral("alt_f"));
+    m_vehicle.chargingSignals.altCWired = wired.contains(QStringLiteral("alt_c"));
+    m_ctx = std::make_unique<SimContext>(SimContext{m_bus, m_dbc, m_vehicle, m_driver, m_sensors, m_config, m_electrical});
     m_abs = std::make_unique<AbsEcu>(*m_ctx);
     m_ecm = std::make_unique<Ecm>(*m_ctx);
     if (m_config.kind() == VehicleKind::AutomaticCar)
@@ -135,15 +143,34 @@ void Simulation::updateElectrical()
     const bool crankSignal = ckp.circuit() == CircuitState::Ok && ckp.value() > 50.0;
     const bool pump = ignition && (nowMs() < m_primeUntilMs || crankSignal)
         && !m_ecm->powerFault() && m_ecm->fuelPumpPermitted() && m_vehicle.runAllowed;
-    m_electrical.step(nowMs(), m_vehicle.batteryVoltage(), {{"ignition", ignition},
-        {"start", m_driver.ignition == Ignition::Start && !m_vehicle.engineRunning()},
-        {"park_neutral", m_driver.selector == Selector::P || m_driver.selector == Selector::N}, {"pump", pump}});
+    // Integrate the preceding interval before solving the circuit at the new state of charge.
+    if (m_battery)
+        m_battery->step(static_cast<double>(kStepUs) / 1e6, m_electrical.batteryCurrentA().value_or(0.0));
+    // With a battery model the circuit sees its EMF and returns the terminal voltage under load;
+    // otherwise the plant's generic voltage is an ideal reference.
+    const double source = m_battery ? m_battery->emf() : m_vehicle.batteryVoltage();
+    const bool bcmPowered = !m_bcm->powerFault();
+    const bool batteryDepleted = m_battery && m_battery->depleted();
+    m_electrical.step(nowMs(), source, {{"ignition", ignition},
+        {"start", m_driver.ignition == Ignition::Start}, // ST stays live while the key is held
+        {"park_neutral", m_driver.selector == Selector::P || m_driver.selector == Selector::N}, {"pump", pump},
+        {"alternator", m_vehicle.engineRunning() && !m_vehicle.alternatorFailed},
+        {"parking", bcmPowered && m_bcm->parkLampsOn()}, {"low_beam", bcmPowered && m_bcm->lowBeamOn()},
+        {"high_beam", bcmPowered && m_bcm->highBeamOn()}}, batteryDepleted);
+    if (m_battery)
+        m_vehicle.circuitBatteryVoltage = m_electrical.batteryTerminalV().value_or(batteryDepleted ? 0.0 : source);
+    auto &inputs = m_vehicle.chargingSignals;
+    inputs.eld = m_electrical.signal(QStringLiteral("eld"));
+    inputs.altL = m_electrical.signal(QStringLiteral("alt_l"));
+    inputs.altF = m_electrical.signal(QStringLiteral("alt_f"));
+    inputs.altC = m_electrical.signal(QStringLiteral("alt_c"));
     for (Ecu *e : ecus()) {
         const auto &identity = e->identity();
         e->setCircuitSupply((!ignition && !identity.alwaysPowered) || m_electrical.supplied(identity.name));
     }
     m_vehicle.starterSupplyAvailable = m_electrical.supplied(QStringLiteral("starter"));
     m_vehicle.fuelPumpAvailable = m_electrical.supplied(QStringLiteral("fuel_pump"));
+    m_vehicle.alternatorOutputAvailable = m_electrical.supplied(QStringLiteral("alternator"));
 }
 
 void Simulation::run(int milliseconds)
@@ -261,6 +288,7 @@ void Simulation::applyFault(const QString &id, const Fault &fault)
         m_vehicle.coolingFailed = on;
     } else if (id == QLatin1String("bulb_low_left")) {
         m_vehicle.bulbLowLeftOpen = on;
+        m_electrical.setLoadOpen(QStringLiteral("low_beam_left"), on);
     } else if (id == QLatin1String("intake_leak")) {
         m_vehicle.vacuumLeakGps = on ? 1.2 : 0.0; // a cracked hose: about half the idle air again
     } else if (id == QLatin1String("ignition_coils")) {

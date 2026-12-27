@@ -18,7 +18,15 @@ QByteArray hex(const char *text)
     return fromHex(QString::fromLatin1(text));
 }
 
-QVariantMap dtcRow(const DtcInfo &d, const QString &ecu, bool obd, VehicleKind kind)
+/// Text for a code: the vehicle profile's own title for a manufacturer-specific code it assigns,
+/// otherwise the built-in catalog worded for the vehicle kind.
+QString describeDtc(const Simulation &sim, quint32 code)
+{
+    const QString title = sim.electrical().dtcTitle(code);
+    return title.isEmpty() ? dtcDescription(code, sim.config().kind()) : title;
+}
+
+QVariantMap dtcRow(const DtcInfo &d, const QString &ecu, bool obd, const Simulation &sim)
 {
     const quint8 ftb = d.code & 0xFF;
     QVariantMap m;
@@ -27,7 +35,7 @@ QVariantMap dtcRow(const DtcInfo &d, const QString &ecu, bool obd, VehicleKind k
     m[QStringLiteral("fullCode")] = dtcToString(d.code, true);
     m[QStringLiteral("ftb")] = obd ? QString() : QStringLiteral("%1").arg(ftb, 2, 16, QLatin1Char('0')).toUpper();
     m[QStringLiteral("ftbText")] = obd ? QString() : failureTypeText(ftb);
-    const QString text = dtcDescription(d.code, kind);
+    const QString text = describeDtc(sim, d.code);
     m[QStringLiteral("text")] = !text.isEmpty() ? text : d.text.isEmpty() ? QStringLiteral("(unknown DTC)") : d.text;
     m[QStringLiteral("status")] = d.status;
     m[QStringLiteral("statusHex")] = QStringLiteral("0x") + QStringLiteral("%1").arg(d.status, 2, 16, QLatin1Char('0')).toUpper();
@@ -364,7 +372,7 @@ void ScannerViewModel::obdReadCodes()
     send(DiagId::Functional, hex("03"), [this, rows](const DiagResult &r) {
         for (const DiagResponse &rsp : r.responses)
             for (const DtcInfo &d : parseObdDtcList(rsp.data))
-                rows->append(dtcRow(d, rsp.ecu, true, m_app->sim().config().kind()));
+                rows->append(dtcRow(d, rsp.ecu, true, m_app->sim()));
     });
     send(DiagId::Functional, hex("07"), [this, rows](const DiagResult &r) {
         for (const DiagResponse &rsp : r.responses) {
@@ -381,7 +389,7 @@ void ScannerViewModel::obdReadCodes()
                     }
                 }
                 if (!known)
-                    rows->append(dtcRow(d, rsp.ecu, true, m_app->sim().config().kind()));
+                    rows->append(dtcRow(d, rsp.ecu, true, m_app->sim()));
             }
         }
         setDtcs(QStringLiteral("OBD-II: stored (Mode 03) and pending (Mode 07) codes"), *rows);
@@ -396,14 +404,13 @@ void ScannerViewModel::obdClearCodes()
 void ScannerViewModel::obdFreezeFrame()
 {
     const Rows rows = std::make_shared<QVariantList>();
-    const VehicleKind kind = m_app->sim().config().kind();
-    send(DiagId::Functional, hex("02 02 00"), [rows, kind](const DiagResult &r) {
+    send(DiagId::Functional, hex("02 02 00"), [this, rows](const DiagResult &r) {
         for (const DiagResponse &rsp : r.responses) {
             if (rsp.data.size() < 5)
                 continue;
             const quint32 code = ((quint32{static_cast<quint8>(rsp.data[3])} << 8) | static_cast<quint8>(rsp.data[4])) << 8;
             rows->append(valueRow(rsp.ecu, QStringLiteral("DTC that stored the freeze frame"),
-                code ? dtcToString(code, false) + QStringLiteral("  ") + dtcDescription(code, kind)
+                code ? dtcToString(code, false) + QStringLiteral("  ") + describeDtc(m_app->sim(), code)
                      : QStringLiteral("none"),
                 {}));
         }
@@ -497,7 +504,7 @@ void ScannerViewModel::udsReadDtcs(int statusMask)
         QVariantList rows;
         if (const DiagResponse *rsp = r.positive())
             for (const DtcInfo &d : parseUdsDtcList(rsp->data))
-                rows.append(dtcRow(d, ecu, false, m_app->sim().config().kind()));
+                rows.append(dtcRow(d, ecu, false, m_app->sim()));
         setDtcs(QStringLiteral("%1: DTCs matching status mask 0x%2 (UDS 19 02)")
                     .arg(ecu)
                     .arg(statusMask, 2, 16, QLatin1Char('0')),
@@ -512,7 +519,7 @@ void ScannerViewModel::udsSupportedDtcs()
         QVariantList rows;
         if (const DiagResponse *rsp = r.positive())
             for (const DtcInfo &d : parseUdsDtcList(rsp->data))
-                rows.append(dtcRow(d, ecu, false, m_app->sim().config().kind()));
+                rows.append(dtcRow(d, ecu, false, m_app->sim()));
         setDtcs(QStringLiteral("%1: all supported DTCs (UDS 19 0A)").arg(ecu), rows);
     });
 }

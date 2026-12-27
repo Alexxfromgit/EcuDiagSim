@@ -61,6 +61,11 @@ const QList<DidInfo> &didCatalog()
         {0x1011, "Air flow sensor voltage", DidInfo::U16, 2, 0.001, 0, "V"},
         {0x1006, "Oil pressure sensor voltage", DidInfo::U16, 2, 0.001, 0, "V"},
         {0x1007, "Fuel level sender voltage", DidInfo::U16, 2, 0.001, 0, "V"},
+        {0x1030, "Electrical load detector signal voltage", DidInfo::U16, 2, 0.001, 0, "V"},
+        {0x1031, "Alternator field monitor signal voltage", DidInfo::U16, 2, 0.001, 0, "V"},
+        {0x1032, "Alternator L signal voltage", DidInfo::U16, 2, 0.001, 0, "V"},
+        {0x1033, "Alternator C control voltage", DidInfo::U16, 2, 0.001, 0, "V"},
+        {0x1034, "Charge warning requested", DidInfo::U8, 1, 1, 0, ""},
         // TCM
         {0x2001, "Current gear", DidInfo::U8, 1, 1, 0, ""},
         {0x2002, "Transmission fluid temperature", DidInfo::U8, 1, 1, -40, "°C"},

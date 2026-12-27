@@ -46,6 +46,8 @@ BO_ 768 ECM_Status: 8 ECM
  SG_ EngineRunning : 10|1@1+ (1,0) [0|1] "" TCM,ABS,BCM,IPC
  SG_ EngineLimp : 11|1@1+ (1,0) [0|1] "" IPC
  SG_ MilFlash : 12|1@1+ (1,0) [0|1] "" IPC
+ SG_ ChargeWarnReq : 13|1@1+ (1,0) [0|1] "" IPC
+ SG_ ChargeWarnValid : 14|1@1+ (1,0) [0|1] "" IPC
 
 BO_ 800 ECM_Mixture: 8 ECM
  SG_ AirMassFlow : 0|16@1+ (0.01,0) [0|655.35] "g/s" IPC
@@ -113,6 +115,7 @@ CM_ BO_ 768 "Slow engine data and lamp requests, 100 ms.";
 CM_ BO_ 800 "Mixture control (engine OBD pack only), 100 ms.";
 CM_ SG_ 800 MisfireCyl "Bit n-1 set: cylinder n misfires";
 CM_ SG_ 768 MilFlash "Catalyst-damaging misfire: the MIL flashes";
+CM_ SG_ 768 ChargeWarnValid "Set when the PCM monitors the alternator L terminal: the cluster then lights the charge lamp only on ChargeWarnReq";
 CM_ BO_ 784 "Fuel and oil: tank level from the fuel sender, fuel rate, oil pressure, 100 ms.";
 CM_ BO_ 416 "Transmission status, 20 ms.";
 CM_ BO_ 880 "Airbag module status, 100 ms (only with the airbag system).";

@@ -1,6 +1,37 @@
 #include "ecu/Ecus.h"
+#include "vehicle/ElectricalCircuit.h"
 
 namespace ecusim {
+
+bool Bcm::lowLeftBulbOpen() const
+{
+    return m_ctx.vehicle.bulbLowLeftOpen || m_ctx.electrical.loadOpen(QStringLiteral("low_beam_left"));
+}
+
+bool Bcm::lowLeftLampOn() const
+{
+    return lowBeamOn() && !lowLeftBulbOpen() && m_ctx.electrical.supplied(QStringLiteral("low_beam_left"));
+}
+
+bool Bcm::lowRightLampOn() const
+{
+    return lowBeamOn() && m_ctx.electrical.supplied(QStringLiteral("low_beam_right"));
+}
+
+bool Bcm::highLeftLampOn() const
+{
+    return highBeamOn() && m_ctx.electrical.supplied(QStringLiteral("high_beam_left"));
+}
+
+bool Bcm::highRightLampOn() const
+{
+    return highBeamOn() && m_ctx.electrical.supplied(QStringLiteral("high_beam_right"));
+}
+
+bool Bcm::parkingLampsLit() const
+{
+    return parkLampsOn() && m_ctx.electrical.supplied(QStringLiteral("parking"));
+}
 
 Bcm::Bcm(SimContext &ctx)
     : Ecu(ctx, {QStringLiteral("BCM"), QStringLiteral("Body control module"), DiagId::BcmRequest, true, false,
@@ -301,8 +332,13 @@ void Bcm::task100ms()
     if (ignition)
         dtcs().report(B1318, v.batteryVoltage() < 11.0);
     // Lamp outputs are current monitored: commanded on but no current = open circuit.
-    if (m_lowBeam && coded(LampMonitoring))
-        dtcs().report(B1601, v.bulbLowLeftOpen);
+    if (m_lowBeam && coded(LampMonitoring)) {
+        const auto &circuit = m_ctx.electrical;
+        // A fitted circuit must have sampled the command with enough voltage to test the load.
+        const bool sampled = circuit.controlActive(QStringLiteral("low_beam")) && v.batteryVoltage() >= 7.0;
+        if (!circuit.hasConsumer(QStringLiteral("low_beam_left")) || sampled)
+            dtcs().report(B1601, !lowLeftLampOn());
+    }
 
     // Auto-lock above 15 km/h with all doors shut; ends with ignition off, an opened door or
     // a press on the central locking switch. It locks once per trip: a driver who unlocks while

@@ -9,6 +9,7 @@
 #include "vehicle/VehicleConfig.h"
 #include "vehicle/VehicleModel.h"
 #include "vehicle/ElectricalCircuit.h"
+#include "vehicle/Battery.h"
 
 #include <QHash>
 #include <QList>
@@ -80,6 +81,8 @@ public:
     VehicleModel &vehicle() { return m_vehicle; }
     ElectricalCircuit &electrical() { return m_electrical; }
     const ElectricalCircuit &electrical() const { return m_electrical; }
+    /// The modelled battery, when the vehicle's circuit includes its internal resistance.
+    const LeadAcidBattery *battery() const { return m_battery ? &*m_battery : nullptr; }
     SensorSet &sensors() { return m_sensors; }
     VirtualCanBus &bus() { return m_bus; }
     const DbcDatabase &dbc() const { return m_dbc; }
@@ -140,6 +143,7 @@ private:
     DriverInputs m_driver;
     VehicleModel m_vehicle;
     ElectricalCircuit m_electrical;
+    std::optional<LeadAcidBattery> m_battery;
     bool m_electricalIgnition = false;
     qint64 m_primeUntilMs = -1;
     SensorSet m_sensors;

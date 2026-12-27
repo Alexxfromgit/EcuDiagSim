@@ -35,6 +35,22 @@ inline QByteArray ask(Simulation &sim, quint32 requestId, const char *requestHex
     return r.responses.isEmpty() ? QByteArray() : r.responses.first().data;
 }
 
+/// Extended session and security access, as the scan tool does it.
+inline void unlockEcu(Simulation &sim, quint32 requestId)
+{
+    QCOMPARE(ask(sim, requestId, "10 03").left(2), hex("50 03"));
+    const QByteArray seed = ask(sim, requestId, "27 01");
+    QCOMPARE(seed.size(), 6);
+    quint32 value = 0;
+    for (int i = 2; i < 6; ++i)
+        value = (value << 8) | static_cast<quint8>(seed[i]);
+    const quint32 key = securityKeyFromSeed(value);
+    QByteArray request = hex("27 02");
+    for (int shift = 24; shift >= 0; shift -= 8)
+        request.append(static_cast<char>((key >> shift) & 0xFF));
+    QCOMPARE(exchange(sim, requestId, request).responses.value(0).data, hex("67 02"));
+}
+
 /// Ignition on, warm engine running, bulb check over.
 inline void startEngine(Simulation &sim)
 {

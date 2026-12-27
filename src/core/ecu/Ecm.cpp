@@ -1,4 +1,5 @@
 #include "ecu/Ecus.h"
+#include "vehicle/ElectricalCircuit.h"
 
 #include <algorithm>
 #include <cmath>
@@ -7,6 +8,15 @@ namespace ecusim {
 namespace {
 /// TCM_Status.TransTemp "not available": raw 0xFF (offset -40 degC), see resources/dbc/vehicle.dbc.
 constexpr double kTransTempNotAvailable = 215.0;
+/// A monitor whose manufacturer-specific code and title come from the vehicle profile; the
+/// profile loader guarantees the code exists when the monitor's signal is wired.
+DtcDefinition profileDtcDef(const ElectricalCircuit &circuit, const QString &monitor, int failThreshold)
+{
+    const auto assigned = circuit.dtc(monitor);
+    DtcDefinition d = dtcDef(assigned ? assigned->code : 0, failThreshold, true);
+    if (assigned) d.text = assigned->title;
+    return d;
+}
 } // namespace
 
 quint8 crc8J1850(const QByteArray &data)
@@ -42,6 +52,15 @@ Ecm::Ecm(SimContext &ctx)
     d.define(dtcDef(P0217, 30, true));
     d.define(dtcDef(P0335, 10, true));
     d.define(dtcDef(P0562, 30, true));
+    if (ctx.vehicle.chargingSignals.eldWired) {
+        // Electrical load detector circuit low/high: manufacturer-specific codes from the profile.
+        const auto low = profileDtcDef(ctx.electrical, QStringLiteral("eld_low"), 30);
+        const auto high = profileDtcDef(ctx.electrical, QStringLiteral("eld_high"), 30);
+        m_eldLowCode = low.code;
+        m_eldHighCode = high.code;
+        d.define(low);
+        d.define(high);
+    }
     if (!ctx.config.manual()) d.define(dtcDef(P0700, 3, true));
     d.define(dtcDef(P2176, 20, true));
     d.define(dtcDef(P0462, 20, true));
@@ -104,6 +123,8 @@ Ecm::Ecm(SimContext &ctx)
         a.append(2, '\0');
         return a;
     });
+    // Load against this engine's peak torque: 260 Nm on the generic car (the original scale), the
+    // motorcycle's or a sourced profile's own value otherwise.
     s.addObdPid(0x04, [this] { return encU8(m_ctx.vehicle.engineTorque() / m_ctx.vehicle.params().peakTorqueNm * 255.0); });
     s.addObdPid(0x05, [this] { return encU8(m_coolant + 40.0); });
     s.addObdPid(0x0C, [this] { return encU16(m_rpm * 4.0); });
@@ -128,6 +149,21 @@ Ecm::Ecm(SimContext &ctx)
     s.addDid(0x1005, [this] { return encU8(m_oilBar / 0.05); });
     s.addDid(0x1006, [this] { return encU16(m_ctx.sensors.eop.voltage() * 1000.0); });
     s.addDid(0x1007, [this] { return encU16(m_ctx.sensors.fls.voltage() * 1000.0); });
+    {
+        // Each charging input is readable only when the vehicle's circuit wires it.
+        const auto &wired = ctx.vehicle.chargingSignals;
+        const auto millivolts = [](double v) { return encU16(std::max(0.0, v) * 1000.0); };
+        if (wired.eldWired)
+            s.addDid(0x1030, [this, millivolts] { return millivolts(m_ctx.vehicle.chargingSignals.eldVolts()); });
+        if (wired.altFWired)
+            s.addDid(0x1031, [this, millivolts] { return millivolts(m_ctx.vehicle.chargingSignals.altF.value_or(0.0)); });
+        if (wired.altLWired) {
+            s.addDid(0x1032, [this, millivolts] { return millivolts(m_ctx.vehicle.chargingSignals.altL.value_or(0.0)); });
+            s.addDid(0x1034, [this] { return encU8(m_chargeWarn ? 1 : 0); });
+        }
+        if (wired.altCWired)
+            s.addDid(0x1033, [this, millivolts] { return millivolts(m_ctx.vehicle.chargingSignals.altC.value_or(0.0)); });
+    }
     s.addDid(0x1004, [this] {
         QByteArray a = encU8(m_throttleAdapted ? 1 : 0);
         a.append(encU16(m_learnedClosedVolts * 1000.0));
@@ -574,6 +610,16 @@ void Ecm::task100ms()
     // --- supply voltage and TCM lamp request --------------------------------
     if (m_running)
         dtcs().report(P0562, m_ctx.vehicle.batteryVoltage() < 11.0);
+    // Charging inputs: the regulator pulls L low while it is not generating, so the engine
+    // controller requests the charge lamp; the load detector output falls with electrical load.
+    const auto &charging = m_ctx.vehicle.chargingSignals;
+    if (charging.altLWired)
+        m_chargeWarn = !charging.altL || *charging.altL < 2.0;
+    if (charging.eldWired) {
+        // Outside its 0.1-4.8 V working range: estimated thresholds and a 3 s debounce.
+        dtcs().report(m_eldLowCode, charging.eldVolts() < 0.08);
+        dtcs().report(m_eldHighCode, charging.eldVolts() > 4.92);
+    }
     if (monitoringEnabled() && !rxTimedOut(msg::TcmStatus))
         dtcs().report(P0700, rx(msg::TcmStatus, QStringLiteral("TcmMilReq")) > 0.5);
 
@@ -615,7 +661,9 @@ void Ecm::task100ms()
                              {QStringLiteral("CoolantWarnReq"), m_coolantWarn ? 1 : 0},
                              {QStringLiteral("EngineRunning"), m_running ? 1 : 0},
                              {QStringLiteral("EngineLimp"), m_limp ? 1 : 0},
-                             {QStringLiteral("MilFlash"), m_milFlash ? 1 : 0}});
+                             {QStringLiteral("MilFlash"), m_milFlash ? 1 : 0},
+                             {QStringLiteral("ChargeWarnValid"), m_ctx.vehicle.chargingSignals.altLWired ? 1 : 0},
+                             {QStringLiteral("ChargeWarnReq"), m_chargeWarn ? 1 : 0}});
     if (m_obdPack)
         send(msg::EcmMixture, {{QStringLiteral("AirMassFlow"), m_mafGps},
                                   {QStringLiteral("O2Voltage"), sensors.o2.voltage()},

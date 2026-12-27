@@ -19,6 +19,8 @@
 
 namespace ecusim {
 
+class ElectricalCircuit;
+
 /// What every ECU can reach: the bus, the CAN database and its wiring to the vehicle.
 struct SimContext
 {
@@ -28,6 +30,7 @@ struct SimContext
     DriverInputs &driver;
     SensorSet &sensors;
     const VehicleConfig &config;
+    const ElectricalCircuit &electrical;
 };
 
 /// Common ECU behaviour: power/ignition handling, a cyclic task scheduler, signal based

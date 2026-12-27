@@ -50,7 +50,12 @@ void Ipc::task20ms()
     s.coolantWarn = bulbCheck || (!ecmLost && flag(msg::EcmStatus, "CoolantWarnReq"));
     s.abs = bulbCheck || absLost || flag(msg::AbsStatus, "AbsLampReq");
     s.tcs = !m_ctx.config.motorcycle() && (bulbCheck || absLost || flag(msg::AbsStatus, "TcsLampReq"));
-    s.battery = bulbCheck || !engineRunning || (!bcmLost && s.batteryVoltage < 12.0);
+    // A PCM that monitors the alternator L terminal owns the charge lamp; otherwise the
+    // cluster infers it from engine state and the BCM's battery voltage.
+    if (!ecmLost && flag(msg::EcmStatus, "ChargeWarnValid"))
+        s.battery = bulbCheck || flag(msg::EcmStatus, "ChargeWarnReq");
+    else
+        s.battery = bulbCheck || !engineRunning || (!bcmLost && s.batteryVoltage < 12.0);
     s.transFault = !m_ctx.config.manual() && (bulbCheck || tcmLost || flag(msg::TcmStatus, "LimpMode"));
     if (!bcmLost) {
         s.turnLeft = flag(msg::BcmStatus, "TurnLeft");
