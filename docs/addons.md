@@ -145,7 +145,7 @@ remain supported; using a profile with schema 1 is an error. The profile's `simu
 its vehicle. See [vehicle-profile.schema.json](vehicle-profile.schema.json) for editor validation;
 the test suite's synthetic [profile fixture](../tests/fixtures/profile-car/profile.json) is a complete example.
 
-Profiles have `profileVersion: 1`, `simulation`, a user-facing `summary`, `sources`, `parameters`
+Profiles have `profileVersion: 1` or `2`, `simulation`, a user-facing `summary`, `sources`, `parameters`
 and `markers`. Each parameter or marker has a `value`, `status` (`documented`, `derived`,
 `estimated`), `source` referencing a source ID, `locator` and `note`. Every source has a `title`
 and `reference`. These are text references; loading a profile never fetches a URL or local file.
@@ -178,3 +178,15 @@ positions merely because a manual identifies the assembly location.
 
 The generic packager validates schema-2 packages, profiles included, and builds them into the same
 platform installers as schema-1 packages.
+
+
+Profile version 2 optionally adds `electrical` for automatic cars: 2–48 named nodes including
+`battery` and `ground`, 1–96 branches (`wire`, `switch`, `fuse`, `relay`, `load`), consumer bindings
+and pump `primeMs`. Optional `shortReturn` names the node used for shorts to ground, typically the
+chassis side of the battery return cable. It defaults to `ground`. Branches require source evidence
+and bounded resistance. Relay coils refer
+to load branches. Consumers bind both terminals, a matching load branch and minimum voltage/current;
+unbound consumers retain the original training behavior. See the published schema and the
+profile fixture for the contract. Application/package validation additionally checks node references,
+unique branch IDs, relay/load references and consumer terminal consistency. These are local DC
+training circuits; profiles contain no executable control code or original ECU calibration.

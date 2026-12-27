@@ -30,7 +30,8 @@ Rectangle {
                 url: App.vehicleId === "sedan" ? "" : "ecusim-model://vehicle/" + App.vehicleId + ".glb?revision=" + App.modelRevision },
             // The immutable profile travels separately (bridge.profileJson), only when the vehicle
             // changes; the viewer keeps its parsed copy instead of receiving it with every refresh.
-            vehicle: v
+            // The circuit snapshot is a separate property in the app so the per-frame vehicle map stays small.
+            vehicle: Object.assign({}, v, { electrical: App.electrical })
         })
     }
 

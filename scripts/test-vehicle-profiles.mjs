@@ -80,8 +80,13 @@ try {
         const manifest = JSON.parse(await readFile(path.join(folder, "addon.json"), "utf8"));
         const vehicle = manifest.vehicles[0];
         const profile = JSON.parse(await readFile(path.join(folder, vehicle.profile), "utf8"));
+        // A circuit branch with a 3D marker carries a simulated ground fault.
+        const probe = profile.electrical?.branches.find(b => profile.markers[b.id])?.id;
         const state = { model: { id: vehicle.id, name: vehicle.name, revision: 1 }, running: false,
-            vehicle: { simulation: vehicle.simulation, profile, lengthM: profile.parameters.lengthM.value },
+            vehicle: { simulation: vehicle.simulation, profile, lengthM: profile.parameters.lengthM.value,
+                electrical: { branches: (profile.electrical?.branches ?? []).map(b => ({ ...b,
+                    dropV: b.id === probe ? 5 : 0, currentA: 2.5, known: true, closed: true,
+                    faulted: b.id === probe, blown: false })) } },
             targets: [...Object.keys(profile.markers), "ect", "tcm"].map(id => ({ id, name: id.toUpperCase(),
                 ecu: id.startsWith("wss") || id === "abs" ? "ABS" : "ECM" })),
             ecus: ["ECM", "TCM", "ABS", "BCM", "IPC", "SRS"].map(name => ({ name, state: "ok", dtcCount: 0, confirmed: 0 })),
@@ -113,6 +118,15 @@ try {
         assert.equal(await page.locator('[data-target="ect"]').count(), 0, "unmapped locations must not get generic markers");
         if (process.env.ECUSIM_VIEWER_SCREENSHOT_DIR) {
             await page.screenshot({ path: path.join(process.env.ECUSIM_VIEWER_SCREENSHOT_DIR, "profile-diagnostic.png") });
+        }
+        if (probe) {
+            await page.locator("#target-select").selectOption(probe);
+            const values = await page.locator("#selected-values").textContent();
+            assert.match(values, /5.00 V/);
+            assert.ok(values.includes(profile.markers[probe].locator));
+            assert.ok(values.includes(profile.markers[probe].status));
+            assert.equal(await page.locator("#selected-status").textContent(), "Fault active");
+            if (process.env.ECUSIM_VIEWER_SCREENSHOT_DIR) await page.screenshot({ path: path.join(process.env.ECUSIM_VIEWER_SCREENSHOT_DIR, "profile-circuit-test.png") });
         }
         console.log("PASS: profile package GLB, profile markers, source inspector, unmapped components");
     }

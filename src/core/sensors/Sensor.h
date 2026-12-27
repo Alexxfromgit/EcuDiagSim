@@ -30,6 +30,7 @@ enum class FaultType {
     Intermittent,   ///< loose contact: open for p2 (0..1) of every p1 ms
     Erratic,        ///< random values across the whole range
     // components
+    Resistance,     ///< added series resistance, p1 ohms (electrical graph only)
     Failure,        ///< generic "component broken"
     PowerLoss,      ///< ECU without supply
     BusOff,         ///< ECU powered but its CAN controller is off the bus

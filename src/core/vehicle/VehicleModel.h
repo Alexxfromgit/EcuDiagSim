@@ -60,6 +60,8 @@ public:
     double idleRpm() const { return m_params->idleRpm; }
     double redlineRpm() const { return m_params->redlineRpm; }
     bool starterAllowed = true; ///< ECM: starter interlock (motorcycle neutral / stand / clutch logic)
+    bool starterSupplyAvailable = true; ///< resolved starter motor circuit
+    bool fuelPumpAvailable = true;      ///< resolved fuel pump circuit (pressure decay simplified)
     bool runAllowed = true;     ///< ECM: run interlock (motorcycle engine stop / stand / tip-over)
     static constexpr double kAmbientTemp = 20.0;
     // Reference values of the car (VehicleParameters::of() has those of every kind).

@@ -42,6 +42,8 @@ ecusim_add_test(tst_uds)
 ecusim_add_test(tst_obd)
 ecusim_add_test(tst_vehicle)
 ecusim_add_test(tst_vehicle_profiles)
+ecusim_add_test(tst_profile_electrical SHARDS 6)
+target_compile_definitions(tst_profile_electrical PRIVATE ECUSIM_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
 ecusim_add_test(tst_vehicle_data)
 target_compile_definitions(tst_vehicle_data PRIVATE ECUSIM_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
 ecusim_add_test(tst_addons)
@@ -85,6 +87,7 @@ if(TARGET Qt6::Qml)
             ${app_dir}/UpdateService.h ${app_dir}/UpdateService.cpp)
         target_include_directories(tst_vehicle_workspace PRIVATE ${app_dir})
         target_compile_definitions(tst_vehicle_workspace PRIVATE ECUSIM_VERSION="${ECUSIM_VERSION}"
+            ECUSIM_SOURCE_DIR="${CMAKE_SOURCE_DIR}"
             ECUSIM_QML_SOURCE_DIR="${app_dir}/qml")
         target_link_libraries(tst_vehicle_workspace PRIVATE ecusim_core ecusim_options
             Qt6::Quick Qt6::QuickControls2 Qt6::Test)
