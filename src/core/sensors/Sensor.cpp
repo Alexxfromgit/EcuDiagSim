@@ -9,6 +9,8 @@
 namespace ecusim {
 
 namespace {
+constexpr double kGenericMafMaxGps = 200.0; ///< the meter fitted to the generic engines
+
 struct FaultName
 {
     FaultType type;
@@ -200,7 +202,7 @@ SensorSet::SensorSet()
         0.0, VehicleModel::kTankLitres, 4.5, 0.5, 5.0, false, QStringLiteral("Fuel level"), QStringLiteral("FUEL")});
     // Hot-film air flow meter, 0.5..4.5 V for 0..200 g/s, pull-down: unplugged reads 0 V.
     maf = Sensor({QStringLiteral("maf"), QStringLiteral("Mass air flow sensor"), QStringLiteral("g/s"),
-        QStringLiteral("ECM"), 0.0, 200.0, 0.5, 4.5, 0.0, false, QStringLiteral("Air flow"), QStringLiteral("MAF"), false});
+        QStringLiteral("ECM"), 0.0, kGenericMafMaxGps, 0.5, 4.5, 0.0, false, QStringLiteral("Air flow"), QStringLiteral("MAF"), false});
     // Narrowband zirconia cell: the value is its voltage. The ECM biases the input to 0.45 V,
     // so an open circuit sits in the middle and never switches.
     o2 = Sensor({QStringLiteral("o2"), QStringLiteral("Oxygen sensor B1S1"), QStringLiteral("V"), QStringLiteral("ECM"),
@@ -288,6 +290,20 @@ void SensorSet::fitKind(VehicleKind kind)
     }
     for (Sensor *s : {&stand, &clutchSwitch, &stopSwitch, &tilt})
         refit(*s, [&](Sensor::Config &c) { c.fitted = bike; });
+}
+
+void SensorSet::fitParameters(const VehicleParameters &parameters)
+{
+    auto fuel = fls.config();
+    fuel.physMax = parameters.tankL;
+    fls = Sensor(fuel);
+    auto crank = ckp.config();
+    crank.physMax = parameters.ckpMaxRpm;
+    ckp = Sensor(crank);
+    // A meter sized for the engine: the generic range unless a large engine draws more air.
+    auto air = maf.config();
+    air.physMax = std::max(kGenericMafMaxGps, std::ceil(maxEngineAirGps(parameters) * kMafHeadroom));
+    maf = Sensor(air);
 }
 
 void SensorSet::fitEngineObd(bool fitted)

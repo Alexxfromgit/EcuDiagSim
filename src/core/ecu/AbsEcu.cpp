@@ -27,6 +27,9 @@ AbsEcu::AbsEcu(SimContext &ctx)
     d.define(dtcDef(U3000NotConfigured, 5));
     m_esc = ctx.config.has(Equipment::Esc);
     m_codingFlags = defaultFlags();
+    // The factory coding matches the fitted tyres; a profile may fit other ones.
+    m_factoryCircumferenceMm = circumferenceFor(ctx.vehicle.params().wheelRadiusM);
+    m_circumferenceMm = m_factoryCircumferenceMm;
 
     auto &s = diag();
     if (m_esc) {
@@ -130,7 +133,7 @@ void AbsEcu::setCodingBlank(bool blank)
         m_codingFlags = defaultFlags();
         m_sasCalibrated = true;
         m_sasZero = 0.0;
-        m_circumferenceMm = kDefaultCircumferenceMm;
+        m_circumferenceMm = m_factoryCircumferenceMm;
     }
 }
 
@@ -200,7 +203,8 @@ void AbsEcu::task10ms()
 
     // Without a rolling circumference the pulses cannot be turned into a speed.
     dtcs().report(U3000NotConfigured, m_codingBlank);
-    const double perMm = m_codingBlank ? 0.0 : m_circumferenceMm / static_cast<double>(kDefaultCircumferenceMm);
+    // The sensors report the fitted tyres' speed: a coding that differs from them scales it.
+    const double perMm = m_codingBlank ? 0.0 : m_circumferenceMm / static_cast<double>(m_factoryCircumferenceMm);
 
     // --- electrical diagnosis of the sensor lines --------------------------
     std::array<bool, 4> electricalOk{};

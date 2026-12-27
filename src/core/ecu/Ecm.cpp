@@ -624,6 +624,7 @@ void Ecm::task100ms()
                                   {QStringLiteral("ClosedLoop"), m_closedLoop ? 1 : 0},
                                   {QStringLiteral("MisfireCyl"), m_misfireBits}});
     send(msg::EcmFuel, {{QStringLiteral("FuelLevel"), fuelLevel()},
+                           {QStringLiteral("FuelLevelExtended"), m_ctx.vehicle.tankLitres() > 63.75 ? fuelLevel() : 0.0},
                            {QStringLiteral("FuelLevelValid"), m_fuelValid ? 1 : 0},
                            {QStringLiteral("OilPressureWarn"), m_oilWarn ? 1 : 0},
                            {QStringLiteral("FuelRate"), m_ctx.vehicle.fuelRateLph()},

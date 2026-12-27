@@ -1,0 +1,327 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "EcuDiagSim vehicle profile version 1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "profileVersion",
+    "simulation",
+    "summary",
+    "sources",
+    "parameters",
+    "markers"
+  ],
+  "properties": {
+    "profileVersion": {
+      "const": 1
+    },
+    "simulation": {
+      "enum": [
+        "automatic-car",
+        "manual-car",
+        "motorcycle"
+      ]
+    },
+    "summary": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 2000
+    },
+    "sources": {
+      "type": "object",
+      "minProperties": 1,
+      "maxProperties": 64,
+      "propertyNames": {
+        "$ref": "#/$defs/identifier"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "required": [
+          "title",
+          "reference"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          },
+          "reference": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          }
+        }
+      }
+    },
+    "parameters": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "massKg": {
+          "$ref": "#/$defs/evidence",
+          "properties": {
+            "value": {
+              "type": "number",
+              "minimum": 50,
+              "maximum": 10000
+            }
+          }
+        },
+        "wheelRadiusM": {
+          "$ref": "#/$defs/evidence",
+          "properties": {
+            "value": {
+              "type": "number",
+              "minimum": 0.26,
+              "maximum": 0.38
+            }
+          }
+        },
+        "wheelbaseM": {
+          "$ref": "#/$defs/evidence",
+          "properties": {
+            "value": {
+              "type": "number",
+              "minimum": 0.5,
+              "maximum": 8
+            }
+          }
+        },
+        "trackM": {
+          "$ref": "#/$defs/evidence",
+          "properties": {
+            "value": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 4
+            }
+          }
+        },
+        "lengthM": {
+          "$ref": "#/$defs/evidence",
+          "properties": {
+            "value": {
+              "type": "number",
+              "minimum": 1,
+              "maximum": 12
+            }
+          }
+        },
+        "displacementL": {
+          "$ref": "#/$defs/evidence",
+          "properties": {
+            "value": {
+              "type": "number",
+              "minimum": 0.05,
+              "maximum": 10
+            }
+          }
+        },
+        "idleRpm": {
+          "$ref": "#/$defs/evidence",
+          "properties": {
+            "value": {
+              "type": "number",
+              "minimum": 400,
+              "maximum": 2500
+            }
+          }
+        },
+        "redlineRpm": {
+          "$ref": "#/$defs/evidence",
+          "properties": {
+            "value": {
+              "type": "number",
+              "minimum": 3000,
+              "maximum": 15800
+            }
+          }
+        },
+        "ckpMaxRpm": {
+          "$ref": "#/$defs/evidence",
+          "properties": {
+            "value": {
+              "type": "number",
+              "minimum": 3000,
+              "maximum": 16000
+            }
+          }
+        },
+        "peakTorqueNm": {
+          "$ref": "#/$defs/evidence",
+          "properties": {
+            "value": {
+              "type": "number",
+              "minimum": 5,
+              "maximum": 1500
+            }
+          }
+        },
+        "peakTorqueRpm": {
+          "$ref": "#/$defs/evidence",
+          "properties": {
+            "value": {
+              "type": "number",
+              "minimum": 500,
+              "maximum": 18000
+            }
+          }
+        },
+        "torqueSpanRpm": {
+          "$ref": "#/$defs/evidence",
+          "properties": {
+            "value": {
+              "type": "number",
+              "minimum": 1000,
+              "maximum": 25000
+            }
+          }
+        },
+        "tankL": {
+          "$ref": "#/$defs/evidence",
+          "properties": {
+            "value": {
+              "type": "number",
+              "minimum": 1,
+              "maximum": 250
+            }
+          }
+        },
+        "startFuelL": {
+          "$ref": "#/$defs/evidence",
+          "properties": {
+            "value": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 250
+            }
+          }
+        },
+        "lowFuelL": {
+          "$ref": "#/$defs/evidence",
+          "properties": {
+            "value": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 100
+            }
+          }
+        },
+        "finalDrive": {
+          "$ref": "#/$defs/evidence",
+          "properties": {
+            "value": {
+              "type": "number",
+              "minimum": 0.5,
+              "maximum": 15
+            }
+          }
+        },
+        "reverseRatio": {
+          "$ref": "#/$defs/evidence",
+          "properties": {
+            "value": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 15
+            }
+          }
+        },
+        "ratios": {
+          "$ref": "#/$defs/evidence",
+          "properties": {
+            "value": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 6,
+              "items": {
+                "type": "number",
+                "minimum": 0.1,
+                "maximum": 15
+              }
+            }
+          }
+        }
+      }
+    },
+    "markers": {
+      "type": "object",
+      "maxProperties": 128,
+      "propertyNames": {
+        "$ref": "#/$defs/identifier"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/evidence",
+        "properties": {
+          "value": {
+            "type": "array",
+            "minItems": 3,
+            "maxItems": 3,
+            "items": {
+              "type": "number",
+              "minimum": -20,
+              "maximum": 20
+            }
+          }
+        }
+      }
+    },
+    "modelRotationDeg": {
+      "$ref": "#/$defs/evidence",
+      "properties": {
+        "value": {
+          "type": "array",
+          "minItems": 3,
+          "maxItems": 3,
+          "items": {
+            "type": "number",
+            "minimum": -360,
+            "maximum": 360
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "identifier": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9_-]{0,63}(?![\\s\\S])"
+    },
+    "evidence": {
+      "type": "object",
+      "required": [
+        "value",
+        "status",
+        "source",
+        "locator",
+        "note"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "value": {},
+        "status": {
+          "enum": [
+            "documented",
+            "derived",
+            "estimated"
+          ]
+        },
+        "source": {
+          "$ref": "#/$defs/identifier"
+        },
+        "locator": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "note": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        }
+      }
+    }
+  }
+}

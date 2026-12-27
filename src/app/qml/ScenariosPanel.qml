@@ -82,7 +82,9 @@ Panel {
             }
             Item { Layout.fillWidth: true }
             Text {
+                // Built-in lessons join the list once they are known to pass on this vehicle's profile.
                 text: root.shown.length + " of " + App.scenarios.length
+                      + (App.lessonCheckPending ? " · checking built-in lessons…" : "")
                 color: Theme.textDim
                 font.pixelSize: 11
             }

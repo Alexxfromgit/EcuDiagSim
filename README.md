@@ -50,6 +50,8 @@ vehicle starts a fresh, paused simulation. Add-on assets are distributed separat
 own licenses and are not part of public builds or releases. See
 [add-on installation and publishing](docs/addons.md) and
 [manual cars and motorcycles](docs/lessons/manual-and-motorcycle.md). Imported models are static.
+Schema-2 add-ons can supply physical parameters and sourced diagnostic marker locations through a
+[vehicle profile](docs/addons.md#vehicle-profiles-schema-2).
 
 ## The diagnostic workspace
 
